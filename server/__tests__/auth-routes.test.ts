@@ -17,9 +17,6 @@ const { geinsAuth, logger } = vi.hoisted(() => ({
   },
 }));
 vi.mock('nuxt/server', () => ({ deriveSecret: async () => 'a'.repeat(64) }));
-vi.mock('nitropack/runtime', () => ({
-  useRuntimeConfig: () => ({ private: { authSecret: '' } }),
-}));
 vi.mock('#shared/utils/log', () => ({ log: () => logger }));
 vi.mock('../utils/auth', () => ({ auth: () => geinsAuth }));
 

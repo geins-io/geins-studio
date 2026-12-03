@@ -8,7 +8,6 @@ Geins Studio keeps the Geins tokens on the server. After login, the access and r
 - `server/utils/sealed-session.ts` - The session cookie: sealed, split into chunks, read and written per request (see [Session storage](#session-storage))
 - `server/utils/geins-session.ts` - The Geins session on top of it: storing a login response, refreshing when due, what the browser may see (`toClientSession`)
 - `server/utils/geins-token.ts` - Reads an access token's claims: its expiry, and whether it allows an account (`tokenAllowsAccount`)
-- `server/utils/legacy-session.ts` - `cutover:` moves a next-auth session cookie into the sealed session (see [Migrating next-auth sessions](#migrating-next-auth-sessions))
 - `server/utils/auth.ts` - Calls the Geins auth endpoints (`auth`, `auth/verify`, `auth/refresh`, `auth/revoke`)
 - `server/utils/auth-route-error.ts` - The status an auth route answers for a failed Geins call: `429` passes through, any other `4xx` becomes `401`, the rest `502`
 - `shared/utils/auth-session.ts` - Pure refresh decisions: the one retry of a refresh answered `403`, whether a forced refresh runs, the token after a refresh succeeds or fails
@@ -177,13 +176,3 @@ interface GeinsSession {
 A non-admin's access token grows with every account: it carries `geins:accountkey`, `<accountKey>:<Role>` roles and one `geins:acl:<key>` claim per account. One cookie holds at most 4096 bytes, so the sealed value is split into `geins-session.0` … `geins-session.2`, at most 3,800 bytes each. Every write deletes chunks left over from a longer session, including ones an earlier write in the same response set. At most 3 chunks (about 11.4 KB): Node refuses a request whose headers pass 16 KB in total, before any handler runs, so a fourth chunk plus the other cookies and browser headers could lock a user out of every request, logout included. A session that needs more is refused when it's written, with a `500`, and only its size is logged. That leaves room for about 8 KB of access and refresh token; real tokens today seal to 1.5–3 KB. A server-side session store is the next step if they get close.
 
 The cookies are `httpOnly`, `Secure` outside `pnpm dev`, `SameSite=Lax` and `Path=/`, and live 7 days (Geins refresh tokens slide: each refresh gives 7 more days). The MFA step lives 5 minutes, as the Geins login token does. Reads and writes within one request share the session through `event.context`, so they agree.
-
-## Migrating next-auth sessions
-
-Until Phase 4, sessions lived in next-auth's cookie (`__Secure-next-auth.session-token` on https, `next-auth.session-token` on http, split into `.0`, `.1`, … over 4 KB). So that nobody is logged out by the switch, a request with no sealed session but a next-auth cookie is migrated once (`server/utils/legacy-session.ts`, marked `cutover:`):
-
-1. The chunks are joined and decrypted as next-auth 4 encrypted them: a JWE with `alg: dir` and `enc: A256GCM`, keyed by `HKDF-SHA256(AUTH_SECRET, '', 'NextAuth.js Generated Encryption Key', 32)`.
-2. With tokens in it, the access and refresh tokens move into a sealed session. The stored account is kept only if the token allows it. A due token is then refreshed as usual. Only the session routes migrate (the auth-state plugin reads the session before anything else); the API proxy reads the sealed session alone, since a migration writes the cookie too.
-3. Every `next-auth.*` cookie is deleted, migrated or not. A cookie that can't be read (tampered, expired, another secret, signed out or mid-MFA) leaves an empty session: login.
-
-`AUTH_SECRET` stays set for this alone. Remove the migration and `AUTH_SECRET` (with `AUTH_PATH` and `AUTH_ORIGIN`) one or two releases after the sealed session ships, once the old cookies have expired (next-auth's 30 days) or been migrated.
