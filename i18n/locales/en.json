@@ -100,6 +100,7 @@
   "search_entity": "Search @.lower:{entityKey}",
   "delete_entity": "Delete @.lower:{entityKey}",
   "cant_delete_entity": "Can't delete @.lower:{entityKey}",
+  "deactivate_entity": "Deactivate @.lower:{entityKey}",
   "rename_entity": "Rename @.lower:{entityKey}",
   "move_entity": "Move @.lower:{entityKey}",
   "update_entity": "Update @.lower:{entityKey}",
@@ -116,6 +117,7 @@
   "entity_moved_to_trash": "@:{entityKey} successfully moved to trash!",
   "entity_replaced": "@:{entityKey} successfully replaced!",
   "entity_updated": "@:{entityKey} successfully updated!",
+  "entity_deactivated": "@:{entityKey} successfully deactivated!",
   "entity_removed": "@:{entityKey} successfully removed!",
   "entity_added": "@:{entityKey} successfully added!",
   "entity_copied": "@:{entityKey} successfully copied!",
@@ -408,6 +410,7 @@
     "orders": "Orders",
     "quotations": "Quotations",
     "companies": "Companies",
+    "sales_organisations": "Sales organisations",
     "districts": "Districts",
     "price_lists": "Price lists",
     "settings": "Settings",
@@ -774,6 +777,19 @@
     "vat_settings_description": "Set whether this company should be charged VAT on orders",
     "vat_exempt_description": "Orders from this company are placed without VAT",
     "no_price_lists_connected": "No price lists are connected to this company"
+  },
+  "sales_organisations": {
+    "list_description": "Your own sales teams and the partners who sell for you.",
+    "type_internal": "Internal",
+    "type_external": "External",
+    "linked_company": "Linked company",
+    "delete_blocked_sales_reps": "{name} has {count} sales rep. Remove the rep first. | {name} has {count} sales reps. Remove them first.",
+    "delete_blocked_sales_reps_deactivate": "{name} has {count} sales rep. Remove the rep first, or deactivate the organisation instead. | {name} has {count} sales reps. Remove them first, or deactivate the organisation instead.",
+    "delete_last_internal_title": "Last internal sales team",
+    "delete_last_internal_description": "{name} is your last internal sales team. Once it's deleted, you have none until you create another.",
+    "deactivate_title": "Deactivate {name}?",
+    "deactivate_description": "Its sales reps can't sign in as sales reps until you activate it again. Its districts and companies are kept, and past orders and quotations keep it as their sales organisation.",
+    "deactivate_default_description": "It's your default team, so your next oldest active internal team becomes the default."
   },
   "districts": {
     "list_description": "Group your companies the way you sell. A company is in at most one district, and a sales rep with a district can act for every company in it.",
