@@ -17,20 +17,23 @@ It is built in the long-lived `feat/dashboards` branch and merges into `next` on
 
 **Board** — `items` (widget instances: `i`, `type`, optional `config`) plus `layout` (`i`, `x`, `y`, `w`, `h`). An instance id is `{type}__{n}`, so the same widget can be on a board twice with different settings. [`useDashboard`](/composables/useDashboard.md) holds the board; `defaultDashboardBoard()` is where a user starts.
 
-**Default board** — What a user sees until they save a board of their own: Needs attention across the top, Quick access the full width under it, then the three queues and the three lists, a third of the width each. Every column is filled from the top to one shared bottom, with no gaps or overlaps, and every widget is at least its minimum size. Needs attention and Quick access set their own height (see Fitted height), so they span the full width: a refit moves every widget below them alike. The prototype's charts (Company sales, with Quick access and Quotations by status beside it) arrive in project Phase 3, which grows the default again; a Quick access a third wide there needs another answer to its fitted height, and the default-board test that keeps fitted widgets full width changes with it. A user who saved a board keeps it; one who never changed anything, or whose board is the default again, gets each new default.
+**Default board** — What a user sees until they save a board of their own, as in the prototype: Needs attention across the top, Company sales with Quick access and Quotations by status beside it, then Latest company orders, Latest quotations and Recently uploaded assets, a third of the width each. The queues (Open quotation requests, Quotations expiring soon, Latest failed workflow runs) aren't on it; they're in Add widget. At the default sizes every column is filled from the top to one shared bottom, with no gaps or overlaps, and every widget is at least its minimum size. On a narrow board it stacks in that order: Needs attention, Company sales, Quick access, Quotations by status, the three lists. A user who saved a board keeps it; one who never changed anything, or whose board is the default again, gets each new default.
+
+Two widgets set their own height (see Fitted height). Needs attention spans the full width, so a refit moves every widget below it alike. Quick access is a third wide: its 4×5 is the four default shortcuts two to a row, which lines its column up with Company sales. Two tile columns need about a 1400px window, which is why `QUICK_ACCESS_COLUMN_WIDTH` is 150px, not the prototype's 190. On a narrower board the shortcuts go one to a row, Quick access takes 7 rows, and Quotations by status and Recently uploaded assets sit two rows lower than the widgets beside them. On a board wide enough for all four in one row (about a 2300px window), Quick access takes 4 rows and they sit a row higher.
 
 ```text
 y 0 ┌───────────────────────────────────────────────────────────┐
     │ Needs attention (height fits its cards)         12×5      │
-y 5 ├───────────────────────────────────────────────────────────┤
-    │ Quick access (height fits its shortcuts)        12×4      │
-y 9 ├───────────────────┬───────────────────┬───────────────────┤
-    │ Open quotation    │ Quotations        │ Latest failed     │
-    │ requests      4×8 │ expiring soon 4×8 │ workflow runs 4×8 │
-y17 ├───────────────────┼───────────────────┼───────────────────┤
+y 5 ├───────────────────────────────────────┬───────────────────┤
+    │ Company sales                    8×14 │ Quick access  4×5 │
+    │                                       │ (fits shortcuts)  │
+y10 │                                       ├───────────────────┤
+    │                                       │ Quotations by     │
+    │                                       │ status        4×9 │
+y19 ├───────────────────┬───────────────────┼───────────────────┤
     │ Latest company    │ Latest            │ Recently uploaded │
     │ orders       4×10 │ quotations   4×10 │ assets       4×10 │
-y27 └───────────────────┴───────────────────┴───────────────────┘
+y29 └───────────────────┴───────────────────┴───────────────────┘
 ```
 
 **Saving** — Each user's board is kept in `localStorage`, per user and account (`geins-dashboard-{accountKey}-{userId}`), through [`useDashboardStorage`](/composables/useDashboardStorage.md) only. The saved shape is versioned (`version: 1`) and already holds a list of dashboards (`my-work` for now), so several dashboards and server-side saving (project Phase 5) change that one module. Done saves the board if it changed, but a board that is the default again clears the saved one instead, so the user follows the default as it grows. "The default" means the same widgets, settings and places once compacted, with the current fitted heights (`sameDashboardBoard`): a fitted widget (Needs attention, Quick access) taking a taller height moves the widgets below it, and that isn't a change. A widget's own settings save the whole board as soon as they change, even a board that is otherwise the default: a known limit until server-side saving (Phase 5).
