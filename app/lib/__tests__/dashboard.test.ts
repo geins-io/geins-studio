@@ -229,15 +229,19 @@ describe('DASHBOARD_TEMPLATES', () => {
     );
   });
 
-  it('starts the quotations and orders template with Needs attention across the top', () => {
+  it('puts Company sales under Needs attention with the requests beside it, as in the prototype', () => {
     const sales = DASHBOARD_TEMPLATES.find((t) => t.id === 'sales')!;
-    const [first] = packDashboardBoard(sales.types).layout;
-    expect(first).toMatchObject({
-      i: 'needs-attention__0',
-      x: 0,
-      y: 0,
-      w: DASHBOARD_GRID_COLUMNS,
-    });
+    const board = packDashboardBoard(sales.types);
+    expect(
+      board.layout.map(({ i, x, y, w }) => [i.split('__')[0], x, y, w]),
+    ).toEqual([
+      ['needs-attention', 0, 0, 12],
+      ['chart-company-orders', 0, 5, 8],
+      ['queue-quotation-requests', 8, 5, 4],
+      ['queue-expiring-quotations', 0, 15, 4],
+      ['list-recent-quotations', 4, 15, 4],
+      ['list-company-orders', 8, 13, 4],
+    ]);
   });
 });
 
