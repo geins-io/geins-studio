@@ -45,6 +45,8 @@ export interface CustomerCompany extends ResponseEntity<CustomerCompanyBase> {
   salesReps: CustomerSalesRep[];
   addresses: Address[];
   priceLists: CustomerPriceList[];
+  /** The sales organisation this company is (its `accountId`), not who sells to it. Empty for none. */
+  salesOrganizationId?: string;
 }
 
 export type CustomerCompanyFieldsFilter =

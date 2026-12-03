@@ -958,6 +958,24 @@ export default defineConfig({
             ],
           },
           {
+            text: 'Sales organisation',
+            collapsed: true,
+            items: [
+              {
+                text: 'SalesOrganizationTypeBadge',
+                link: '/components/sales-organization/SalesOrganizationTypeBadge.md',
+              },
+              {
+                text: 'SalesOrganizationDialogDelete',
+                link: '/components/sales-organization/SalesOrganizationDialogDelete.md',
+              },
+              {
+                text: 'SalesOrganizationDialogDeactivate',
+                link: '/components/sales-organization/SalesOrganizationDialogDeactivate.md',
+              },
+            ],
+          },
+          {
             text: 'District',
             collapsed: true,
             items: [

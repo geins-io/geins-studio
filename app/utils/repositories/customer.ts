@@ -13,13 +13,19 @@ import type {
   ApiOptions,
   PagedResult,
   SalesDistrict,
-  SalesDistrictCreate,
-  SalesDistrictUpdate,
-  SalesDistrictSummary,
-  SalesDistrictQuery,
-  SalesDistrictPlacedAccount,
   SalesDistrictAccountQuery,
+  SalesDistrictCreate,
+  SalesDistrictPlacedAccount,
+  SalesDistrictQuery,
+  SalesDistrictSummary,
+  SalesDistrictUpdate,
   SalesOrganization,
+  SalesOrganizationAccount,
+  SalesOrganizationAccountQuery,
+  SalesOrganizationCreate,
+  SalesOrganizationQuery,
+  SalesOrganizationSummary,
+  SalesOrganizationUpdate,
   SalesRep,
   SalesRepQuery,
 } from '#shared/types';
@@ -29,6 +35,8 @@ import type { RepoFetchOptions } from './entity-base';
 import type { NitroFetchRequest, $Fetch } from 'nitropack';
 
 const BASE_ENDPOINT = '/wholesale';
+// Sales reps get a registry entry once they have pages of their own.
+const SALES_REP_ENDPOINT = `${BASE_ENDPOINT}/sales-reps`;
 
 /**
  * Repository for managing customer company operations
@@ -56,6 +64,13 @@ export function customerRepo(fetch: $Fetch<unknown, NitroFetchRequest>) {
     SalesDistrictCreate,
     SalesDistrictUpdate
   >(ENTITIES.district, fetch);
+
+  const salesOrganizationEndpoint = ENTITIES.sales_organisation.endpoint;
+  const salesOrganizationRepo = repo.entity<
+    SalesOrganization,
+    SalesOrganizationCreate,
+    SalesOrganizationUpdate
+  >(ENTITIES.sales_organisation, fetch);
 
   return {
     company: {
@@ -140,14 +155,51 @@ export function customerRepo(fetch: $Fetch<unknown, NitroFetchRequest>) {
         },
       }),
     },
-    // Read-only stand-in until the sales organisation entity lands.
     salesOrganization: {
+      ...salesOrganizationRepo,
       /** Every organisation with its grants. The endpoint has no `/list` route. */
       async list(): Promise<SalesOrganization[]> {
-        return await fetch<SalesOrganization[]>(
-          `${BASE_ENDPOINT}/sales-organizations`,
+        return await fetch<SalesOrganization[]>(salesOrganizationEndpoint);
+      },
+      /** Every tag in use, ordered by name. */
+      async tags(): Promise<string[]> {
+        return await fetch<string[]>(`${salesOrganizationEndpoint}/tags`);
+      },
+      /** The summaries, with rep, district and company counts. A read, so no error toast. */
+      async query(
+        query: SalesOrganizationQuery = {},
+      ): Promise<PagedResult<SalesOrganizationSummary>> {
+        return await fetch<PagedResult<SalesOrganizationSummary>>(
+          `${salesOrganizationEndpoint}/query`,
+          { method: 'POST', body: query, suppressErrorToast: true },
         );
       },
+      id: (salesOrganizationId: string) => ({
+        /** Every company the organisation reaches: granted directly or through a district. */
+        async accounts(
+          query: SalesOrganizationAccountQuery = {},
+        ): Promise<PagedResult<SalesOrganizationAccount>> {
+          return await fetch<PagedResult<SalesOrganizationAccount>>(
+            `${salesOrganizationEndpoint}/${salesOrganizationId}/accounts/query`,
+            { method: 'POST', body: query, suppressErrorToast: true },
+          );
+        },
+        /** Active and inactive reps. */
+        async salesRepCount(): Promise<number> {
+          const result = await fetch<PagedResult<unknown>>(
+            `${SALES_REP_ENDPOINT}/query`,
+            {
+              method: 'POST',
+              body: {
+                salesOrganizationIds: [salesOrganizationId],
+                pageSize: 1,
+              },
+              suppressErrorToast: true,
+            },
+          );
+          return result.totalCount;
+        },
+      }),
     },
     salesRep: {
       async query(
@@ -155,7 +207,7 @@ export function customerRepo(fetch: $Fetch<unknown, NitroFetchRequest>) {
         fetchOptions?: RepoFetchOptions,
       ): Promise<PagedResult<SalesRep>> {
         return await fetch<PagedResult<SalesRep>>(
-          `${BASE_ENDPOINT}/sales-reps/query`,
+          `${SALES_REP_ENDPOINT}/query`,
           { method: 'POST', body, ...fetchOptions },
         );
       },
