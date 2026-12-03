@@ -93,26 +93,42 @@ describe('defaultDashboardBoard', () => {
     }
   });
 
-  // A fitted height that differs from the default would otherwise leave a
-  // gap under the widget, or push one column further down than its neighbours
-  it('gives widgets that fit their content the full width', () => {
-    for (const position of board.layout) {
-      const item = board.items.find((it) => it.i === position.i)!;
-      if (!DASHBOARD_WIDGETS[item.type].fit) continue;
-      expect(position).toMatchObject({ x: 0, w: DASHBOARD_GRID_COLUMNS });
-    }
+  const positionOf = (type: DashboardWidgetType) =>
+    board.layout.find(
+      (position) =>
+        board.items.find((it) => it.i === position.i)!.type === type,
+    )!;
+
+  // A refit of Needs attention then moves every widget below it alike
+  it('gives Needs attention the full width', () => {
+    expect(positionOf('needs-attention')).toMatchObject({
+      x: 0,
+      w: DASHBOARD_GRID_COLUMNS,
+    });
   });
 
-  it('stacks Needs attention, Quick access, the queues, then the lists', () => {
+  // 5 rows is Quick access's fitted height with its default shortcuts two to
+  // a row; any other default would move the column on the first render
+  it('lines Quick access and Quotations by status up with Company sales', () => {
+    const sales = positionOf('chart-company-orders');
+    const quickAccess = positionOf('quick-access');
+    const status = positionOf('chart-quotation-status');
+
+    expect(quickAccess).toMatchObject({ x: sales.x + sales.w, y: sales.y });
+    expect(quickAccess.h).toBe(5);
+    expect(status).toMatchObject({ x: quickAccess.x, y: sales.y + 5 });
+    expect(quickAccess.h + status.h).toBe(sales.h);
+  });
+
+  it('stacks Needs attention, Company sales, Quick access, Quotations by status, then the lists', () => {
     const types = stackedOrder(board.layout).map(
       (position) => board.items.find((it) => it.i === position.i)!.type,
     );
     expect(types).toEqual([
       'needs-attention',
+      'chart-company-orders',
       'quick-access',
-      'queue-quotation-requests',
-      'queue-expiring-quotations',
-      'queue-failed-runs',
+      'chart-quotation-status',
       'list-company-orders',
       'list-recent-quotations',
       'list-recent-assets',
@@ -302,6 +318,8 @@ describe('quick access', () => {
 
   it('fits columns to the width, at most one per shortcut', () => {
     expect(quickAccessColumns(0, 4)).toBe(1);
+    // About a third of the board on a 1440px window, as on the default board
+    expect(quickAccessColumns(320, 4)).toBe(2);
     expect(quickAccessColumns(400, 4)).toBe(2);
     expect(quickAccessColumns(2000, 4)).toBe(4);
     expect(quickAccessColumns(2000, 0)).toBe(1);

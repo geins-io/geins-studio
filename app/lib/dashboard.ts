@@ -215,22 +215,20 @@ export function createDashboardBoard(
 }
 
 /**
- * The board a user gets before they change anything. It grows as widgets
- * land; queues and lists keep a third of the width, as in the prototype.
- * Needs attention and Quick access set their own height (`fit`), so they
- * span the full width: a refit then moves every widget below them alike
- * instead of leaving a gap beside fixed-height neighbours.
+ * The board a user gets before they change anything: the prototype's. Quick
+ * access sets its own height (`fit`); 4×5 is its default shortcuts two to a
+ * row, which lines its column up with Company sales. A board too narrow for
+ * two tile columns, or wide enough for four, ends that column lower or higher.
  */
 export function defaultDashboardBoard(): DashboardBoard {
   return createDashboardBoard([
     ['needs-attention', 0, 0],
-    ['quick-access', 0, 5, 12, 4],
-    ['queue-quotation-requests', 0, 9],
-    ['queue-expiring-quotations', 4, 9],
-    ['queue-failed-runs', 8, 9],
-    ['list-company-orders', 0, 17],
-    ['list-recent-quotations', 4, 17],
-    ['list-recent-assets', 8, 17],
+    ['chart-company-orders', 0, 5, 8, 14],
+    ['quick-access', 8, 5, 4, 5],
+    ['chart-quotation-status', 8, 10, 4, 9],
+    ['list-company-orders', 0, 19],
+    ['list-recent-quotations', 4, 19],
+    ['list-recent-assets', 8, 19],
   ]);
 }
 
@@ -666,8 +664,11 @@ export function quickAccessShortcutIds(
   );
 }
 
-/** Minimum width (px) of one Quick access column */
-export const QUICK_ACCESS_COLUMN_WIDTH = 190;
+/**
+ * Minimum width (px) of one Quick access column. Below the prototype's 190, so
+ * a Quick access a third wide gets two columns from about a 1400px window.
+ */
+export const QUICK_ACCESS_COLUMN_WIDTH = 150;
 
 export function quickAccessColumns(width: number, count: number): number {
   return Math.max(
