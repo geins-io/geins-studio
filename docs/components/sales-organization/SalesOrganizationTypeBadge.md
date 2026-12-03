@@ -1,6 +1,6 @@
 # `SalesOrganizationTypeBadge`
 
-`SalesOrganizationTypeBadge` shows a sales organisation's type as a tinted badge: **Internal** (info) or **External** (purple). The list page renders it in the Type column, the edit page in the summary.
+`SalesOrganizationTypeBadge` shows a sales organisation's type as a tinted badge: **Internal** (info) or **External** (purple). The list page renders it in the Type column.
 
 ## Usage
 

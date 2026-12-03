@@ -50,8 +50,9 @@ const { data, error, refresh } = await useAsyncData<Entity[]>(
   },
 );
 
-// The linked company's name. Without it the column falls back to a dash.
-const { data: companies } = await useAsyncData<CustomerCompany[]>(
+// The linked company's name. Lazy, so a large company list doesn't hold up the
+// rows; until it lands (or if it fails) the column shows a dash.
+const { data: companies } = useLazyAsyncData<CustomerCompany[]>(
   'customer-sales-organisations-companies',
   async () => {
     try {
