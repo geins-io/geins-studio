@@ -1,0 +1,68 @@
+import type {
+  CreateEntity,
+  UpdateEntity,
+  ResponseEntity,
+  SalesOrganization,
+  SalesRep,
+} from './index';
+
+/**
+ * Where a district or placement came from. `readOnly` ones are maintained by
+ * that system (e.g. Monitor): no rename, no delete, no moving companies.
+ */
+export interface SalesDistrictOrigin {
+  source: string;
+  readOnly: boolean;
+}
+
+export interface SalesDistrictBase {
+  name: string;
+}
+export type SalesDistrictCreate = CreateEntity<SalesDistrictBase>;
+export type SalesDistrictUpdate = UpdateEntity<SalesDistrictBase>;
+
+export type SalesDistrictAccount = ResponseEntity<SalesDistrictOrigin>;
+
+export interface SalesDistrict
+  extends ResponseEntity<SalesDistrictBase>, SalesDistrictOrigin {
+  /** The district's id in the system it was imported from. Empty when none. */
+  externalId: string;
+  accounts: SalesDistrictAccount[];
+}
+
+/** List row from `POST /wholesale/sales-districts/query`. */
+export interface SalesDistrictSummary extends Omit<SalesDistrict, 'accounts'> {
+  /** Companies placed in the district, active and inactive. */
+  accountCount: number;
+}
+
+export interface SalesDistrictPlacedAccountBase extends SalesDistrictOrigin {
+  name: string;
+  /** Customer number. Empty when none. */
+  externalId: string;
+  active: boolean;
+}
+/** A company placed in a district, from `…/{id}/accounts/query`. */
+export type SalesDistrictPlacedAccount =
+  ResponseEntity<SalesDistrictPlacedAccountBase>;
+
+/** Body of `POST /wholesale/sales-districts/query`. */
+export interface SalesDistrictQuery {
+  search?: string;
+  sources?: string[];
+  page?: number;
+  pageSize?: number;
+}
+
+/** Body of `POST /wholesale/sales-districts/{id}/accounts/query`. */
+export interface SalesDistrictAccountQuery {
+  search?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+/** Who holds a district: organisations through their grants, reps directly. */
+export interface SalesDistrictHolders {
+  organizations: SalesOrganization[];
+  reps: SalesRep[];
+}
