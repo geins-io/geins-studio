@@ -260,6 +260,7 @@ export const DASHBOARD_TEMPLATES: DashboardTemplate[] = [
     descriptionKey: 'dashboards.templates.sales.description',
     types: [
       'needs-attention',
+      'chart-company-orders',
       'queue-quotation-requests',
       'queue-expiring-quotations',
       'list-recent-quotations',
