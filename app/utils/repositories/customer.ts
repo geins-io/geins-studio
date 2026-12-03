@@ -158,8 +158,13 @@ export function customerRepo(fetch: $Fetch<unknown, NitroFetchRequest>) {
     salesOrganization: {
       ...salesOrganizationRepo,
       /** Every organisation with its grants. The endpoint has no `/list` route. */
-      async list(): Promise<SalesOrganization[]> {
-        return await fetch<SalesOrganization[]>(salesOrganizationEndpoint);
+      async list(
+        fetchOptions?: RepoFetchOptions,
+      ): Promise<SalesOrganization[]> {
+        return await fetch<SalesOrganization[]>(
+          salesOrganizationEndpoint,
+          fetchOptions,
+        );
       },
       /** Every tag in use, ordered by name. */
       async tags(): Promise<string[]> {
