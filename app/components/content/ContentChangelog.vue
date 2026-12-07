@@ -2,7 +2,7 @@
 import { TableMode } from '#shared/types';
 import type {
   ChangelogEntry,
-  ChangelogChange,
+  ChangelogParsedChange,
   StatusBadgeStatus,
 } from '#shared/types';
 import type { ColumnDef, Table } from '@tanstack/vue-table';
@@ -12,10 +12,13 @@ const props = withDefaults(
     entries: ChangelogEntry[];
     loading?: boolean;
     error?: boolean;
+    /** Areas (`subEntity`) to leave out, e.g. ones another tab shows. */
+    excludeAreas?: string[];
   }>(),
   {
     loading: false,
     error: false,
+    excludeAreas: () => [],
   },
 );
 
@@ -23,6 +26,7 @@ const emit = defineEmits<{
   retry: [];
 }>();
 
+const { t } = useI18n();
 const { formatDate } = useDate();
 
 interface ChangelogRow {
@@ -31,30 +35,7 @@ interface ChangelogRow {
   user: string;
   action: string;
   area: string;
-  changes: ParsedChange[];
-}
-
-interface ParsedChange {
-  property: string;
-  from?: string;
-  to?: string;
-  value?: string;
-}
-
-function parseChanges(changesJson: string | undefined): ParsedChange[] {
-  if (!changesJson) return [];
-  try {
-    const raw: ChangelogChange[] = JSON.parse(changesJson);
-    return raw.map((ch) => {
-      const vals = ch.c ?? [];
-      if (vals.length >= 2)
-        return { property: ch.p, from: vals[0], to: vals[1] };
-      if (vals.length === 1) return { property: ch.p, value: vals[0] };
-      return { property: ch.p };
-    });
-  } catch {
-    return [];
-  }
+  changes: ChangelogParsedChange[];
 }
 
 function isValidDate(val: string): boolean {
@@ -62,7 +43,9 @@ function isValidDate(val: string): boolean {
 }
 
 const filteredEntries = computed(() =>
-  props.entries.filter((e) => e.subEntity !== 'message'),
+  props.entries.filter(
+    (e) => !e.subEntity || !props.excludeAreas.includes(e.subEntity),
+  ),
 );
 
 const rows = computed<ChangelogRow[]>(() =>
@@ -75,7 +58,7 @@ const rows = computed<ChangelogRow[]>(() =>
     user: entry.identity || '-',
     action: entry.action || '-',
     area: entry.subEntity || '-',
-    changes: parseChanges(entry.changes),
+    changes: parseChangelogChanges(entry.changes),
   })),
 );
 
@@ -93,7 +76,7 @@ const changesColumn: ColumnDef<ChangelogRow> = {
     h(
       'div',
       { class: cn(getBasicHeaderStyle(table), 'px-3 sm:px-3') },
-      'Changes',
+      t('changelog.col_changes'),
     ),
   cell: ({ row, table }) => {
     const changes = row.original.changes;
@@ -212,6 +195,11 @@ watch(
         getColumns(rows.value, {
           excludeColumns: ['area', 'changes'],
           sortable: false,
+          columnTitles: {
+            date: t('changelog.col_date'),
+            user: t('changelog.col_user'),
+            action: t('changelog.col_action'),
+          },
         }),
         ['date', 'user', 'action'],
       );

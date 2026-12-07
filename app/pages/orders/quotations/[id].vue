@@ -3256,8 +3256,9 @@ definePageMeta({
               :create-mode="false"
               :title="$t('changelog.tab_title')"
             >
-              <QuotationChangelog
+              <ContentChangelog
                 :entries="changelogEntries"
+                :exclude-areas="['message']"
                 :loading="changelogLoading"
                 :error="changelogError"
                 @retry="fetchChangelog"

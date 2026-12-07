@@ -718,6 +718,10 @@ export default defineConfig({
                 link: '/components/content/ContentAddressForm.md',
               },
               {
+                text: 'ContentChangelog',
+                link: '/components/content/ContentChangelog.md',
+              },
+              {
                 text: 'ContentDataList',
                 link: '/components/content/ContentDataList.md',
               },
@@ -1099,10 +1103,6 @@ export default defineConfig({
               {
                 text: 'QuotationMessageCompose',
                 link: '/components/quotation/QuotationMessageCompose.md',
-              },
-              {
-                text: 'QuotationChangelog',
-                link: '/components/quotation/QuotationChangelog.md',
               },
             ],
           },

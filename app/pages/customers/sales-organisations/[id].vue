@@ -1,0 +1,747 @@
+<script setup lang="ts">
+import { toTypedSchema } from '@vee-validate/zod';
+import * as z from 'zod';
+import type {
+  ChangelogEntry,
+  PlainDataItem,
+  SalesOrganization,
+  SalesOrganizationBase,
+  SalesOrganizationCreate,
+  SalesGrant,
+  SalesOrganizationDeleteCheck,
+  SalesOrganizationType,
+  SalesOrganizationUpdate,
+  SchemaFormFieldOption,
+} from '#shared/types';
+import { ENTITIES, entityEditUrl } from '#shared/utils/entities';
+
+const scope = 'pages/customers/sales-organisations/[id].vue';
+const { t } = useI18n();
+const { geinsLogError } = useGeinsLog(scope);
+const { formatDate } = useDate();
+const breadcrumbsStore = useBreadcrumbsStore();
+const { customerApi, changelogApi } = useGeinsRepository();
+
+// The changelog's name for it, not the `_type` (`geins.wholesale_sales_organization`).
+const CHANGELOG_ENTITY = 'salesorganization';
+const TYPES: SalesOrganizationType[] = ['internal', 'external'];
+
+// FORM
+const formSchema = toTypedSchema(
+  z.object({
+    default: z
+      .object({
+        name: z
+          .string()
+          .trim()
+          .min(1, t('entity_required', { entityKey: 'name' }))
+          .max(100, t('form.max_characters', { max: 100 })),
+        type: z.enum(['internal', 'external']),
+        linkCompany: z.boolean(),
+        accountId: z.string().optional(),
+        // Checked on the whole list so the message lands on the field.
+        tags: z
+          .array(z.string())
+          .refine((v) => v.length <= 100, {
+            message: t('max_count_entity', { entityKey: 'tag', max: 100 }, 2),
+          })
+          .refine((v) => v.every((tag) => tag.trim().length <= 64), {
+            message: t('max_length_entity', { entityKey: 'tag', max: 64 }),
+          }),
+      })
+      .refine((v) => v.type !== 'external' || !v.linkCompany || !!v.accountId, {
+        message: t('entity_required', { entityKey: 'company' }),
+        path: ['accountId'],
+      }),
+  }),
+);
+
+const entityBase: SalesOrganizationCreate = {
+  name: '',
+  type: 'external',
+  active: true,
+  accountId: '',
+  tags: [],
+};
+
+// The draft compared for unsaved changes: same keys in the same order whether
+// built from the response or from the form.
+const toDraft = (
+  source: Pick<SalesOrganizationBase, 'name' | 'type' | 'active' | 'tags'> & {
+    _id?: string;
+    accountId?: string;
+  },
+): SalesOrganizationUpdate => ({
+  _id: source._id,
+  name: source.name,
+  type: source.type,
+  active: source.active,
+  accountId: source.accountId ?? '',
+  tags: [...(source.tags ?? [])],
+});
+
+const formValuesFrom = (
+  data: SalesOrganizationCreate | SalesOrganizationUpdate,
+) => ({
+  default: {
+    name: data.name ?? '',
+    type: data.type ?? 'external',
+    linkCompany: !!data.accountId,
+    accountId: data.accountId ?? '',
+    tags: data.tags ?? [],
+  },
+});
+
+// Display-only response data (grants, isDefault, dates).
+const organization = ref<SalesOrganization>();
+
+const tabs = [t('general'), t('changelog.tab_title')];
+const changelogTab = 1;
+
+const {
+  entityKey,
+  entityId,
+  createMode,
+  loading,
+  newEntityUrl,
+  entityListUrl,
+  showSidebar,
+  currentTab,
+  entityDataCreate,
+  entityDataUpdate,
+  entityData,
+  entityPageTitle,
+  entityLiveStatus,
+  entityFetchKey,
+  refreshEntityData,
+  form,
+  formValid,
+  formTouched,
+  hasUnsavedChanges,
+  unsavedChangesDialogOpen,
+  confirmLeave,
+  createEntity,
+  updateEntity,
+  deleteEntity,
+  parseAndSaveData,
+} = useEntityEdit<
+  SalesOrganizationBase,
+  SalesOrganization,
+  SalesOrganizationCreate,
+  SalesOrganizationUpdate
+>({
+  entity: ENTITIES.sales_organisation,
+  repository: customerApi.salesOrganization,
+  validationSchema: formSchema,
+  initialEntityData: entityBase,
+  initialUpdateData: toDraft(entityBase),
+  getInitialFormValues: (data) => formValuesFrom(data),
+  reshapeEntityData: (entity) => toDraft(entity),
+  parseEntityData: (entity) => {
+    organization.value = entity;
+    entityLiveStatus.value = entity.active;
+    breadcrumbsStore.setCurrentTitle(entityPageTitle.value);
+    form.setValues(formValuesFrom(entity));
+  },
+  prepareCreateData: (formData): SalesOrganizationCreate => {
+    const values = formData.default;
+    const accountId = salesOrganizationAccountId(values);
+    return {
+      name: values.name.trim(),
+      type: values.type,
+      active: entityDataCreate.value.active,
+      tags: [],
+      ...(accountId && { accountId }),
+    };
+  },
+  // From the form values, not the draft: the draft follows the form only after
+  // a debounce, so a quick Save would send stale values. Active is draft-only.
+  prepareUpdateData: (formData, draft) =>
+    salesOrganizationUpdateBody(formData.default, {
+      active: draft?.active ?? true,
+      savedAccountId: organization.value?.accountId ?? '',
+    }),
+  onFormValuesChange: (values): void => {
+    const v = values.default ?? {};
+    const accountId = salesOrganizationAccountId(v);
+    if (createMode.value) {
+      entityDataCreate.value = {
+        name: v.name ?? '',
+        type: v.type ?? entityDataCreate.value.type,
+        active: entityDataCreate.value.active,
+        accountId,
+        tags: [],
+      };
+      return;
+    }
+    entityDataUpdate.value = toDraft({
+      _id: entityDataUpdate.value._id,
+      name: v.name ?? '',
+      type: v.type ?? entityDataUpdate.value.type ?? 'external',
+      active: entityDataUpdate.value.active ?? true,
+      accountId,
+      tags: v.tags ?? [],
+    });
+  },
+});
+
+const { handleFetchResult } = usePageError({
+  entity: ENTITIES.sales_organisation,
+  entityId: entityId.value,
+  scope,
+});
+
+const isDefault = computed(() => !!organization.value?.isDefault);
+// The form's type, not the draft's: the draft follows only after a debounce.
+const currentType = computed<SalesOrganizationType | undefined>(
+  () => form.values.default?.type ?? entityData.value?.type,
+);
+const isExternal = computed(() => currentType.value === 'external');
+
+const typeOptions = computed<SchemaFormFieldOption[]>(() =>
+  TYPES.map((type) => ({
+    value: type,
+    label: t(`sales_organisations.type_${type}`),
+    description: t(`sales_organisations.type_${type}_description`),
+  })),
+);
+
+// LINKED COMPANY
+// A company links to one organisation at most, so the picker leaves out the
+// ones linked elsewhere.
+const companyNames = ref(new Map<string, string>());
+const companyOptions = ref<PlainDataItem[]>([]);
+const fetchCompanies = async () => {
+  try {
+    const companies = await customerApi.company.list();
+    const list = Array.isArray(companies) ? companies : [];
+    companyNames.value = new Map(list.map((c) => [c._id, c.name]));
+    companyOptions.value = list
+      .filter(
+        (c) =>
+          !c.salesOrganizationId || c.salesOrganizationId === entityId.value,
+      )
+      .map((c) => ({ label: c.name, value: c._id }));
+  } catch (err) {
+    geinsLogError('failed to fetch companies:', err);
+  }
+};
+
+// District names for the summary tooltip.
+const districtNames = ref(new Map<string, string>());
+const fetchDistricts = async () => {
+  try {
+    const districts = await customerApi.salesDistrict.list();
+    const list = Array.isArray(districts) ? districts : [];
+    districtNames.value = new Map(list.map((d) => [d._id, d.name]));
+  } catch (err) {
+    geinsLogError('failed to fetch districts:', err);
+  }
+};
+
+// TAGS
+const tagOptions = ref<EntityBaseWithName[]>([]);
+const fetchTags = async () => {
+  try {
+    const tags = await customerApi.salesOrganization.tags();
+    tagOptions.value = (Array.isArray(tags) ? tags : []).map((tag) => ({
+      _id: tag,
+      _type: 'tag',
+      name: tag,
+    }));
+  } catch (err) {
+    geinsLogError('failed to fetch tags:', err);
+  }
+};
+
+// COUNTS (summary + delete check)
+const salesRepCount = ref<number | null>(null);
+const reachCount = ref<number | null>(null);
+const internalCount = ref<number | null>(null);
+const fetchCounts = async () => {
+  const api = customerApi.salesOrganization;
+  const [reps, reach, internal] = await Promise.allSettled([
+    api.id(entityId.value).salesRepCount(),
+    api.id(entityId.value).accounts({ pageSize: 1 }),
+    api.query({ types: ['internal'], pageSize: 1 }),
+  ]);
+  salesRepCount.value = reps.status === 'fulfilled' ? reps.value : null;
+  reachCount.value =
+    reach.status === 'fulfilled' ? reach.value.totalCount : null;
+  internalCount.value =
+    internal.status === 'fulfilled' ? internal.value.totalCount : null;
+};
+
+// ACTIONS
+const handleSave = async () => {
+  const { valid } = await form.validate();
+  if (!valid) return;
+  try {
+    await updateEntity();
+  } catch (err) {
+    geinsLogError('failed to save sales organisation:', err);
+  }
+};
+
+const handleCreate = async () => {
+  const { valid } = await form.validate();
+  if (!valid) return;
+  try {
+    await createEntity();
+  } catch (err) {
+    geinsLogError('failed to create sales organisation:', err);
+  }
+};
+
+// ACTIVE + DEACTIVATE
+// Turning Active off asks first; the draft changes and Save stores it.
+const deactivateDialogOpen = ref(false);
+const onActiveChange = (value?: boolean) => {
+  if (createMode.value) {
+    entityDataCreate.value = { ...entityDataCreate.value, active: !!value };
+    return;
+  }
+  if (value) {
+    entityDataUpdate.value = { ...entityDataUpdate.value, active: true };
+    return;
+  }
+  deactivateDialogOpen.value = true;
+};
+const confirmDeactivate = () => {
+  entityDataUpdate.value = { ...entityDataUpdate.value, active: false };
+  deactivateDialogOpen.value = false;
+};
+
+// DELETE
+const { deleteDialogOpen, deleting, openDeleteDialog, confirmDelete } =
+  useDeleteDialog(deleteEntity, entityListUrl);
+const deleteCheck = computed<SalesOrganizationDeleteCheck>(() =>
+  salesOrganizationDeleteCheck(
+    {
+      type: organization.value?.type ?? 'external',
+      active: entityDataUpdate.value.active ?? true,
+    },
+    {
+      salesRepCount: salesRepCount.value ?? 0,
+      // Unknown counts as more than one: no warning beats a wrong one.
+      internalCount: internalCount.value ?? 2,
+    },
+  ),
+);
+const deactivateInstead = () => {
+  deleteDialogOpen.value = false;
+  deactivateDialogOpen.value = true;
+};
+
+// CHANGELOG
+const changelogEntries = ref<ChangelogEntry[]>([]);
+const changelogLoading = ref(false);
+const changelogError = ref(false);
+const fetchChangelog = async () => {
+  if (createMode.value) return;
+  changelogLoading.value = true;
+  changelogError.value = false;
+  try {
+    changelogEntries.value = await changelogApi.getForEntity(
+      CHANGELOG_ENTITY,
+      entityId.value,
+    );
+  } catch (err) {
+    geinsLogError('failed to fetch changelog:', err);
+    changelogError.value = true;
+  } finally {
+    changelogLoading.value = false;
+  }
+};
+watch(currentTab, (tab) => {
+  if (tab === changelogTab) fetchChangelog();
+});
+
+// SUMMARY
+const countOrNone = (count: number | null | undefined) =>
+  count === null || count === undefined ? '–' : count || t('none');
+
+// The count, with the names in a tooltip (an unknown id shows as itself).
+const grantItem = (
+  label: string,
+  grants: SalesGrant[] | undefined,
+  names: Map<string, string>,
+  entityKey: string,
+): DataItem => {
+  if (!grants) return { label, value: '–' };
+  if (!grants.length) return { label, value: t('none') };
+  const list = grants.map((grant) => names.get(grant._id) ?? grant._id);
+  return {
+    label,
+    value: list,
+    displayValue: list.join(', '),
+    displayType: DataItemDisplayType.Array,
+    entityKey,
+  };
+};
+
+const summary = computed<DataItem[]>(() => {
+  const data = entityData.value;
+  const list: DataItem[] = [];
+
+  if (createMode.value) {
+    if (data?.name) {
+      list.push({ label: t('entity_name', { entityKey }), value: data.name });
+    }
+  } else {
+    list.push({
+      label: t('entity_id', { entityKey }),
+      value: entityId.value ?? '',
+      displayType: DataItemDisplayType.Copy,
+    });
+  }
+
+  if (currentType.value) {
+    list.push({
+      label: t('type'),
+      value: t(`sales_organisations.type_${currentType.value}`),
+    });
+  }
+
+  if (!createMode.value) {
+    if (isDefault.value) {
+      list.push({
+        label: t('sales_organisations.default_team'),
+        value: t('yes'),
+      });
+    }
+    list.push(
+      { label: t('sales_rep', 2), value: countOrNone(salesRepCount.value) },
+      grantItem(
+        t('district', 2),
+        organization.value?.districts,
+        districtNames.value,
+        'district',
+      ),
+      grantItem(
+        t('company', 2),
+        organization.value?.accounts,
+        companyNames.value,
+        'company',
+      ),
+    );
+    if (reachCount.value !== null) {
+      list.push({
+        label: t('sales_organisations.reaches'),
+        value: t(
+          'nr_of_entity',
+          { entityKey: 'company', count: reachCount.value },
+          reachCount.value,
+        ),
+      });
+    }
+  }
+
+  if (isExternal.value) {
+    const accountId = data?.accountId;
+    list.push(
+      accountId
+        ? {
+            label: t('sales_organisations.linked_company'),
+            value: companyNames.value.get(accountId) ?? accountId,
+            displayType: DataItemDisplayType.Link,
+            href: entityEditUrl('company', accountId),
+          }
+        : { label: t('sales_organisations.linked_company'), value: t('none') },
+    );
+  }
+
+  if (!createMode.value) {
+    const tags = data?.tags ?? [];
+    list.push({
+      label: t('tag', 2),
+      value: tags.length ? tags.join(', ') : t('none'),
+    });
+    if (organization.value?.createdAt) {
+      list.push({
+        label: t('created'),
+        value: formatDate(organization.value.createdAt),
+      });
+    }
+  }
+
+  return list;
+});
+
+const { summaryProps } = useEntityEditSummary({
+  createMode,
+  formTouched,
+  summary,
+  settingsSummary: computed<DataItem[]>(() => []),
+  entityKey,
+  entityLiveStatus,
+});
+
+onMounted(() => {
+  fetchCompanies();
+  if (!createMode.value) {
+    fetchTags();
+    fetchDistricts();
+  }
+});
+
+// EDIT MODE LOADING
+if (!createMode.value) {
+  const { data, error, refresh } = await useAsyncData<SalesOrganization>(
+    entityFetchKey.value,
+    () => customerApi.salesOrganization.get(entityId.value),
+  );
+  refreshEntityData.value = refresh;
+
+  onMounted(async () => {
+    const entity = handleFetchResult<SalesOrganization>(
+      error.value,
+      data.value,
+    );
+    await parseAndSaveData(entity);
+    await fetchCounts();
+  });
+}
+</script>
+
+<template>
+  <DialogUnsavedChanges
+    v-model:open="unsavedChangesDialogOpen"
+    :entity-key="entityKey"
+    :loading="loading"
+    @confirm="confirmLeave"
+  />
+  <SalesOrganizationDialogDelete
+    v-model:open="deleteDialogOpen"
+    :name="organization?.name ?? ''"
+    :check="deleteCheck"
+    :sales-rep-count="salesRepCount ?? 0"
+    :loading="deleting"
+    @confirm="confirmDelete"
+    @deactivate="deactivateInstead"
+  />
+  <SalesOrganizationDialogDeactivate
+    v-model:open="deactivateDialogOpen"
+    :name="organization?.name ?? ''"
+    :is-default="isDefault"
+    @confirm="confirmDeactivate"
+  />
+
+  <ContentEditWrap>
+    <template #header>
+      <ContentHeader :title="entityPageTitle" :entity-key="entityKey">
+        <ContentActionBar>
+          <ButtonIcon
+            v-if="!createMode"
+            icon="save"
+            :loading="loading"
+            :disabled="!hasUnsavedChanges || loading"
+            @click="handleSave"
+          >
+            {{ $t('save_entity', { entityKey }) }}
+          </ButtonIcon>
+          <DropdownMenu v-if="!createMode">
+            <DropdownMenuTrigger as-child>
+              <Button class="p-1" size="icon" variant="secondary">
+                <LucideMoreHorizontal class="size-3.5" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              <DropdownMenuItem as-child>
+                <NuxtLink :to="newEntityUrl">
+                  <LucidePlus class="mr-2 size-4" />
+                  <span>{{ $t('new_entity', { entityKey }) }}</span>
+                </NuxtLink>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem @click="openDeleteDialog">
+                <LucideTrash class="mr-2 size-4" />
+                <span>{{ $t('delete_entity', { entityKey }) }}</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </ContentActionBar>
+        <template v-if="!createMode" #tabs>
+          <ContentEditTabs v-model:current-tab="currentTab" :tabs="tabs" />
+        </template>
+        <template v-if="!createMode" #changes>
+          <ContentEditHasChanges :changes="hasUnsavedChanges" />
+        </template>
+      </ContentHeader>
+    </template>
+
+    <form @submit.prevent>
+      <ContentEditMain :show-sidebar="showSidebar">
+        <KeepAlive>
+          <ContentEditMainContent
+            v-if="currentTab === 0"
+            :key="`tab-${currentTab}`"
+          >
+            <ContentEditCard
+              :title="
+                createMode ? $t('entity_details', { entityKey }) : $t(entityKey)
+              "
+              :description="
+                createMode ? $t('sales_organisations.create_description') : ''
+              "
+              :create-mode="createMode"
+              :step-valid="formValid"
+            >
+              <FormGridWrap>
+                <FormGrid design="1">
+                  <FormField v-slot="{ componentField }" name="default.name">
+                    <FormItem>
+                      <FormLabel>
+                        {{ $t('entity_name', { entityKey }) }}
+                      </FormLabel>
+                      <FormControl>
+                        <Input v-bind="componentField" type="text" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  </FormField>
+                </FormGrid>
+                <FormGrid design="1">
+                  <FormField v-slot="{ componentField }" name="default.type">
+                    <FormItem>
+                      <FormLabel>{{ $t('type') }}</FormLabel>
+                      <FormControl>
+                        <FormInputRadioCards
+                          v-if="createMode"
+                          :options="typeOptions"
+                          :model-value="componentField.modelValue"
+                          @update:model-value="
+                            componentField['onUpdate:modelValue']
+                          "
+                        />
+                        <FormInputLocked
+                          v-else
+                          :model-value="
+                            $t(
+                              `sales_organisations.type_${componentField.modelValue}`,
+                            )
+                          "
+                          :tooltip="$t('sales_organisations.type_locked')"
+                        />
+                      </FormControl>
+                      <FormDescription v-if="createMode">
+                        {{ $t('form.cannot_be_changed') }}
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  </FormField>
+                </FormGrid>
+                <FormGrid v-if="isExternal" design="1">
+                  <FormField
+                    v-slot="{ value, handleChange }"
+                    name="default.linkCompany"
+                    keep-value
+                  >
+                    <ContentSwitch
+                      :label="$t('sales_organisations.link_company_label')"
+                      :description="
+                        $t('sales_organisations.link_company_description')
+                      "
+                      :checked="value"
+                      @update:checked="handleChange"
+                    >
+                      <FormField
+                        v-slot="{ componentField }"
+                        name="default.accountId"
+                        keep-value
+                      >
+                        <FormItem>
+                          <FormLabel>{{ $t('company') }}</FormLabel>
+                          <FormControl>
+                            <FormInputSelectSearch
+                              :data-set="companyOptions"
+                              entity-key="company"
+                              :model-value="componentField.modelValue"
+                              @update:model-value="
+                                componentField['onUpdate:modelValue']
+                              "
+                            />
+                          </FormControl>
+                          <FormDescription v-if="componentField.modelValue">
+                            {{
+                              $t(
+                                'sales_organisations.linked_company_description',
+                              )
+                            }}
+                          </FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      </FormField>
+                    </ContentSwitch>
+                  </FormField>
+                </FormGrid>
+                <FormGrid v-if="!createMode" design="1">
+                  <FormField v-slot="{ componentField }" name="default.tags">
+                    <FormItem>
+                      <FormLabel :optional="true">{{ $t('tag', 2) }}</FormLabel>
+                      <FormControl>
+                        <FormInputTagsSearch
+                          :model-value="componentField.modelValue"
+                          entity-key="tag"
+                          :data-set="tagOptions"
+                          :allow-custom-tags="true"
+                          @update:model-value="
+                            componentField['onUpdate:modelValue']
+                          "
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        {{ $t('sales_organisations.tags_description') }}
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  </FormField>
+                </FormGrid>
+              </FormGridWrap>
+            </ContentEditCard>
+            <div v-if="createMode" class="flex flex-row justify-end gap-4">
+              <Button variant="secondary" as-child>
+                <NuxtLink :to="entityListUrl">
+                  {{ $t('cancel') }}
+                </NuxtLink>
+              </Button>
+              <Button
+                :loading="loading"
+                :disabled="!formValid || loading"
+                @click="handleCreate"
+              >
+                {{ $t('create_entity', { entityKey }) }}
+              </Button>
+            </div>
+          </ContentEditMainContent>
+        </KeepAlive>
+        <KeepAlive>
+          <ContentEditMainContent
+            v-if="currentTab === changelogTab && !createMode"
+            :key="`tab-${currentTab}`"
+          >
+            <ContentEditCard
+              :create-mode="false"
+              :title="$t('changelog.tab_title')"
+              :description="$t('sales_organisations.changelog_description')"
+            >
+              <ContentChangelog
+                :entries="changelogEntries"
+                :loading="changelogLoading"
+                :error="changelogError"
+                @retry="fetchChangelog"
+              />
+            </ContentEditCard>
+          </ContentEditMainContent>
+        </KeepAlive>
+        <template #sidebar>
+          <ContentEditSummary
+            v-bind="summaryProps"
+            :active="entityData.active"
+            @update:active="onActiveChange"
+          />
+        </template>
+      </ContentEditMain>
+    </form>
+  </ContentEditWrap>
+</template>

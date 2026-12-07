@@ -1,6 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { salesOrganizationDeleteCheck } from '../sales-organization';
+import {
+  salesOrganizationDeleteCheck,
+  salesOrganizationUpdateBody,
+} from '../sales-organization';
 
 describe('salesOrganizationDeleteCheck', () => {
   it('blocks the delete while the organisation has reps', () => {
@@ -37,5 +40,69 @@ describe('salesOrganizationDeleteCheck', () => {
         { salesRepCount: 0, internalCount: 2 },
       ).lastInternal,
     ).toBe(false);
+  });
+});
+
+describe('salesOrganizationUpdateBody', () => {
+  const base = {
+    name: ' Fjord Agentur ',
+    type: 'external' as const,
+    linkCompany: true,
+    accountId: 'co-1',
+    tags: ['Agent'],
+  };
+
+  it('never sends the type, and trims the name', () => {
+    const body = salesOrganizationUpdateBody(base, {
+      active: true,
+      savedAccountId: 'co-1',
+    });
+    expect(body).not.toHaveProperty('type');
+    expect(body.name).toBe('Fjord Agentur');
+  });
+
+  it('leaves accountId out while the link is unchanged', () => {
+    expect(
+      salesOrganizationUpdateBody(base, {
+        active: true,
+        savedAccountId: 'co-1',
+      }),
+    ).not.toHaveProperty('accountId');
+  });
+
+  it('sends the new company when the link changed', () => {
+    expect(
+      salesOrganizationUpdateBody(
+        { ...base, accountId: 'co-2' },
+        { active: true, savedAccountId: 'co-1' },
+      ).accountId,
+    ).toBe('co-2');
+  });
+
+  it("sends '' when the switch is turned off", () => {
+    expect(
+      salesOrganizationUpdateBody(
+        { ...base, linkCompany: false },
+        { active: true, savedAccountId: 'co-1' },
+      ).accountId,
+    ).toBe('');
+  });
+
+  it('sends no link for an internal team', () => {
+    const body = salesOrganizationUpdateBody(
+      { ...base, type: 'internal' },
+      { active: false, savedAccountId: '' },
+    );
+    expect(body).not.toHaveProperty('accountId');
+    expect(body.active).toBe(false);
+  });
+
+  it('sends the whole tag list, empty included', () => {
+    expect(
+      salesOrganizationUpdateBody(
+        { ...base, tags: [] },
+        { active: true, savedAccountId: 'co-1' },
+      ).tags,
+    ).toEqual([]);
   });
 });
