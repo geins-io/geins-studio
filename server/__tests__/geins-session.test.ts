@@ -2,7 +2,6 @@
 /* eslint-disable import/order, import/first */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const AUTH_SECRET = 'legacy-secret-for-tests-0123456789';
 const { geinsAuth } = vi.hoisted(() => ({
   geinsAuth: {
     login: vi.fn(),
@@ -16,9 +15,6 @@ const { geinsAuth } = vi.hoisted(() => ({
   },
 }));
 vi.mock('nuxt/server', () => ({ deriveSecret: async () => 'a'.repeat(64) }));
-vi.mock('nitropack/runtime', () => ({
-  useRuntimeConfig: () => ({ private: { authSecret: AUTH_SECRET } }),
-}));
 vi.mock('#shared/utils/log', () => ({
   log: () => ({
     geinsLog: vi.fn(),
@@ -28,9 +24,7 @@ vi.mock('#shared/utils/log', () => ({
 }));
 vi.mock('../utils/auth', () => ({ auth: () => geinsAuth }));
 
-import { hkdfSync } from 'node:crypto';
 import { defineEventHandler, readBody } from 'h3';
-import { EncryptJWT } from 'jose';
 import { AuthApiError } from '#shared/utils/auth-session';
 import {
   SESSION_MAX_AGE_S,
@@ -277,133 +271,5 @@ describe('forceRefreshSession', () => {
     });
     expect(geinsAuth.refresh).not.toHaveBeenCalled();
     expect(response.body.tokenExpires).toBe(current.tokenExpires);
-  });
-});
-
-describe('next-auth session migration', () => {
-  const encryptLegacy = (payload: object, secret = AUTH_SECRET) =>
-    new EncryptJWT({ ...payload })
-      .setProtectedHeader({ alg: 'dir', enc: 'A256GCM' })
-      .setIssuedAt()
-      .setExpirationTime('30d')
-      .encrypt(
-        new Uint8Array(
-          hkdfSync(
-            'sha256',
-            secret,
-            '',
-            'NextAuth.js Generated Encryption Key',
-            32,
-          ),
-        ),
-      );
-
-  // The token the old jwt callback stored (getSessionFromResponse).
-  const legacyPayload = (token: string, accountKey = 'account-1') => ({
-    isAuthenticated: true,
-    accessToken: token,
-    refreshToken: 'refresh-1',
-    accountKey,
-    tokenExpires: 0,
-    refreshedAt: 0,
-    mfaActive: false,
-  });
-
-  const migrate = async (cookies: Record<string, string>) => {
-    const test = server();
-    const response = await test.request('/session', { cookies });
-    return { ...test, response };
-  };
-
-  it('moves a next-auth session into the sealed session', async () => {
-    const token = accessToken(3600);
-    const { response, jar, request } = await migrate({
-      '__Secure-next-auth.session-token': await encryptLegacy(
-        legacyPayload(token),
-      ),
-      '__Host-next-auth.csrf-token': 'csrf',
-      'unrelated-cookie': 'keep',
-    });
-
-    expect(response.body).toMatchObject({
-      isAuthenticated: true,
-      accountKey: 'account-1',
-    });
-    expect([...jar.keys()]).toEqual(['geins-session.0']);
-    const deleted = response.setCookies.filter((c) => /Max-Age=0/i.test(c));
-    expect(deleted.map((c) => c.split('=')[0]).sort()).toEqual([
-      '__Host-next-auth.csrf-token',
-      '__Secure-next-auth.session-token',
-    ]);
-    expect(deleted.every((c) => /Secure/i.test(c))).toBe(true);
-    expect((await request('/proxy')).body.accessToken).toBe(token);
-  });
-
-  it('joins a chunked cookie, and reads the http name', async () => {
-    const sealed = await encryptLegacy(legacyPayload(accessToken(3600)));
-    const half = Math.ceil(sealed.length / 2);
-    const { response, jar } = await migrate({
-      'next-auth.session-token.1': sealed.slice(half),
-      'next-auth.session-token.0': sealed.slice(0, half),
-    });
-    expect(response.body.isAuthenticated).toBe(true);
-    expect([...jar.keys()]).toEqual(['geins-session.0']);
-  });
-
-  it('refreshes a migrated token that is due', async () => {
-    geinsAuth.refresh.mockResolvedValue({ accessToken: accessToken(3600) });
-    const { response } = await migrate({
-      '__Secure-next-auth.session-token': await encryptLegacy(
-        legacyPayload(accessToken(-60)),
-      ),
-    });
-    expect(geinsAuth.refresh).toHaveBeenCalledWith('refresh-1');
-    expect(response.body.isAuthenticated).toBe(true);
-  });
-
-  it('drops an account the token does not allow', async () => {
-    const { response } = await migrate({
-      '__Secure-next-auth.session-token': await encryptLegacy(
-        legacyPayload(accessToken(3600, ['account-1']), 'account-9'),
-      ),
-    });
-    expect(response.body.isAuthenticated).toBe(true);
-    expect(response.body.accountKey).toBeUndefined();
-  });
-
-  it.each([
-    [
-      'tampered',
-      async () => `${await encryptLegacy(legacyPayload(accessToken(3600)))}x`,
-    ],
-    [
-      'encrypted with another secret',
-      () => encryptLegacy(legacyPayload(accessToken(3600)), 'another-secret'),
-    ],
-    [
-      'signed out',
-      () =>
-        encryptLegacy({ isAuthenticated: false, error: 'RefreshTokenInvalid' }),
-    ],
-  ])('reads a %s cookie as empty, and deletes it', async (_, cookie) => {
-    const { response, jar } = await migrate({
-      '__Secure-next-auth.session-token': await cookie(),
-    });
-    expect(response.body).toMatchObject({ isAuthenticated: false });
-    expect([...jar.keys()]).toEqual([]);
-  });
-
-  it('ignores next-auth cookies once a sealed session exists', async () => {
-    const token = accessToken(3600);
-    const { request } = await seeded(signedIn(token));
-    const response = await request('/session', {
-      cookies: {
-        ...Object.fromEntries((await seeded(signedIn(token))).jar),
-        '__Secure-next-auth.session-token': await encryptLegacy(
-          legacyPayload(accessToken(3600, ['account-2']), 'account-2'),
-        ),
-      },
-    });
-    expect(response.body.accountKey).toBe('account-1');
   });
 });

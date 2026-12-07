@@ -19,6 +19,12 @@ The Customers domain manages B2B wholesale accounts. A company is the central en
 
 **VAT validation** — `validateVatNumber(vatNumber)` calls the VIES service to validate EU VAT numbers, returning `CustomerVatValidation` with validation status, name, and address.
 
+**Districts** — The merchant's own groups of companies (`/customers/districts`, registry key `district`, API `/wholesale/sales-districts`), shared by the internal sales team and every partner. A company is in at most one district; a sales organisation or rep granted a district can act for every company in it. The list (`customerApi.salesDistrict.query`, all pages, client-side filter) shows name, companies (`accountCount`) and a lock on read-only ones; the name and the row menu's Edit open [`DistrictPanel`](../components/district/DistrictPanel.md) — districts have no page of their own. The panel renames (`PATCH`, name only) and lists, read-only, the companies placed in it ([`DistrictCompanies`](../components/district/DistrictCompanies.md)) and who holds it: organisations through their `districts` grants (fetched whole and filtered — no API filter) and reps holding it directly (`salesRep.query({ salesDistrictIds })`; a grant through the rep's organisation doesn't count there). Placing companies happens on the company (Phase 4); granting on the organisation or rep (Phase 3). Nav item is dev-only until Phase 3.
+
+**District delete rule** — `getDistrictDeleteBlock` (`shared/utils/sales-district.ts`) mirrors the API: refused when the district is `readOnly` (422), has companies placed (409), or a rep holds a read-only grant to it (422). Otherwise deleting takes its grants with it — the confirm names how many organisations and reps lose it. [`useSalesDistrictDelete`](../composables/useSalesDistrictDelete.md) picks the refused or confirm dialog before opening.
+
+**Read-only (`source`) records** — Districts, placements and grants carry `source` (`sonora` for API-made, `monitor` for imported) and `readOnly`. Decide what can change by `readOnly`, never by `source` (more systems may appear); show the source only as a label (`formatSalesSource`).
+
 ## API Shape Quirks
 
 **`priceLists` type mismatch** — The response returns `CustomerPriceList[]` (objects with `_id`, `name`, `channel`, `currency`, `active`, `productCount`, `accountSpecific`, `wholesaleAccountId`, `readOnly`). Create and update requests expect `string[]` (just price list IDs).
@@ -28,6 +34,8 @@ The Customers domain manages B2B wholesale accounts. A company is the central en
 **`buyers` in create/update** — `CompanyBuyerCreate` currently requires `_id: string` (marked as TODO to remove). Buyer `priceLists` follows the same pattern: objects in response, string IDs in requests.
 
 **`salesReps` in create/update** — Sent as `string[]` (account IDs). Response returns full `CustomerSalesRep[]` objects.
+
+**Wholesale `…/query` envelopes** — The sales-network query endpoints (`sales-districts/query`, `…/accounts/query`, `sales-reps/query`) answer `PagedResult<T>` (`items`, `page`, `pageSize`, `totalCount`, `totalPages`, `hasNextPage`, `hasPreviousPage`; pages from 1, `pageSize` at most 1000). `GET /wholesale/sales-districts` answers the collection at the endpoint itself, not `…/list`, so the repo overrides `list()`. Read them through `toItems()` and pass `suppressErrorToast: true` — they're POST reads, which the global error toast would otherwise treat as failed mutations.
 
 **Field selection** — `list({ fields: ['buyers', 'salesreps'] })` and `get(id, { fields: ['buyers', 'salesreps', 'addresses', 'pricelists'] })`. Use field filters to control payload size.
 
@@ -50,13 +58,14 @@ The Customers domain manages B2B wholesale accounts. A company is the central en
 
 ## Key Files
 
-| Layer       | Path                                                  |
-| ----------- | ----------------------------------------------------- |
-| Types       | `shared/types/Customer.ts`                            |
-| Repository  | `app/utils/repositories/customer.ts`                  |
-| Composables | `useCustomerCompanies.ts`, `useCompanyOrders.ts`      |
-| Components  | `app/components/company/CompanyBuyerPanel.vue`        |
-| Pages       | `app/pages/customers/companies/index.vue`, `[id].vue` |
+| Layer       | Path                                                                                                  |
+| ----------- | ----------------------------------------------------------------------------------------------------- |
+| Types       | `shared/types/Customer.ts`, `SalesDistrict.ts`, `SalesOrganization.ts`, `SalesRep.ts`                 |
+| Repository  | `app/utils/repositories/customer.ts`                                                                  |
+| Pure logic  | `shared/utils/sales-district.ts`                                                                      |
+| Composables | `useCustomerCompanies.ts`, `useCompanyOrders.ts`, `useSalesDistricts.ts`, `useSalesDistrictDelete.ts` |
+| Components  | `app/components/company/CompanyBuyerPanel.vue`, `app/components/district/*`                           |
+| Pages       | `app/pages/customers/companies/index.vue`, `[id].vue`, `app/pages/customers/districts/index.vue`      |
 
 ## Decision Log
 

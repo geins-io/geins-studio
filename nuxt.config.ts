@@ -211,8 +211,6 @@ export default defineNuxtConfig({
       isVercel: !!process.env.VERCEL,
     },
     private: {
-      // cutover: only to migrate next-auth session cookies (legacy-session.ts).
-      authSecret: process.env.AUTH_SECRET,
       // HOTFIX STU-216 — remove when BE handles config-refresh natively (STU-217)
       salesPortalWebhookSecret: process.env.SALES_PORTAL_WEBHOOK_SECRET,
     },
