@@ -287,5 +287,28 @@ describe('useBulkRunner', () => {
         variant: 'negative',
       });
     });
+
+    it('takes its own failure title and line when the action gives them', async () => {
+      const run = vi.fn().mockRejectedValue(new Error('boom'));
+      const base = perItemAction(run);
+      await useBulkRunner().run(
+        {
+          ...base,
+          perItem: {
+            ...base.perItem!,
+            failedTitle: () => 'not saved',
+            failedMessage: (count) => `${count} unsaved`,
+          },
+        },
+        ids(2),
+        'v',
+        'company',
+      );
+      expect(toast).toHaveBeenCalledWith({
+        title: 'not saved',
+        description: '2 unsaved',
+        variant: 'negative',
+      });
+    });
   });
 });

@@ -7,6 +7,8 @@ import type {
   CompanyBuyerUpdate,
   CustomerVatValidation,
   CustomerCompanyApiOptions,
+  CustomerCompanyQuery,
+  CustomerCompanySummary,
   Customer,
   CustomerCreate,
   CustomerUpdate,
@@ -76,6 +78,15 @@ export function customerRepo(fetch: $Fetch<unknown, NitroFetchRequest>) {
   return {
     company: {
       ...companyRepo,
+      async query(
+        body: CustomerCompanyQuery = {},
+        fetchOptions?: RepoFetchOptions,
+      ): Promise<PagedResult<CustomerCompanySummary>> {
+        return await fetch<PagedResult<CustomerCompanySummary>>(
+          `${companyEndpoint}/query`,
+          { method: 'POST', body, ...fetchOptions },
+        );
+      },
       tags: {
         async get(): Promise<string[]> {
           return await fetch<string[]>(`${companyEndpoint}/tag/list`);

@@ -2,16 +2,27 @@
 import { toTypedSchema } from '@vee-validate/zod';
 import { useForm } from 'vee-validate';
 import * as z from 'zod';
-import type { SalesDistrictHolders, SalesDistrictSummary } from '#shared/types';
+import type {
+  BulkAction,
+  CustomerCompanySummary,
+  SalesDistrictHolders,
+  SalesDistrictPlacedAccount,
+  SalesDistrictSummary,
+} from '#shared/types';
 import { ENTITIES } from '#shared/utils/entities';
-import { formatSalesSource } from '#shared/utils/sales-district';
+import {
+  diffDistrictCompanies,
+  formatSalesSource,
+  pickedAfterPartialSave,
+} from '#shared/utils/sales-district';
+import type { DistrictCompanyDiff } from '#shared/utils/sales-district';
 import { useToast } from '@/components/ui/toast/use-toast';
 
 /**
- * Add, rename and delete a district. In edit mode it also lists, read-only,
- * the companies placed in it and who holds it (organisations and reps) —
- * each is changed on the company, organisation or rep, not here. A read-only
- * district (maintained by e.g. Monitor) opens with everything disabled.
+ * Add, rename and delete a district. In edit mode it also picks the companies
+ * placed in it, saved one call per company, and lists who holds it
+ * (organisations and reps) — that's changed on the organisation or rep. A
+ * read-only district (maintained by e.g. Monitor) opens with everything disabled.
  */
 const props = defineProps<{
   /** The district to edit; leave out to add one. */
@@ -29,7 +40,9 @@ const emit = defineEmits<{
 const { t } = useI18n();
 const { toast } = useToast();
 const { customerApi } = useGeinsRepository();
-const { fetchHolders } = useSalesDistricts();
+const { fetchHolders, fetchPlacedCompanies, fetchCompanies } =
+  useSalesDistricts();
+const { run: runBulk } = useBulkRunner();
 const { geinsLogError } = useGeinsLog('components/district/DistrictPanel');
 const {
   open: deleteOpen,
@@ -57,15 +70,83 @@ const form = useForm({
     }),
   ),
 });
-const { isDirty, captureBaseline } = usePanelDirty(() => form.values);
+const { isDirty: formDirty, captureBaseline } = usePanelDirty(
+  () => form.values,
+);
+
+const placed = ref<SalesDistrictPlacedAccount[]>([]);
+const companies = ref<CustomerCompanySummary[]>([]);
+const pickedIds = ref<string[]>([]);
+const companiesLoading = ref(false);
+const companiesError = ref(false);
+const candidatesLoading = ref(false);
+const candidatesError = ref(false);
+const companiesDiff = computed(() =>
+  diffDistrictCompanies(
+    placed.value.map((company) => company._id),
+    pickedIds.value,
+    placed.value.filter((company) => company.readOnly).map((c) => c._id),
+  ),
+);
+const isDirty = computed(
+  () =>
+    formDirty.value ||
+    companiesDiff.value.add.length > 0 ||
+    companiesDiff.value.remove.length > 0,
+);
 
 const saving = ref(false);
 const holders = ref<SalesDistrictHolders>();
 const holdersLoading = ref(false);
 const holdersError = ref(false);
 
-// Drops answers to a district the panel has since moved on from.
+// Drop answers to a district the panel has since moved on from.
 let holdersRequestId = 0;
+let companiesRequestId = 0;
+let candidatesRequestId = 0;
+
+/** `retry` keeps the changes a partial save failed on picked. */
+async function loadCompanies(
+  districtId: string,
+  retry?: { diff: DistrictCompanyDiff; failed: string[] },
+) {
+  const id = ++companiesRequestId;
+  companiesLoading.value = true;
+  companiesError.value = false;
+  try {
+    const placedResult = await fetchPlacedCompanies(districtId);
+    if (id !== companiesRequestId) return;
+    placed.value = placedResult;
+    const savedIds = placedResult.map((company) => company._id);
+    pickedIds.value = retry
+      ? pickedAfterPartialSave(savedIds, retry.diff, retry.failed)
+      : savedIds;
+  } catch (error) {
+    if (id !== companiesRequestId) return;
+    geinsLogError('fetching district companies failed', error);
+    companiesError.value = true;
+  } finally {
+    if (id === companiesRequestId) companiesLoading.value = false;
+  }
+}
+
+// Every company in the account, for the quick add — apart from the placed
+// list, which shouldn't wait on (or fail with) the much bigger load.
+async function loadCandidates() {
+  const id = ++candidatesRequestId;
+  candidatesLoading.value = true;
+  candidatesError.value = false;
+  try {
+    const result = await fetchCompanies();
+    if (id === candidatesRequestId) companies.value = result;
+  } catch (error) {
+    if (id !== candidatesRequestId) return;
+    geinsLogError('fetching companies failed', error);
+    candidatesError.value = true;
+  } finally {
+    if (id === candidatesRequestId) candidatesLoading.value = false;
+  }
+}
 
 async function loadHolders(districtId: string) {
   const id = ++holdersRequestId;
@@ -95,7 +176,14 @@ watch(
     );
     captureBaseline();
     holders.value = undefined;
-    if (props.district) loadHolders(props.district._id);
+    placed.value = [];
+    companies.value = [];
+    pickedIds.value = [];
+    if (props.district) {
+      loadHolders(props.district._id);
+      loadCompanies(props.district._id);
+      if (!props.district.readOnly) loadCandidates();
+    }
   },
   { immediate: true },
 );
@@ -107,6 +195,37 @@ const saveLabel = computed(() =>
   isNew.value ? t('add_entity', { entityKey }) : t('save'),
 );
 
+// No route takes the list as a diff, and the replace-all PUT fails as a whole:
+// one call per company names what failed. A 422 is a read-only placement.
+function saveCompanies(districtId: string, diff: DistrictCompanyDiff) {
+  const adding = new Set(diff.add);
+  const account = customerApi.salesDistrict.id(districtId).account;
+  const action: BulkAction<undefined> = {
+    key: 'district-companies',
+    label: t('save'),
+    icon: 'Save',
+    perItem: {
+      concurrency: 5,
+      isSkipped: (error) => getErrorStatus(error) === 422,
+      skippedMessage: (count) =>
+        t('customers.bulk_district_skipped', { count }, count),
+      failedTitle: () => t('error_updating_entity', { entityKey }),
+      failedMessage: (count) =>
+        t('districts.save_failed_kept', { count }, count),
+    },
+    run: (ids, _value, options) =>
+      Promise.all(
+        ids.map((id) =>
+          adding.has(id)
+            ? account.add(id, options)
+            : account.remove(id, options),
+        ),
+      ),
+    successMessage: () => t('entity_updated', { entityKey }),
+  };
+  return runBulk(action, [...diff.add, ...diff.remove], undefined, 'company');
+}
+
 async function handleSave() {
   // Enter in the name field submits too, past the disabled Save button.
   if (readOnly.value || (!isNew.value && !isDirty.value)) return;
@@ -115,10 +234,30 @@ async function handleSave() {
   saving.value = true;
   try {
     if (props.district) {
-      await customerApi.salesDistrict.update(props.district._id, {
-        name: values.name,
-      });
-      toast({ title: t('entity_updated', { entityKey }), variant: 'positive' });
+      const districtId = props.district._id;
+      const diff = companiesDiff.value;
+      if (values.name !== props.district.name) {
+        await customerApi.salesDistrict.update(districtId, {
+          name: values.name,
+        });
+      }
+      if (!diff.add.length && !diff.remove.length) {
+        toast({
+          title: t('entity_updated', { entityKey }),
+          variant: 'positive',
+        });
+      } else {
+        // The runner toasts the outcome, success included.
+        const result = await saveCompanies(districtId, diff);
+        if (result.failed.length || result.skipped.length) {
+          // Stay open on what landed, with the failed changes still picked.
+          emit('saved');
+          captureBaseline();
+          loadCandidates();
+          await loadCompanies(districtId, { diff, failed: result.failed });
+          return;
+        }
+      }
     } else {
       await customerApi.salesDistrict.create({ name: values.name });
       toast({ title: t('entity_created', { entityKey }), variant: 'positive' });
@@ -208,10 +347,22 @@ const holderRows = computed(() => [
     </form>
 
     <template v-if="district">
-      <div class="mt-8 border-t pt-8">
+      <!-- No edits mid-save: a full success closes the panel past the unsaved guard. -->
+      <div class="mt-8 border-t pt-8" :inert="saving || undefined">
         <DistrictCompanies
+          v-model="pickedIds"
           :district-id="district._id"
+          :companies="companies"
+          :placed="placed"
+          :read-only="readOnly"
           :count="district.accountCount"
+          :dirty="isDirty"
+          :loading="companiesLoading"
+          :error="companiesError"
+          :candidates-loading="candidatesLoading"
+          :candidates-error="candidatesError"
+          @retry="loadCompanies(district._id)"
+          @retry-candidates="loadCandidates()"
         />
       </div>
 
