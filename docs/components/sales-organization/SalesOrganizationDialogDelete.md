@@ -5,6 +5,8 @@
 - **Allowed** (`check.blocked: false`): the standard [`DialogDelete`](/components/dialog/DialogDelete) confirm with a red Continue. When it's the merchant's last internal team (`check.lastInternal`), a warning says they have none left until they create another.
 - **Has sales reps** (`check.blocked: true`): "Can't delete sales organisation", naming the rep count. Close, plus **Deactivate** when `check.canDeactivate` is set (the organisation is active). Deactivate emits `deactivate`; the host closes this dialog and opens [`SalesOrganizationDialogDeactivate`](./SalesOrganizationDialogDeactivate).
 
+The list page builds the check from the row's `salesRepCount` and the internal rows; the edit page loads the rep and internal-team counts with the page, so the dialog opens straight away.
+
 ## Usage
 
 ```vue

@@ -78,31 +78,31 @@
 | auth/       | Account/Auth | AuthForm.vue                                                                                                                          |
 | company/    | Customers    | CompanyBuyerPanel.vue                                                                                                                 |
 | price-list/ | Pricing      | PriceListPriceModeCell, PriceListRule, PriceListRules, PriceListRulesWrapper, PriceListVolumePricingCell, PriceListVolumePricingPanel |
-| quotation/  | Orders       | QuotationChangelog, QuotationCommunications, QuotationMessageCompose, QuotationMessageThread                                          |
+| quotation/  | Orders       | QuotationCommunications, QuotationMessageCompose, QuotationMessageThread                                                              |
 | quotation/  | Orders       | QuotationCustomerDisplay, QuotationWorkflowInfo                                                                                       |
 
 ## `app/components/` (infrastructure)
 
-| Directory       | Classification | Notes                                                                    |
-| --------------- | -------------- | ------------------------------------------------------------------------ |
-| ui/             | Infrastructure | ~240 shadcn-vue primitives (CLI-installed)                               |
-| content/        | Infrastructure | ContentEditCard, ContentSwitch, ContentAddressDisplay, etc.              |
-| content/edit/   | Infrastructure | ContentEditMain, ContentEditWrap, ContentEditTabs, etc.                  |
-| content/text/   | Infrastructure | ContentTextCopy, ContentTextTooltip                                      |
-| dialog/         | Infrastructure | DialogDelete, DialogUnsavedChanges                                       |
-| table/          | Infrastructure | TableView, TablePagination, TableColumnToggle                            |
-| table/cell/     | Infrastructure | TableCellActions, TableCellCurrency, TableCellEditable, etc.             |
-| table/header/   | Infrastructure | TableHeaderSort                                                          |
-| form/           | Infrastructure | FormGrid, FormGridWrap                                                   |
-| form/input/     | Infrastructure | FormInputChannels, FormInputDate, FormInputSelectSearch, etc.            |
-| form/item/      | Infrastructure | FormItemSwitch                                                           |
-| selector/       | Infrastructure | Selector, SelectorPanel, SelectorHeader, SelectorTag, etc.               |
-| layout/         | Infrastructure | LayoutHeader                                                             |
-| layout/sidebar/ | Infrastructure | LayoutSidebar, LayoutSidebarUser                                         |
-| layout/sidebar/ | Infrastructure | LayoutSidebar, LayoutSidebarUser, LayoutSidebarNav, LayoutSidebarNavItem |
-| button/         | Infrastructure | ButtonExport, ButtonIcon                                                 |
-| error/          | Infrastructure | 404.vue, 500.vue                                                         |
-| feedback/       | Infrastructure | Feedback.vue                                                             |
+| Directory       | Classification | Notes                                                                         |
+| --------------- | -------------- | ----------------------------------------------------------------------------- |
+| ui/             | Infrastructure | ~240 shadcn-vue primitives (CLI-installed)                                    |
+| content/        | Infrastructure | ContentEditCard, ContentSwitch, ContentAddressDisplay, ContentChangelog, etc. |
+| content/edit/   | Infrastructure | ContentEditMain, ContentEditWrap, ContentEditTabs, etc.                       |
+| content/text/   | Infrastructure | ContentTextCopy, ContentTextTooltip                                           |
+| dialog/         | Infrastructure | DialogDelete, DialogUnsavedChanges                                            |
+| table/          | Infrastructure | TableView, TablePagination, TableColumnToggle                                 |
+| table/cell/     | Infrastructure | TableCellActions, TableCellCurrency, TableCellEditable, etc.                  |
+| table/header/   | Infrastructure | TableHeaderSort                                                               |
+| form/           | Infrastructure | FormGrid, FormGridWrap                                                        |
+| form/input/     | Infrastructure | FormInputChannels, FormInputDate, FormInputSelectSearch, etc.                 |
+| form/item/      | Infrastructure | FormItemSwitch                                                                |
+| selector/       | Infrastructure | Selector, SelectorPanel, SelectorHeader, SelectorTag, etc.                    |
+| layout/         | Infrastructure | LayoutHeader                                                                  |
+| layout/sidebar/ | Infrastructure | LayoutSidebar, LayoutSidebarUser                                              |
+| layout/sidebar/ | Infrastructure | LayoutSidebar, LayoutSidebarUser, LayoutSidebarNav, LayoutSidebarNavItem      |
+| button/         | Infrastructure | ButtonExport, ButtonIcon                                                      |
+| error/          | Infrastructure | 404.vue, 500.vue                                                              |
+| feedback/       | Infrastructure | Feedback.vue                                                                  |
 
 ## `app/components/` (ambiguous)
 
