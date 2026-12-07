@@ -219,6 +219,14 @@ export default defineConfig({
                 text: 'useCompanyPriceLists',
                 link: '/composables/useCompanyPriceLists.md',
               },
+              {
+                text: 'useSalesDistricts',
+                link: '/composables/useSalesDistricts.md',
+              },
+              {
+                text: 'useSalesDistrictDelete',
+                link: '/composables/useSalesDistrictDelete.md',
+              },
             ],
           },
           {
@@ -980,6 +988,24 @@ export default defineConfig({
               {
                 text: 'CompanyPriceListAddDialog',
                 link: '/components/company/CompanyPriceListAddDialog.md',
+              },
+            ],
+          },
+          {
+            text: 'District',
+            collapsed: true,
+            items: [
+              {
+                text: 'DistrictPanel',
+                link: '/components/district/DistrictPanel.md',
+              },
+              {
+                text: 'DistrictCompanies',
+                link: '/components/district/DistrictCompanies.md',
+              },
+              {
+                text: 'DistrictDeleteDialog',
+                link: '/components/district/DistrictDeleteDialog.md',
               },
             ],
           },

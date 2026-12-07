@@ -60,6 +60,10 @@ export const ENTITIES = defineEntities({
   channel: { endpoint: '/account/channel', route: 'settings/channels' },
   company: { endpoint: '/wholesale/account', route: 'customers/companies' },
   customer: { endpoint: '/wholesale/customer' },
+  district: {
+    endpoint: '/wholesale/sales-districts',
+    route: 'customers/districts',
+  },
   buyer: { endpoint: '/wholesale/buyer' },
   user: { endpoint: '/user', route: 'account/user' },
   profile: { route: 'account/profile' },

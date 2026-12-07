@@ -10,8 +10,22 @@ import type {
   Customer,
   CustomerCreate,
   CustomerUpdate,
+  ApiOptions,
+  PagedResult,
+  SalesDistrict,
+  SalesDistrictCreate,
+  SalesDistrictUpdate,
+  SalesDistrictSummary,
+  SalesDistrictQuery,
+  SalesDistrictPlacedAccount,
+  SalesDistrictAccountQuery,
+  SalesOrganization,
+  SalesRep,
+  SalesRepQuery,
 } from '#shared/types';
+import { buildQueryObject } from '#shared/utils/api-query';
 import { ENTITIES } from '#shared/utils/entities';
+import type { RepoFetchOptions } from './entity-base';
 import type { NitroFetchRequest, $Fetch } from 'nitropack';
 
 const BASE_ENDPOINT = '/wholesale';
@@ -35,6 +49,13 @@ export function customerRepo(fetch: $Fetch<unknown, NitroFetchRequest>) {
     ENTITIES.customer,
     fetch,
   );
+
+  const districtEndpoint = ENTITIES.district.endpoint;
+  const districtRepo = repo.entity<
+    SalesDistrict,
+    SalesDistrictCreate,
+    SalesDistrictUpdate
+  >(ENTITIES.district, fetch);
 
   return {
     company: {
@@ -83,6 +104,61 @@ export function customerRepo(fetch: $Fetch<unknown, NitroFetchRequest>) {
     },
     customer: {
       ...subCustomerRepo,
+    },
+    salesDistrict: {
+      ...districtRepo,
+      // The collection answers at the endpoint itself, not `…/list`.
+      async list(
+        options?: ApiOptions<string>,
+        fetchOptions?: RepoFetchOptions,
+      ): Promise<SalesDistrict[]> {
+        return await fetch<SalesDistrict[]>(districtEndpoint, {
+          query: buildQueryObject(options),
+          ...fetchOptions,
+        });
+      },
+      async query(
+        body: SalesDistrictQuery = {},
+        fetchOptions?: RepoFetchOptions,
+      ): Promise<PagedResult<SalesDistrictSummary>> {
+        return await fetch<PagedResult<SalesDistrictSummary>>(
+          `${districtEndpoint}/query`,
+          { method: 'POST', body, ...fetchOptions },
+        );
+      },
+      id: (districtId: string) => ({
+        accounts: {
+          async query(
+            body: SalesDistrictAccountQuery = {},
+            fetchOptions?: RepoFetchOptions,
+          ): Promise<PagedResult<SalesDistrictPlacedAccount>> {
+            return await fetch<PagedResult<SalesDistrictPlacedAccount>>(
+              `${districtEndpoint}/${districtId}/accounts/query`,
+              { method: 'POST', body, ...fetchOptions },
+            );
+          },
+        },
+      }),
+    },
+    // Read-only stand-in until the sales organisation entity lands.
+    salesOrganization: {
+      /** Every organisation with its grants. The endpoint has no `/list` route. */
+      async list(): Promise<SalesOrganization[]> {
+        return await fetch<SalesOrganization[]>(
+          `${BASE_ENDPOINT}/sales-organizations`,
+        );
+      },
+    },
+    salesRep: {
+      async query(
+        body: SalesRepQuery = {},
+        fetchOptions?: RepoFetchOptions,
+      ): Promise<PagedResult<SalesRep>> {
+        return await fetch<PagedResult<SalesRep>>(
+          `${BASE_ENDPOINT}/sales-reps/query`,
+          { method: 'POST', body, ...fetchOptions },
+        );
+      },
     },
   };
 }

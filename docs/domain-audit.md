@@ -118,21 +118,20 @@
 
 ## `shared/types/`
 
-| File           | Domain         | Notes                                                           |
-| -------------- | -------------- | --------------------------------------------------------------- |
-| Global.ts      | Infrastructure | EntityBase, Address, Channel, Currency, Market, Language, Price |
-| Api.ts         | Infrastructure | API error, query, batch types                                   |
-| Table.ts       | Infrastructure | TableMode, column types                                         |
-| Selector.ts    | Infrastructure | Selector state types                                            |
-| Changelog.ts   | Infrastructure | ChangelogEntry type                                             |
-| index.ts       | Infrastructure | Re-exports                                                      |
-| next-auth.d.ts | Account/Auth   | NextAuth type augmentation                                      |
-| Auth.ts        | Account/Auth   | Session, credentials, tokens                                    |
-| Account.ts     | Account/Auth   | Account, Channel types                                          |
-| Product.ts     | Products       | Product, SKU, PriceList types (includes Pricing types)          |
-| Customer.ts    | Customers      | Company, Buyer, SalesRep types                                  |
-| Order.ts       | Orders         | Order types                                                     |
-| Quotation.ts   | Orders         | Quotation lifecycle types                                       |
+| File         | Domain         | Notes                                                           |
+| ------------ | -------------- | --------------------------------------------------------------- |
+| Global.ts    | Infrastructure | EntityBase, Address, Channel, Currency, Market, Language, Price |
+| Api.ts       | Infrastructure | API error, query, batch types                                   |
+| Table.ts     | Infrastructure | TableMode, column types                                         |
+| Selector.ts  | Infrastructure | Selector state types                                            |
+| Changelog.ts | Infrastructure | ChangelogEntry type                                             |
+| index.ts     | Infrastructure | Re-exports                                                      |
+| Auth.ts      | Account/Auth   | Session, credentials, tokens                                    |
+| Account.ts   | Account/Auth   | Account, Channel types                                          |
+| Product.ts   | Products       | Product, SKU, PriceList types (includes Pricing types)          |
+| Customer.ts  | Customers      | Company, Buyer, SalesRep types                                  |
+| Order.ts     | Orders         | Order types                                                     |
+| Quotation.ts | Orders         | Quotation lifecycle types                                       |
 
 ## `shared/utils/`
 

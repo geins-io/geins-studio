@@ -1,5 +1,4 @@
 import { createError, type H3Event } from 'h3';
-import { useRuntimeConfig } from 'nitropack/runtime';
 import type { AuthResponse, Session, TokenSession } from '#shared/types';
 import {
   shouldForceRefresh,
@@ -9,7 +8,6 @@ import {
 import { log } from '#shared/utils/log';
 import { auth } from './auth';
 import { allowedAccount, tokenExpiry } from './geins-token';
-import { clearLegacyCookies, readLegacySession } from './legacy-session';
 import {
   readSealedSession,
   writeSealedSession,
@@ -175,31 +173,6 @@ async function refreshSession(
   );
 }
 
-// cutover: a request with no sealed session may still carry next-auth's.
-async function migrateLegacySession(
-  event: H3Event,
-): Promise<GeinsSession | undefined> {
-  const legacy = await readLegacySession(
-    event,
-    useRuntimeConfig(event).private.authSecret,
-  );
-  if (!legacy) return undefined;
-  clearLegacyCookies(event);
-  if (!legacy.secure) {
-    geinsLogWarn('a next-auth session could not be migrated');
-    return undefined;
-  }
-  geinsLog('migrated a next-auth session');
-  return writeSealedSession(event, legacy, SESSION_MAX_AGE_S);
-}
-
-/** The stored session; a next-auth cookie on its own is migrated first. */
-async function readStoredSession(event: H3Event): Promise<GeinsSession> {
-  const session = await readSealedSession(event);
-  if (Object.keys(session).length > 0) return session;
-  return (await migrateLegacySession(event)) ?? session;
-}
-
 const isDue = (session: GeinsSession): boolean =>
   !!session.user &&
   !!session.secure?.refreshToken &&
@@ -212,7 +185,7 @@ const isDue = (session: GeinsSession): boolean =>
 export async function refreshSessionIfDue(
   event: H3Event,
 ): Promise<GeinsSession> {
-  const session = await readStoredSession(event);
+  const session = await readSealedSession(event);
   return isDue(session) ? refreshSession(event, session) : session;
 }
 
@@ -226,7 +199,7 @@ export async function forceRefreshSession(
   event: H3Event,
   request: unknown,
 ): Promise<GeinsSession> {
-  const session = await readStoredSession(event);
+  const session = await readSealedSession(event);
   if (isDue(session)) {
     return refreshSession(event, session);
   }
