@@ -29,22 +29,33 @@ export interface CustomerCompanyBase {
 export interface CustomerCompanyCreate extends CreateEntity<CustomerCompanyBase> {
   buyers: CompanyBuyerCreate[];
   addresses: AddressCreate[];
-  salesReps: string[];
+  /** @deprecated Grant reps through `salesRep.id(id).account`. */
+  salesReps?: string[];
   priceLists: string[];
+  /** The district to place the company in. Left out keeps it; `''` takes it out. */
+  salesDistrictId?: string;
 }
 
 export interface CustomerCompanyUpdate extends UpdateEntity<CustomerCompanyBase> {
   buyers?: CompanyBuyerUpdate[];
   addresses?: AddressUpdate[];
+  /** @deprecated Grant reps through `salesRep.id(id).account`. */
   salesReps?: string[];
   priceLists: string[];
+  /** The district to place the company in. Left out keeps it; `''` takes it out. */
+  salesDistrictId?: string;
 }
 
 export interface CustomerCompany extends ResponseEntity<CustomerCompanyBase> {
   buyers: CompanyBuyer[];
+  /** @deprecated Use `company.salesCoverage(id)`; lists API users with a direct grant only. */
   salesReps: CustomerSalesRep[];
   addresses: Address[];
   priceLists: CustomerPriceList[];
+  /** The district the company is placed in. Empty for none. */
+  salesDistrictId?: string;
+  /** The sales organisation this company is (its `accountId`), not who sells to it. Empty for none. */
+  salesOrganizationId?: string;
 }
 
 export type CustomerCompanyFieldsFilter =

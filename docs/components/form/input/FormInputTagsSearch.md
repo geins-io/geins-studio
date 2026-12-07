@@ -10,6 +10,7 @@
 - Optional custom-tag mode (`allowCustomTags`) — adds whatever the user typed when no match
 - Slot for custom tag rendering (e.g. flag, color swatch) and for custom item rendering in the dropdown
 - Portaled dropdown with `disableTeleport` escape hatch
+- Locked tags (`lockedIds`) — shown with a lock instead of the delete button; a Backspace removal is undone
 - Closes dropdown on Tab to allow keyboard navigation onward
 - `string[]` model bound via `defineModel<string[]>()`
 
@@ -132,6 +133,14 @@ singleSelect?: boolean
 Restrict to a single selection: caps at one tag (`TagsInput :max="1"`), hides the search input and its `Add …` placeholder once a tag is selected, and renders the placeholder in singular form (`Add group…` rather than `Add groups…`). The model is still `string[]` — it just never holds more than one item.
 
 - **Default:** `false`
+
+### `lockedIds`
+
+```ts
+lockedIds?: string[]
+```
+
+Tags the user can't remove, e.g. a grant an import maintains. Each shows a lock icon in place of the delete button, and any removal that reaches the model (Backspace) is undone with the tag kept in place (`keepLockedTags`, `shared/utils/locked-tags.ts`). The chips are deliberately not `disabled`: reka-ui counts disabled chips out of its removal index but not out of the model, so Backspace would remove the wrong tag. The parent still owns the model: a locked id it drops from `v-model` disappears.
 
 ### `disableTeleport`
 

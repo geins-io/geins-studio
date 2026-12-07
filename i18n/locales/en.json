@@ -772,7 +772,13 @@
     "vat_settings": "VAT settings",
     "vat_settings_description": "Set whether this company should be charged VAT on orders",
     "vat_exempt_description": "Orders from this company are placed without VAT",
-    "no_price_lists_connected": "No price lists are connected to this company"
+    "no_price_lists_connected": "No price lists are connected to this company",
+    "district_description": "Sales reps with this district see the company.",
+    "district_read_only": "Set in {source}, so it can only be changed there.",
+    "sales_reps_description": "Sales reps who have this company directly, from your own team or a sales organisation.",
+    "sales_reps_through_district": "Also seen through the district {district}: {reps}.",
+    "sales": "Sales",
+    "through_district": "Through district"
   },
   "districts": {
     "list_description": "Group your companies the way you sell. A company is in at most one district, and a sales rep with a district can act for every company in it.",

@@ -22,6 +22,7 @@ import type {
   SalesOrganization,
   SalesRep,
   SalesRepQuery,
+  SalesCoverage,
 } from '#shared/types';
 import { buildQueryObject } from '#shared/utils/api-query';
 import { ENTITIES } from '#shared/utils/entities';
@@ -64,6 +65,16 @@ export function customerRepo(fetch: $Fetch<unknown, NitroFetchRequest>) {
         async get(): Promise<string[]> {
           return await fetch<string[]>(`${companyEndpoint}/tag/list`);
         },
+      },
+      /** The active organisations and reps that sell to the company. */
+      async salesCoverage(
+        companyId: string,
+        fetchOptions?: RepoFetchOptions,
+      ): Promise<SalesCoverage> {
+        return await fetch<SalesCoverage>(
+          `${companyEndpoint}/${companyId}/sales-coverage`,
+          fetchOptions,
+        );
       },
       id: (companyId: string) => {
         const companyIdEndpoint = `${companyEndpoint}/${companyId}`;
@@ -158,6 +169,25 @@ export function customerRepo(fetch: $Fetch<unknown, NitroFetchRequest>) {
           `${BASE_ENDPOINT}/sales-reps/query`,
           { method: 'POST', body, ...fetchOptions },
         );
+      },
+      id: (salesRepId: string) => {
+        const accountEndpoint = `${BASE_ENDPOINT}/sales-reps/${salesRepId}/accounts`;
+        return {
+          /** Grants the rep one company directly; its other grants stay. */
+          account: {
+            async add(accountId: string): Promise<void> {
+              await fetch<null>(`${accountEndpoint}/${accountId}`, {
+                method: 'PUT',
+              });
+            },
+            /** A read-only grant answers 422. */
+            async remove(accountId: string): Promise<void> {
+              await fetch<null>(`${accountEndpoint}/${accountId}`, {
+                method: 'DELETE',
+              });
+            },
+          },
+        };
       },
     },
   };

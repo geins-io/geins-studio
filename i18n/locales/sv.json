@@ -772,7 +772,13 @@
     "vat_settings": "Momsinställningar",
     "vat_settings_description": "Ange om detta företag ska debiteras moms på ordrar",
     "vat_exempt_description": "Ordrar från detta företag läggs utan moms",
-    "no_price_lists_connected": "Inga prislistor är kopplade till detta företag"
+    "no_price_lists_connected": "Inga prislistor är kopplade till detta företag",
+    "district_description": "Säljare med det här distriktet ser företaget.",
+    "district_read_only": "Satt i {source}, så det kan bara ändras där.",
+    "sales_reps_description": "Säljare som har företaget direkt, från ditt eget team eller en säljorganisation.",
+    "sales_reps_through_district": "Ser det också via distriktet {district}: {reps}.",
+    "sales": "Försäljning",
+    "through_district": "Via distrikt"
   },
   "districts": {
     "list_description": "Gruppera dina företag så som ni säljer. Ett företag ligger i högst ett distrikt, och en säljare med ett distrikt kan agera för alla företag i det.",

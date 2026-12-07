@@ -197,6 +197,10 @@ export default defineConfig({
                 text: 'useSalesDistrictDelete',
                 link: '/composables/useSalesDistrictDelete.md',
               },
+              {
+                text: 'useCompanySales',
+                link: '/composables/useCompanySales.md',
+              },
             ],
           },
           {
