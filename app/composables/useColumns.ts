@@ -131,6 +131,13 @@ export const useColumns = <T>(): UseColumnsReturnType<T> => {
     return fullStyle;
   };
 
+  const isObjectValue = (value: unknown): boolean => {
+    if (Array.isArray(value)) return value.some(isObjectValue);
+    return (
+      typeof value === 'object' && value !== null && !(value instanceof Date)
+    );
+  };
+
   const getPageCheckState = (table: Table<T>): boolean | 'indeterminate' => {
     if (table.getIsAllPageRowsSelected()) return true;
     return table.getIsSomePageRowsSelected() ? 'indeterminate' : false;
@@ -249,6 +256,8 @@ export const useColumns = <T>(): UseColumnsReturnType<T> => {
     if (keys.length === 0) {
       return columns;
     }
+    const someRowHoldsObject = (key: string) =>
+      data.some((row) => isObjectValue((row as Record<string, unknown>)[key]));
 
     // If selectable, push the selectable column first
     if (selectable) {
@@ -262,6 +271,14 @@ export const useColumns = <T>(): UseColumnsReturnType<T> => {
         (options.includeColumns?.length &&
           !options.includeColumns.includes(key))
       ) {
+        return;
+      }
+
+      const defaultHidden =
+        !!options.defaultColumns && !options.defaultColumns.includes(key);
+      // A field no one has built a cell for yet would render "[object Object]".
+      // Every row, since the first may hold null where others hold objects.
+      if (defaultHidden && !columnTypes?.[key] && someRowHoldsObject(key)) {
         return;
       }
 
@@ -856,7 +873,12 @@ export const useColumns = <T>(): UseColumnsReturnType<T> => {
         header: headerRenderer,
         cell: cellRenderer,
         enableSorting: colSortable,
-        meta: { type: columnType, title: columnTitle, skipInactiveDim },
+        meta: {
+          type: columnType,
+          title: columnTitle,
+          skipInactiveDim,
+          ...(defaultHidden && { defaultHidden }),
+        },
         ...columnSize,
       });
     });

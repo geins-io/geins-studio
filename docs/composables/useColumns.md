@@ -150,6 +150,25 @@ Include only specific columns. When provided, only these columns will be display
 includeColumns: ['name', 'price', 'status'];
 ```
 
+### `defaultColumns`
+
+The columns visible by default. Use it on every list page that spreads API objects into its rows, so a field the Management API ships before Studio has built anything for it doesn't appear as a column in production. Any other generated column:
+
+- is still built, with a title from its key, and listed in Column options so a user can turn it on
+- gets `meta.defaultHidden: true`, and [`TableView`](/components/table/TableView#default-hidden-columns) starts it hidden, also for users with saved column options
+- is left out when its value is an object or an array of objects and it has no `columnTypes` entry, since it would render `[object Object]`
+
+A known column that should start hidden (e.g. `externalId`) is simply left off the list. To show a new field later, add it here and bump the list's [`columnsVersion`](/components/table/TableView#columnsversion): users who already opened the list have it saved as hidden.
+
+Without `defaultColumns`, every generated column is visible. `includeColumns` is the strict alternative: unlisted columns aren't built at all.
+
+**Example**
+
+```ts
+excludeColumns: ['meta', 'addresses', 'tags'],
+defaultColumns: ['_id', 'name', 'active', 'vatNumber', 'channels'],
+```
+
 ### `columnSizes`
 
 Fixed column widths in px. Each sets the column's `size`, `minSize` and `maxSize`, overriding the width its type would give it. A `default` column otherwise has size `0`, which leaves its width to the browser's table layout, so it can take spare width meant for another column. Leave the column that should take the spare width out.
@@ -490,6 +509,7 @@ interface ColumnOptions<T> {
   sortableColumns?: Partial<Record<StringKeyOf<T>, boolean>>;
   excludeColumns?: StringKeyOf<T>[];
   includeColumns?: StringKeyOf<T>[];
+  defaultColumns?: StringKeyOf<T>[];
   columnCellProps?: Partial<Record<StringKeyOf<T>, Record<string, unknown>>>;
   linkColumns?: Partial<Record<StringKeyOf<T>, LinkColumnConfig<T>>>;
   columnSizes?: Partial<Record<StringKeyOf<T>, number>>;

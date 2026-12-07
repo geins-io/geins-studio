@@ -3,10 +3,9 @@ import type {
   ChannelList,
   ColumnOptions,
   ChannelListItem,
-  StringKeyOf,
 } from '#shared/types';
 import { ENTITIES, entityEditUrl } from '#shared/utils/entities';
-import type { ColumnDef, VisibilityState } from '@tanstack/vue-table';
+import type { ColumnDef } from '@tanstack/vue-table';
 
 type Entity = ChannelListItem;
 type EntityList = ChannelList;
@@ -25,7 +24,6 @@ const entity = ENTITIES.channel;
 const entityKey = entity.key;
 const loading = ref(true);
 const columns = ref<ColumnDef<EntityList>[]>([]);
-const visibilityState = ref<VisibilityState>({});
 
 usePageError({
   entity,
@@ -102,6 +100,7 @@ onMounted(() => {
       'activePaymentCount',
       'paymentCount',
     ],
+    defaultColumns: ['name', 'url', 'active', 'markets', 'languages'],
   };
 
   watch(
@@ -134,11 +133,6 @@ onMounted(() => {
   );
   loading.value = false;
 });
-
-// SET COLUMN VISIBILITY STATE
-const { getVisibilityState } = useTable<EntityList>();
-const hiddenColumns: StringKeyOf<EntityList>[] = ['_id'];
-visibilityState.value = getVisibilityState(hiddenColumns);
 </script>
 
 <template>
@@ -149,7 +143,6 @@ visibilityState.value = getVisibilityState(hiddenColumns);
       :entity-key="entityKey"
       :columns="columns"
       :data="dataList"
-      :init-visibility-state="visibilityState"
       :error="fetchError"
       :on-retry="refresh"
     />

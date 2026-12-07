@@ -1,11 +1,7 @@
 <script setup lang="ts">
-import type {
-  ColumnOptions,
-  StringKeyOf,
-  CustomerCompanyList,
-} from '#shared/types';
+import type { ColumnOptions, CustomerCompanyList } from '#shared/types';
 import { ENTITIES, entityNewUrl, entityEditUrl } from '#shared/utils/entities';
-import type { ColumnDef, VisibilityState } from '@tanstack/vue-table';
+import type { ColumnDef } from '@tanstack/vue-table';
 type Entity = CustomerCompany;
 type EntityList = CustomerCompanyList;
 
@@ -23,7 +19,6 @@ const entityKey = ENTITIES.company.key;
 const newEntityUrl = entityNewUrl(entityKey);
 const loading = ref(true);
 const columns = ref<ColumnDef<EntityList>[]>([]);
-const visibilityState = ref<VisibilityState>({});
 
 const fetchError = ref(false);
 
@@ -114,7 +109,27 @@ onMounted(() => {
       active: t('status'),
       limitedProductAccess: t('customers.product_access_restricted_label'),
     },
-    excludeColumns: ['meta', 'addresses', 'tags'],
+    excludeColumns: [
+      'meta',
+      'addresses',
+      'tags',
+      'creditLimit',
+      'creditLimitCurrency',
+      // Raw IDs: the list should show district and organisation names instead
+      'salesDistrictId',
+      'salesOrganizationId',
+    ],
+    defaultColumns: [
+      '_id',
+      'name',
+      'active',
+      'vatNumber',
+      'channels',
+      'companyGroups',
+      'salesReps',
+      'buyers',
+      'priceLists',
+    ],
   };
   // GET AND SET COLUMNS
 
@@ -131,17 +146,8 @@ onMounted(() => {
     ['edit', 'delete'],
   );
 
-  // SET COLUMN VISIBILITY STATE
   loading.value = false;
 });
-
-const { getVisibilityState } = useTable<EntityList>();
-const hiddenColumns: StringKeyOf<EntityList>[] = [
-  'externalId',
-  'exVat',
-  'limitedProductAccess',
-];
-visibilityState.value = getVisibilityState(hiddenColumns);
 
 const deleteDialogOpen = ref(false);
 const deleting = ref(false);
@@ -184,7 +190,6 @@ const searchableFields: Array<keyof EntityList> = ['_id', 'name', 'vatNumber'];
       :entity-key="entityKey"
       :columns="columns"
       :data="dataList"
-      :init-visibility-state="visibilityState"
       :searchable-fields="searchableFields"
       :error="fetchError"
       :on-retry="refresh"
