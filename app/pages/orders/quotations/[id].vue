@@ -58,6 +58,7 @@ import {
   orderDetailsFormValues,
   orderDetailsRequest,
   QUOTATION_OWNER_NAME_MAX_LENGTH,
+  quotationSalesEntry,
   replacingVersion,
   revisionSendBlock,
   revisionsByNumber,
@@ -2108,6 +2109,24 @@ const productsSummary = computed<DataItem[]>(() => {
   return dataList;
 });
 
+// Who sold it, as saved at the sale: names aren't looked up again
+const salesSummary = computed<DataItem[]>(() => {
+  const sales = entityData.value?.sales;
+  const fields = [
+    ['organization', 'sales_organisation'],
+    ['rep', 'sales_rep'],
+    ['district', 'district'],
+  ] as const;
+  return fields.map(([field, label]) => {
+    const entry = quotationSalesEntry(sales, field);
+    const value =
+      entry.state === 'recorded'
+        ? entry.name
+        : t(entry.state === 'none' ? 'orders.no_district' : 'not_recorded');
+    return { label: t(label), value };
+  });
+});
+
 const settingsSummary = ref<DataItem[]>([]);
 
 const quotationStatus = computed<QuotationStatus>(
@@ -3221,6 +3240,11 @@ definePageMeta({
                 v-if="!createMode && companySummary.length"
                 :data-list="companySummary"
                 :label="$t('customer')"
+              />
+              <ContentDataList
+                v-if="!createMode && entityData"
+                :data-list="salesSummary"
+                :label="$t('orders.sales')"
               />
               <ContentDataList
                 v-if="!createMode && productsSummary.length"
