@@ -6,6 +6,10 @@ import {
   getDistrictDeleteBlock,
   organizationsHoldingDistrict,
   toItems,
+  NO_DISTRICT,
+  districtFilterFromQuery,
+  districtFilterToQuery,
+  districtPlacementCall,
 } from '../sales-district';
 
 const district = (overrides = {}) => ({
@@ -118,5 +122,77 @@ describe('formatSalesSource', () => {
   it('capitalises the source id', () => {
     expect(formatSalesSource('monitor')).toBe('Monitor');
     expect(formatSalesSource('')).toBe('');
+  });
+});
+
+describe('districtFilterFromQuery', () => {
+  it('reads one id, a comma list and `none`', () => {
+    expect(districtFilterFromQuery('4')).toEqual(['4']);
+    expect(districtFilterFromQuery('4,7')).toEqual(['4', '7']);
+    expect(districtFilterFromQuery(NO_DISTRICT)).toEqual([NO_DISTRICT]);
+  });
+
+  it('takes the first of repeated keys and drops blanks and duplicates', () => {
+    expect(districtFilterFromQuery(['4,,4', '7'])).toEqual(['4']);
+  });
+
+  it('ignores a missing or empty param', () => {
+    expect(districtFilterFromQuery(undefined)).toBeUndefined();
+    expect(districtFilterFromQuery(null)).toBeUndefined();
+    expect(districtFilterFromQuery('')).toBeUndefined();
+    expect(districtFilterFromQuery(' , ')).toBeUndefined();
+  });
+});
+
+describe('districtFilterToQuery', () => {
+  it('writes the values as a comma list', () => {
+    expect(districtFilterToQuery(['4', NO_DISTRICT])).toBe('4,none');
+  });
+
+  it('drops the key when nothing is selected', () => {
+    expect(districtFilterToQuery(undefined)).toBeUndefined();
+    expect(districtFilterToQuery([])).toBeUndefined();
+  });
+
+  it('round-trips with districtFilterFromQuery', () => {
+    const values = ['4', '7', NO_DISTRICT];
+    expect(districtFilterFromQuery(districtFilterToQuery(values))).toEqual(
+      values,
+    );
+  });
+});
+
+describe('districtPlacementCall', () => {
+  it('places a company in the target district', () => {
+    expect(districtPlacementCall(undefined, '4')).toEqual({
+      kind: 'add',
+      districtId: '4',
+    });
+    expect(districtPlacementCall('', '4')).toEqual({
+      kind: 'add',
+      districtId: '4',
+    });
+  });
+
+  it('moves a company from another district with the same call', () => {
+    expect(districtPlacementCall('7', '4')).toEqual({
+      kind: 'add',
+      districtId: '4',
+    });
+  });
+
+  it('removes a company from its current district for "No district"', () => {
+    expect(districtPlacementCall('7', NO_DISTRICT)).toEqual({
+      kind: 'remove',
+      districtId: '7',
+    });
+  });
+
+  it('makes no call when the company is already there', () => {
+    expect(districtPlacementCall('4', '4')).toEqual({ kind: 'none' });
+    expect(districtPlacementCall('', NO_DISTRICT)).toEqual({ kind: 'none' });
+    expect(districtPlacementCall(undefined, NO_DISTRICT)).toEqual({
+      kind: 'none',
+    });
   });
 });

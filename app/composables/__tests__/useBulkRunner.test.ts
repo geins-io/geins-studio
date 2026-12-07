@@ -193,4 +193,99 @@ describe('useBulkRunner', () => {
       expect(startJob).not.toHaveBeenCalled();
     });
   });
+
+  describe('perItem', () => {
+    const readOnly = { statusCode: 422, data: { title: 'Read-only' } };
+    const perItemAction = (run: BulkAction['run']): BulkAction => ({
+      ...action(run),
+      perItem: {
+        concurrency: 2,
+        isSkipped: (error) => error === readOnly,
+        skippedMessage: (count) => `skipped ${count}`,
+      },
+    });
+
+    it('runs one silenced call per id', async () => {
+      const run = vi.fn().mockResolvedValue(undefined);
+      const result = await useBulkRunner().run(
+        perItemAction(run),
+        ids(3),
+        'v',
+        'company',
+      );
+      expect(run.mock.calls.map(([chunk]) => chunk)).toEqual([
+        ['a0'],
+        ['a1'],
+        ['a2'],
+      ]);
+      expect(run.mock.calls[0]![2]).toEqual({ suppressErrorToast: true });
+      expect(result.succeeded).toEqual(ids(3));
+      expect(toast).toHaveBeenCalledWith({
+        title: 'done 3',
+        variant: 'positive',
+      });
+    });
+
+    it('warns with the skipped count when nothing failed', async () => {
+      const run = vi
+        .fn()
+        .mockResolvedValueOnce(undefined)
+        .mockRejectedValueOnce(readOnly);
+      const result = await useBulkRunner().run(
+        perItemAction(run),
+        ids(2),
+        'v',
+        'company',
+      );
+      expect(result.skipped).toEqual(['a1']);
+      expect(result.failed).toEqual([]);
+      expect(toast).toHaveBeenCalledTimes(1);
+      expect(toast).toHaveBeenCalledWith({
+        title: 'bulk_action_partial',
+        description: 'skipped 1',
+        variant: 'warning',
+      });
+    });
+
+    it('gives one negative summary for placed, skipped and failed together', async () => {
+      const run = vi
+        .fn()
+        .mockResolvedValueOnce(undefined)
+        .mockRejectedValueOnce(readOnly)
+        .mockRejectedValueOnce({ data: { title: 'Not found.' } });
+      const result = await useBulkRunner().run(
+        perItemAction(run),
+        ids(3),
+        'v',
+        'company',
+      );
+      expect(result).toMatchObject({
+        succeeded: ['a0'],
+        skipped: ['a1'],
+        failed: ['a2'],
+      });
+      expect(toast).toHaveBeenCalledTimes(1);
+      expect(toast).toHaveBeenCalledWith({
+        title: 'bulk_action_partial',
+        description: 'skipped 1 Not found. bulk_action_failed_selected',
+        variant: 'negative',
+      });
+    });
+
+    it('says the action failed when every call failed', async () => {
+      const run = vi.fn().mockRejectedValue(new Error('boom'));
+      const result = await useBulkRunner().run(
+        perItemAction(run),
+        ids(2),
+        'v',
+        'company',
+      );
+      expect(result.failed).toEqual(ids(2));
+      expect(toast).toHaveBeenCalledWith({
+        title: 'bulk_action_failed',
+        description: 'bulk_action_failed_selected',
+        variant: 'negative',
+      });
+    });
+  });
 });

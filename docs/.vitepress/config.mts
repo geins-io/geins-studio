@@ -959,6 +959,10 @@ export default defineConfig({
                 text: 'CompanyPriceListAddDialog',
                 link: '/components/company/CompanyPriceListAddDialog.md',
               },
+              {
+                text: 'CompanyBulkDistrict',
+                link: '/components/company/CompanyBulkDistrict.md',
+              },
             ],
           },
           {

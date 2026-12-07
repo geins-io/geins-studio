@@ -5,14 +5,28 @@ export interface BulkRunFetchOptions {
   suppressErrorToast?: boolean;
 }
 
-/** Ids split by outcome after a chunked bulk run. */
+/** Ids split by outcome after a bulk run. */
 export interface BulkRunResult {
   succeeded: string[];
   failed: string[];
-  /** One entry per failed chunk, in run order. */
+  /** Refused as expected (`BulkPerItem.isSkipped`) — left as they were. Per-item runs only. */
+  skipped: string[];
+  /** One entry per failed chunk (or item), in run order. */
   errors: unknown[];
-  /** What each successful chunk's call resolved to, in run order. */
+  /** What each successful chunk's (or item's) call resolved to, in run order. */
   responses: unknown[];
+}
+
+/**
+ * For an action whose API has no bulk route: `run` gets one id at a time,
+ * `concurrency` calls at once, every call silenced, and one summary toast.
+ */
+export interface BulkPerItem {
+  concurrency: number;
+  /** A refusal that is expected (e.g. a read-only item): counted as skipped, not failed. */
+  isSkipped?(error: unknown): boolean;
+  /** Summary-toast line for `count` skipped items. */
+  skippedMessage?(count: number): string;
 }
 
 /** How the confirm step shows an action's value. */
@@ -74,7 +88,9 @@ export interface BulkAction<TValue = unknown> {
    * silenced for every chunk and the runner toasts this instead.
    */
   describeError?(error: unknown): string | undefined;
-  /** One chunk's request. Let errors propagate. */
+  /** Run one id per call instead of chunks of 100 — see `BulkPerItem`. */
+  perItem?: BulkPerItem;
+  /** One chunk's request (one id's with `perItem`). Let errors propagate. */
   run(
     ids: string[],
     value: TValue,

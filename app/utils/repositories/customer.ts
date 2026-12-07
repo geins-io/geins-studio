@@ -152,6 +152,30 @@ export function customerRepo(fetch: $Fetch<unknown, NitroFetchRequest>) {
         );
       },
       id: (districtId: string) => ({
+        // One company at a time. Both answer 422 for a read-only placement
+        // (and `add` for a read-only district).
+        account: {
+          /** Places the company here, moving it out of any other district. */
+          async add(
+            accountId: string,
+            fetchOptions?: RepoFetchOptions,
+          ): Promise<void> {
+            await fetch<null>(
+              `${districtEndpoint}/${districtId}/accounts/${accountId}`,
+              { method: 'PUT', ...fetchOptions },
+            );
+          },
+          /** Leaves the company in no district. */
+          async remove(
+            accountId: string,
+            fetchOptions?: RepoFetchOptions,
+          ): Promise<void> {
+            await fetch<null>(
+              `${districtEndpoint}/${districtId}/accounts/${accountId}`,
+              { method: 'DELETE', ...fetchOptions },
+            );
+          },
+        },
         accounts: {
           async query(
             body: SalesDistrictAccountQuery = {},

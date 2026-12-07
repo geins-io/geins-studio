@@ -37,6 +37,7 @@
   "bulk_action_partial": "{succeeded} of {total} @.lower:{entityKey} updated",
   "bulk_action_failed_kept": "The rest are still selected.",
   "bulk_action_failed": "Bulk action failed",
+  "bulk_action_failed_selected": "The one that failed is still selected. | The {count} that failed are still selected.",
   "price_list": "Price list | Price lists",
   "company_set_price": "Company set price | Company set prices",
   "company_price_list": "Company price list | Company price lists",
@@ -718,6 +719,8 @@
   "contact_person": "Contact person",
   "contact_person_description": "Contact person related to the address",
   "customers": {
+    "set_district": "Set district",
+    "bulk_district_skipped": "{count} company has a read-only district and was left as it is. | {count} companies have a read-only district and were left as they are.",
     "company_details": "Company details",
     "vat_number": "VAT / Company reg. nr.",
     "external_id": "External ID",
