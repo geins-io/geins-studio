@@ -47,6 +47,8 @@ export interface CustomerCompany extends ResponseEntity<CustomerCompanyBase> {
   priceLists: CustomerPriceList[];
   /** The sales organisation this company is (its `accountId`), not who sells to it. Empty for none. */
   salesOrganizationId?: string;
+  /** The sales district the company is placed in. Empty when none. */
+  salesDistrictId?: string;
 }
 
 export type CustomerCompanyFieldsFilter =
@@ -67,6 +69,14 @@ export interface CustomerCompanyList
   salesReps: Tooltip;
   buyers: Tooltip;
   priceLists: Tooltip;
+  /** The district's name; '–' when none. */
+  salesDistrict: string;
+}
+
+/** The companies list's filter-kit state. */
+export interface CustomerCompanyListFilters {
+  /** District ids, and/or `NO_DISTRICT` for companies in none. */
+  district?: string[];
 }
 
 export interface CustomerSalesRepBase {

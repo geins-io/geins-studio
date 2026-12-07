@@ -37,6 +37,7 @@
   "bulk_action_partial": "{succeeded} av {total} @.lower:{entityKey} uppdaterade",
   "bulk_action_failed_kept": "Resten är fortfarande markerade.",
   "bulk_action_failed": "Massåtgärden misslyckades",
+  "bulk_action_failed_selected": "Det som misslyckades är fortfarande valt. | De {count} som misslyckades är fortfarande valda.",
   "price_list": "Prislista | Prislistor",
   "company_set_price": "Företagspris | Företagspriser",
   "company_price_list": "Företagsprislista | Företagsprislistor",
@@ -718,6 +719,8 @@
   "contact_person": "Kontaktperson",
   "contact_person_description": "Kontaktperson relaterad till adressen",
   "customers": {
+    "set_district": "Ange distrikt",
+    "bulk_district_skipped": "{count} företag har ett skrivskyddat distrikt och lämnades som det var. | {count} företag har ett skrivskyddat distrikt och lämnades som de var.",
     "company_details": "Företagsdetaljer",
     "vat_number": "Momsreg.nr / Org.nr",
     "external_id": "Externt ID",
