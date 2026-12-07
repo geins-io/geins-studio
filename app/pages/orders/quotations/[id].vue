@@ -38,6 +38,7 @@ import type {
   EntityBaseWithName,
   QuotationOwner,
   GeinsApiError,
+  SalesRep,
 } from '#shared/types';
 import {
   ENTITIES,
@@ -67,7 +68,10 @@ import {
 import type { RevisionSendBlock } from '#shared/utils/quotation';
 import { ToastAction } from '@/components/ui/toast';
 import { useToast } from '@/components/ui/toast/use-toast';
-import type { QuotationOwnerRequest } from '@/utils/quotation-owner';
+import type {
+  QuotationOwnerOption,
+  QuotationOwnerRequest,
+} from '@/utils/quotation-owner';
 import type { ColumnDef, Row } from '@tanstack/vue-table';
 
 // =====================================================================================
@@ -512,24 +516,44 @@ const selectedSkuColumns = computed<ColumnDef<QuotationProductRow>[]>(() => {
   ]);
 });
 
-// Sales reps from selected company
-const availableSalesReps = computed(() => {
-  if (!selectedCompany.value?.salesReps) return [];
-  return selectedCompany.value.salesReps;
-});
+// The sales reps who reach the selected company, as owner suggestions
+const salesRepOptions = ref<QuotationOwnerOption[]>([]);
+let salesRepOptionsRequest = 0;
+const loadSalesRepOptions = async (companyId?: string) => {
+  const request = ++salesRepOptionsRequest;
+  salesRepOptions.value = [];
+  if (!companyId) return;
+  try {
+    const coverage = await customerApi.company.salesCoverage(companyId);
+    const coveredReps = coverage.salesReps ?? [];
+    const salesOrganizationIds = [
+      ...new Set(coveredReps.map((rep) => rep.salesOrganizationId)),
+    ];
+    const reps: SalesRep[] = [];
+    let page = 0;
+    let hasNextPage = salesOrganizationIds.length > 0;
+    while (hasNextPage) {
+      const result = await customerApi.salesRep.query(
+        { active: true, salesOrganizationIds, page: ++page, pageSize: 1000 },
+        { suppressErrorToast: true },
+      );
+      reps.push(...(result.items ?? []));
+      hasNextPage = result.hasNextPage;
+    }
+    if (request !== salesRepOptionsRequest) return;
+    salesRepOptions.value = quotationRepOwnerOptions(coveredReps, reps);
+  } catch (error) {
+    // Free text and the saved owner still work without suggestions
+    geinsLogError('Failed to load sales reps:', error);
+  }
+};
 
 const availableBuyers = computed(() => {
   return selectedCompany.value?.buyers?.filter((b) => b.active) || [];
 });
 
-const ownerOptions = computed<EntityBaseWithName[]>(() =>
-  quotationOwnerOptions(
-    availableSalesReps.value.map((rep) => ({
-      _id: rep._id,
-      name: fullName(rep),
-    })),
-    savedOwner.value,
-  ),
+const ownerOptions = computed<QuotationOwnerOption[]>(() =>
+  quotationOwnerOptions(salesRepOptions.value, savedOwner.value),
 );
 
 const ownerRequest = (text: string | null | undefined): QuotationOwnerRequest =>
@@ -922,7 +946,7 @@ const { deleteDialogOpen, deleting, openDeleteDialog, confirmDelete } =
 // Fetch companies
 const fetchCompanies = async () => {
   companies.value = await customerApi.company.list({
-    fields: ['buyers', 'salesreps'],
+    fields: ['buyers'],
   });
 };
 
@@ -987,6 +1011,7 @@ watch(
       // Clear sales rep and buyer when company changes
       form.setFieldValue('details.owner', '', false);
       pickedOwner.value = null;
+      loadSalesRepOptions(newCompanyId);
       form.setFieldValue('details.buyerId', '', false);
 
       // Auto-pick the only channel when company has exactly one;
@@ -1007,6 +1032,7 @@ watch(
     } else {
       selectedCompany.value = undefined;
       selectedAccountName.value = '';
+      loadSalesRepOptions();
       buyers.value = [];
       productsWithSkus.value = [];
       form.setFieldValue('details.channelId', '', false);
@@ -1121,7 +1147,7 @@ const handleCustomerPanelSave = (data: {
 // =====================================================================================
 // DRAFT SNAPSHOT SYNC
 // =====================================================================================
-// In draft mode, compare snapshot data (addresses, owner, buyer, company) against
+// In draft mode, compare snapshot data (addresses, buyer, company) against
 // live company data. If content has changed since the snapshot was taken, update
 // local refs so the UI shows current data. Returns true if any snapshot was stale,
 // so the caller can auto-save to persist the updated snapshots.
@@ -1184,15 +1210,6 @@ function syncCompanySnapshots(): boolean {
       shippingAddress.value = liveShipping;
       changed = true;
     }
-  }
-
-  // --- Owner (sales rep) ---
-  const ownerSnapshot = entityData.value?.owner;
-  const liveOwner = company.salesReps?.find(
-    (sr) => sr._id === ownerSnapshot?._id,
-  );
-  if (hasFieldsChanged(ownerSnapshot, liveOwner, [...personFields])) {
-    changed = true;
   }
 
   // --- Buyer (customer) ---
@@ -1258,12 +1275,19 @@ if (!createMode.value) {
     // A request the buyer hasn't sent is never shown, even from an old link
     if (quotation.status === 'requestDraft') throwPageError(404);
 
-    // Fetch only the selected company (instead of all companies)
+    // Fetch only the selected company (instead of all companies). Owner
+    // suggestions load before parsing: the saved owner's text resolves
+    // against them, and without them a rep owner would read as free text.
     const companyId = quotation.company?._id || '';
     if (companyId) {
-      const company = await customerApi.company.get(companyId, {
-        fields: ['buyers', 'salesreps', 'addresses', 'pricelists'],
-      });
+      const [company] = await Promise.all([
+        customerApi.company.get(companyId, {
+          fields: ['buyers', 'addresses', 'pricelists'],
+        }),
+        isQuotationEditable(quotation)
+          ? loadSalesRepOptions(companyId)
+          : undefined,
+      ]);
       selectedCompany.value = company;
     }
 
@@ -1291,7 +1315,7 @@ if (!createMode.value) {
     await nextTick();
     setOriginalSavedData();
 
-    // Sync stale snapshots (addresses, owner, buyer, company) and stale pricelist
+    // Sync stale snapshots (addresses, buyer, company) and stale pricelist
     // prices. If either is outdated, auto-save once so the backend re-snapshots
     // the current content and persists current prices.
     const snapshotsDrifted = syncCompanySnapshots();
@@ -2547,7 +2571,17 @@ definePageMeta({
                             :maxlength="QUOTATION_OWNER_NAME_MAX_LENGTH"
                             :disabled="!selectedCompanyId"
                             @select="selectOwner"
-                          />
+                          >
+                            <template #item="{ item }">
+                              <span class="truncate">{{ item.name }}</span>
+                              <span
+                                v-if="item.organizationName"
+                                class="text-muted-foreground truncate text-xs"
+                              >
+                                {{ item.organizationName }}
+                              </span>
+                            </template>
+                          </FormInputCombobox>
                         </FormControl>
                         <FormDescription>
                           {{ $t('orders.quotation_owner_description') }}
@@ -2971,7 +3005,17 @@ definePageMeta({
                             :placeholder="$t('orders.quotation_owner')"
                             :maxlength="QUOTATION_OWNER_NAME_MAX_LENGTH"
                             @select="selectOwner"
-                          />
+                          >
+                            <template #item="{ item }">
+                              <span class="truncate">{{ item.name }}</span>
+                              <span
+                                v-if="item.organizationName"
+                                class="text-muted-foreground truncate text-xs"
+                              >
+                                {{ item.organizationName }}
+                              </span>
+                            </template>
+                          </FormInputCombobox>
                         </FormControl>
                         <FormDescription>
                           {{ $t('orders.quotation_owner_description') }}

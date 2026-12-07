@@ -22,6 +22,7 @@ import type {
   SalesOrganization,
   SalesRep,
   SalesRepQuery,
+  SalesCoverage,
 } from '#shared/types';
 import { buildQueryObject } from '#shared/utils/api-query';
 import { ENTITIES } from '#shared/utils/entities';
@@ -64,6 +65,15 @@ export function customerRepo(fetch: $Fetch<unknown, NitroFetchRequest>) {
         async get(): Promise<string[]> {
           return await fetch<string[]>(`${companyEndpoint}/tag/list`);
         },
+      },
+      async salesCoverage(
+        companyId: string,
+        fetchOptions?: RepoFetchOptions,
+      ): Promise<SalesCoverage> {
+        return await fetch<SalesCoverage>(
+          `${companyEndpoint}/${companyId}/sales-coverage`,
+          fetchOptions,
+        );
       },
       id: (companyId: string) => {
         const companyIdEndpoint = `${companyEndpoint}/${companyId}`;

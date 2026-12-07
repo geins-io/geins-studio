@@ -22,3 +22,4 @@ export * from './Bulk';
 export * from './BackgroundJob';
 export * from './SalesRep';
 export * from './SalesDistrict';
+export * from './SalesCoverage';
