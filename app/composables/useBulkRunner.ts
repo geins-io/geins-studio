@@ -76,11 +76,12 @@ export function useBulkRunner(): UseBulkRunnerReturnType {
         result.failed.length
           ? composeErrorMessage(
               reason,
-              t(
-                'bulk_action_failed_selected',
-                { count: result.failed.length },
-                result.failed.length,
-              ),
+              perItem.failedMessage?.(result.failed.length) ??
+                t(
+                  'bulk_action_failed_selected',
+                  { count: result.failed.length },
+                  result.failed.length,
+                ),
             )
           : undefined,
       ]
@@ -94,7 +95,7 @@ export function useBulkRunner(): UseBulkRunnerReturnType {
                 { succeeded: result.succeeded.length, total, entityKey },
                 total,
               )
-            : t('bulk_action_failed'),
+            : (perItem.failedTitle?.() ?? t('bulk_action_failed')),
         description: description || undefined,
         variant: result.failed.length ? 'negative' : 'warning',
       });

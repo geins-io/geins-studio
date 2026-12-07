@@ -1,5 +1,8 @@
 import type {
+  CustomerCompanySummary,
+  PagedResult,
   SalesDistrictHolders,
+  SalesDistrictPlacedAccount,
   SalesDistrictSummary,
   SalesRep,
 } from '#shared/types';
@@ -16,6 +19,12 @@ export interface UseSalesDistrictsReturnType {
   fetchDistricts: () => Promise<SalesDistrictSummary[]>;
   /** The organisations and reps holding a district. */
   fetchHolders: (districtId: string) => Promise<SalesDistrictHolders>;
+  /** The companies placed in a district, across all pages (with `readOnly`). */
+  fetchPlacedCompanies: (
+    districtId: string,
+  ) => Promise<SalesDistrictPlacedAccount[]>;
+  /** Every company with its current district, across all pages. */
+  fetchCompanies: () => Promise<CustomerCompanySummary[]>;
 }
 
 /**
@@ -26,23 +35,48 @@ export interface UseSalesDistrictsReturnType {
 export function useSalesDistricts(): UseSalesDistrictsReturnType {
   const { customerApi } = useGeinsRepository();
 
-  async function fetchDistricts(): Promise<SalesDistrictSummary[]> {
-    const districts: SalesDistrictSummary[] = [];
+  async function fetchAllPages<T>(
+    fetchPage: (page: number) => Promise<PagedResult<T> | undefined>,
+  ): Promise<T[]> {
+    const all: T[] = [];
     let page = 1;
     let hasNextPage = true;
     while (hasNextPage) {
-      const result = await customerApi.salesDistrict.query(
-        { page, pageSize: MAX_PAGE_SIZE },
-        { suppressErrorToast: true },
-      );
-      const items = toItems<SalesDistrictSummary>(result);
-      districts.push(...items);
+      const result = await fetchPage(page);
+      const items = toItems<T>(result);
+      all.push(...items);
       // An empty page ends it too, so a wrong `hasNextPage` can't loop forever.
       hasNextPage = Boolean(result?.hasNextPage) && items.length > 0;
       page++;
     }
-    return districts;
+    return all;
   }
+
+  const fetchDistricts = () =>
+    fetchAllPages<SalesDistrictSummary>((page) =>
+      customerApi.salesDistrict.query(
+        { page, pageSize: MAX_PAGE_SIZE },
+        { suppressErrorToast: true },
+      ),
+    );
+
+  const fetchPlacedCompanies = (districtId: string) =>
+    fetchAllPages<SalesDistrictPlacedAccount>((page) =>
+      customerApi.salesDistrict
+        .id(districtId)
+        .accounts.query(
+          { page, pageSize: MAX_PAGE_SIZE },
+          { suppressErrorToast: true },
+        ),
+    );
+
+  const fetchCompanies = () =>
+    fetchAllPages<CustomerCompanySummary>((page) =>
+      customerApi.company.query(
+        { page, pageSize: MAX_PAGE_SIZE },
+        { suppressErrorToast: true },
+      ),
+    );
 
   async function fetchHolders(
     districtId: string,
@@ -65,5 +99,5 @@ export function useSalesDistricts(): UseSalesDistrictsReturnType {
     };
   }
 
-  return { fetchDistricts, fetchHolders };
+  return { fetchDistricts, fetchHolders, fetchPlacedCompanies, fetchCompanies };
 }

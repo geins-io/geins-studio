@@ -10,6 +10,9 @@ import {
   districtFilterFromQuery,
   districtFilterToQuery,
   districtPlacementCall,
+  diffDistrictCompanies,
+  districtCompanyMoves,
+  pickedAfterPartialSave,
 } from '../sales-district';
 
 const district = (overrides = {}) => ({
@@ -194,5 +197,68 @@ describe('districtPlacementCall', () => {
     expect(districtPlacementCall(undefined, NO_DISTRICT)).toEqual({
       kind: 'none',
     });
+  });
+});
+
+describe('diffDistrictCompanies', () => {
+  it('adds the picked companies that are not placed yet', () => {
+    expect(diffDistrictCompanies(['a'], ['a', 'b', 'c'])).toEqual({
+      add: ['b', 'c'],
+      remove: [],
+    });
+  });
+
+  it('removes the placed companies no longer picked', () => {
+    expect(diffDistrictCompanies(['a', 'b'], ['b'])).toEqual({
+      add: [],
+      remove: ['a'],
+    });
+  });
+
+  it('never removes a read-only placement', () => {
+    expect(diffDistrictCompanies(['a', 'b'], [], ['a'])).toEqual({
+      add: [],
+      remove: ['b'],
+    });
+  });
+
+  it('is empty when nothing changed, whatever the order', () => {
+    expect(diffDistrictCompanies(['a', 'b'], ['b', 'a'])).toEqual({
+      add: [],
+      remove: [],
+    });
+  });
+});
+
+describe('districtCompanyMoves', () => {
+  it('returns the picked companies placed in another district', () => {
+    const picked = [
+      { _id: 'a', salesDistrictId: 'd1' },
+      { _id: 'b', salesDistrictId: 'd2' },
+      { _id: 'c', salesDistrictId: '' },
+      { _id: 'd' },
+    ];
+    expect(districtCompanyMoves(picked, 'd1')).toEqual([
+      { _id: 'b', salesDistrictId: 'd2' },
+    ]);
+  });
+});
+
+describe('pickedAfterPartialSave', () => {
+  const diff = {
+    add: ['new-ok', 'new-failed', 'new-skipped'],
+    remove: ['old-ok', 'old-failed'],
+  };
+
+  it('keeps the failed changes picked and drops the skipped ones', () => {
+    // Saved now: the add that landed, plus the remove that failed.
+    const savedIds = ['kept', 'new-ok', 'old-failed'];
+    expect(
+      pickedAfterPartialSave(savedIds, diff, ['new-failed', 'old-failed']),
+    ).toEqual(['kept', 'new-ok', 'new-failed']);
+  });
+
+  it('is the saved ids when nothing failed', () => {
+    expect(pickedAfterPartialSave(['a'], diff, [])).toEqual(['a']);
   });
 });

@@ -27,6 +27,10 @@ export interface BulkPerItem {
   isSkipped?(error: unknown): boolean;
   /** Summary-toast line for `count` skipped items. */
   skippedMessage?(count: number): string;
+  /** Summary title when nothing went through. Defaults to "Bulk action failed". */
+  failedTitle?(): string;
+  /** Summary line for `count` failed items. Defaults to "…still selected". */
+  failedMessage?(count: number): string;
 }
 
 /** How the confirm step shows an action's value. */

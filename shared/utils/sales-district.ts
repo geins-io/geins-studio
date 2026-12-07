@@ -97,3 +97,53 @@ export function districtPlacementCall(
     ? { kind: 'none' }
     : { kind: 'add', districtId: target };
 }
+
+/** The calls that turn a district's saved companies into the picked ones. */
+export interface DistrictCompanyDiff {
+  /** Picked, not placed yet — placing moves one out of another district. */
+  add: string[];
+  /** Placed, no longer picked. Read-only placements are never removed. */
+  remove: string[];
+}
+
+export function diffDistrictCompanies(
+  before: readonly string[],
+  after: readonly string[],
+  readOnlyIds: readonly string[] = [],
+): DistrictCompanyDiff {
+  const saved = new Set(before);
+  const picked = new Set(after);
+  const locked = new Set(readOnlyIds);
+  return {
+    add: [...picked].filter((id) => !saved.has(id)),
+    remove: [...saved].filter((id) => !picked.has(id) && !locked.has(id)),
+  };
+}
+
+/**
+ * The picks after a partial save: what's saved now, plus the changes that
+ * failed, so Save retries them. Skipped ones (read-only) are dropped.
+ */
+export function pickedAfterPartialSave(
+  savedIds: readonly string[],
+  diff: DistrictCompanyDiff,
+  failedIds: readonly string[],
+): string[] {
+  const failed = new Set(failedIds);
+  const saved = new Set(savedIds);
+  const removing = new Set(diff.remove.filter((id) => failed.has(id)));
+  return [
+    ...savedIds.filter((id) => !removing.has(id)),
+    ...diff.add.filter((id) => failed.has(id) && !saved.has(id)),
+  ];
+}
+
+/** The picked companies that saving moves here from another district. */
+export function districtCompanyMoves<
+  T extends { _id: string; salesDistrictId?: string },
+>(picked: readonly T[], districtId: string): T[] {
+  return picked.filter(
+    (company) =>
+      !!company.salesDistrictId && company.salesDistrictId !== districtId,
+  );
+}

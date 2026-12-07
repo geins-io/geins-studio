@@ -87,13 +87,23 @@ const handleClick = (id: string) => {
                   />
                   <strong v-if="showId">{{ entity._id }}</strong>
                   <span class="truncate">{{ entity.name }}</span>
+                  <!-- Searchable too: the filter matches the item's text. -->
+                  <span
+                    v-if="$slots.meta"
+                    class="text-muted-foreground ml-auto min-w-0 truncate"
+                  >
+                    <slot name="meta" :entity="entity" />
+                  </span>
                   <span
                     v-if="isSelected(entity._id)"
-                    class="ml-auto shrink-0 p-1"
+                    :class="cn('shrink-0 p-1', !$slots.meta && 'ml-auto')"
                   >
                     <LucideCircleCheck class="text-positive size-4" />
                   </span>
-                  <span v-else class="ml-auto shrink-0 p-1">
+                  <span
+                    v-else
+                    :class="cn('shrink-0 p-1', !$slots.meta && 'ml-auto')"
+                  >
                     <LucideCirclePlus class="size-4" />
                   </span>
                 </Button>
