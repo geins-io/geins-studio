@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import type { ColumnOptions, StringKeyOf, TableRowAction } from '#shared/types';
+import type { ColumnOptions, TableRowAction } from '#shared/types';
 import { ENTITIES, entityNewUrl, entityEditUrl } from '#shared/utils/entities';
 import { useToast } from '@/components/ui/toast/use-toast';
-import type { ColumnDef, VisibilityState } from '@tanstack/vue-table';
+import type { ColumnDef } from '@tanstack/vue-table';
 
 type Entity = ProductPriceList;
 type EntityList = ProductPriceList;
@@ -22,7 +22,6 @@ const entityKey = ENTITIES.price_list.key;
 const newEntityUrl = entityNewUrl(entityKey);
 const loading = ref(true);
 const columns = ref<ColumnDef<EntityList>[]>([]);
-const visibilityState = ref<VisibilityState>({});
 
 const fetchError = ref(false);
 
@@ -75,6 +74,17 @@ onMounted(() => {
       'accountSpecific',
       'wholesaleAccountId',
     ],
+    defaultColumns: [
+      '_id',
+      'name',
+      'channel',
+      'currency',
+      'dateCreated',
+      'active',
+      'exVat',
+      'readOnly',
+      'productCount',
+    ],
   };
   // GET AND SET COLUMNS
   columns.value = getColumns(dataList.value, columnOptions);
@@ -106,11 +116,6 @@ onMounted(() => {
   );
   loading.value = false;
 });
-
-// SET COLUMN VISIBILITY STATE
-const { getVisibilityState } = useTable<EntityList>();
-const hiddenColumns: StringKeyOf<EntityList>[] = [];
-visibilityState.value = getVisibilityState(hiddenColumns);
 
 const { toast } = useToast();
 const deletePriceList = async (
@@ -172,7 +177,6 @@ const confirmDelete = async () => {
       :entity-key="entityKey"
       :columns="columns"
       :data="dataList"
-      :init-visibility-state="visibilityState"
       :error="fetchError"
       :on-retry="refresh"
     >

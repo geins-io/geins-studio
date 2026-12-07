@@ -91,6 +91,12 @@ export interface ColumnOptions<T> {
   sortableColumns?: Partial<Record<StringKeyOf<T>, boolean>>;
   excludeColumns?: StringKeyOf<T>[];
   includeColumns?: StringKeyOf<T>[];
+  /**
+   * The columns visible by default. Any other generated column (a field the
+   * API added before Studio built it) starts hidden but stays in Column
+   * options; one holding an object is left out. Omit to show every column.
+   */
+  defaultColumns?: StringKeyOf<T>[];
   columnCellProps?: Partial<Record<StringKeyOf<T>, Record<string, unknown>>>;
   linkColumns?: Partial<Record<StringKeyOf<T>, LinkColumnConfig<T>>>;
   iconColumns?: Partial<Record<StringKeyOf<T>, IconColumnConfig<T>>>;
@@ -105,6 +111,8 @@ declare module '@tanstack/vue-table' {
     title?: string;
     type: ColumnType;
     skipInactiveDim?: boolean;
+    /** Left out of `ColumnOptions.defaultColumns`: `TableView` starts it hidden. */
+    defaultHidden?: boolean;
     /** Tints the column (header and cells) and bolds its text to draw the eye. */
     highlight?: boolean;
   }

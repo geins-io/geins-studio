@@ -294,6 +294,26 @@ const updateVisibilityCookie = () => {
 };
 watch(columnVisibility, updateVisibilityCookie, { deep: true });
 
+// TanStack shows a column missing from the visibility state, so a saved
+// state from before a field existed would show it. A saved choice still wins.
+watch(
+  () => props.columns,
+  (columns) => {
+    const unset = columns.filter(
+      (col) =>
+        col.meta?.defaultHidden &&
+        col.id &&
+        !(col.id in columnVisibility.value),
+    );
+    if (!unset.length) return;
+    columnVisibility.value = {
+      ...columnVisibility.value,
+      ...Object.fromEntries(unset.map((col) => [col.id, false])),
+    };
+  },
+  { immediate: true },
+);
+
 /**
  * Setup column order
  **/
