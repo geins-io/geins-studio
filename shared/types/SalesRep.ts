@@ -1,5 +1,13 @@
 import type { ResponseEntity, SalesGrant } from './index';
 
+/** The rep's Sales Portal user; `_id` is its email, which is also its username. */
+export interface SalesRepUserBase {
+  firstName: string;
+  lastName: string;
+  phone: string;
+}
+export type SalesRepUser = ResponseEntity<SalesRepUserBase>;
+
 export interface SalesRepBase {
   salesOrganizationId: string;
   salesOrganizationName: string;
@@ -7,6 +15,7 @@ export interface SalesRepBase {
   displayName: string;
   active: boolean;
   apiUsername: string;
+  user?: SalesRepUser | null;
   districts: SalesGrant[];
   accounts: SalesGrant[];
 }
