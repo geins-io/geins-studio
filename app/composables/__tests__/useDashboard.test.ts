@@ -307,12 +307,13 @@ describe('useDashboard default board', () => {
     storage.state!.key = KEY;
     const dashboard = useDashboard();
     const id = quickAccessId(dashboard.items.value);
-    const { y, h } = dashboard.layout.value.find((p) => p.i === id)!;
+    const { x, y, w, h } = dashboard.layout.value.find((p) => p.i === id)!;
 
     dashboard.fitWidget(id, h + 1);
-    // What the grid does with the taller widget
+    // What the grid does with the taller widget: the ones under it move down
     for (const position of dashboard.layout.value) {
-      if (position.y >= y + h) position.y += 1;
+      const under = position.x < x + w && x < position.x + position.w;
+      if (under && position.y >= y + h) position.y += 1;
     }
 
     expect(dashboard.isDefault.value).toBe(true);
