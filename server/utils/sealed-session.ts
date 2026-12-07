@@ -22,6 +22,8 @@ export interface GeinsSession {
   accountKey?: string;
   /** The access token's `exp`, in seconds. */
   tokenExpires?: number;
+  /** When a DPoP-bound session ends for good, in seconds: no refresh past it. */
+  sessionExpiresAt?: number;
   mfa?: { method?: string };
   error?: AuthSessionError;
   secure?: { accessToken?: string; refreshToken?: string; loginToken?: string };

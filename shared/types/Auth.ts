@@ -47,6 +47,8 @@ export interface AuthResponse extends AuthTokens {
   mfaRequired?: boolean;
   mfaMethod?: string;
   accounts?: AuthAccounts[];
+  /** ISO date when the session ends for good. Only for a DPoP-bound refresh token. */
+  sessionExpiresAt?: string;
 }
 
 /**
@@ -66,6 +68,8 @@ export interface TokenSession extends AuthTokens {
   isAuthenticated?: boolean;
   tokenExpires?: number;
   refreshedAt?: number;
+  /** When the session ends for good, in epoch seconds (`AuthResponse.sessionExpiresAt`). */
+  sessionExpiresAt?: number;
   mfaActive?: boolean;
   error?: AuthSessionError;
 }

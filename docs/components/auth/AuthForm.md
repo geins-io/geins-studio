@@ -91,6 +91,16 @@ With `showInvalid`, the banner says to wait instead: the auth service answered `
 
 - **Default:** `false`
 
+### `unavailable`
+
+```ts
+unavailable?: boolean
+```
+
+With `showInvalid`, the banner says something went wrong instead of blaming the credentials or the code: the auth route answered `5xx` or didn't answer. That includes a DPoP proof Geins refused, which Studio's auth route answers with `502` (see [DPoP-bound refresh tokens](/concepts/authentication#dpop-bound-refresh-tokens)).
+
+- **Default:** `false`
+
 ### `mfaMethod`
 
 ```ts

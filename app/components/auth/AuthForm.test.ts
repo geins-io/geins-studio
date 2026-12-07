@@ -13,4 +13,28 @@ describe('AuthForm', () => {
     });
     expect(component.find('form').exists()).toBe(true);
   });
+
+  // A failure of the auth service, such as a refused DPoP proof (502), is not
+  // the user's credentials or code.
+  // The test env renders i18n keys, not messages.
+  it.each([
+    ['login', 'auth.invalid_credentials_title'],
+    ['verify', 'auth.invalid_code_title'],
+  ] as const)(
+    'blames the service, not the input, in %s mode',
+    async (mode, blame) => {
+      const component = await mountSuspended(AuthForm, {
+        props: { showInvalid: true, unavailable: true, mode },
+      });
+      expect(component.text()).toContain('auth.general_error_title');
+      expect(component.text()).not.toContain(blame);
+    },
+  );
+
+  it('blames the credentials without unavailable', async () => {
+    const component = await mountSuspended(AuthForm, {
+      props: { showInvalid: true, mode: 'login' },
+    });
+    expect(component.text()).toContain('auth.invalid_credentials_title');
+  });
 });

@@ -1,5 +1,5 @@
 import { createError, defineEventHandler, readBody } from 'h3';
-import { SESSION_MAX_AGE_S, toClientSession } from '../../utils/geins-session';
+import { sessionMaxAge, toClientSession } from '../../utils/geins-session';
 import { tokenAllowsAccount } from '../../utils/geins-token';
 import {
   readSealedSession,
@@ -37,7 +37,7 @@ export default defineEventHandler(async (event) => {
     await writeSealedSession(
       event,
       { ...session, accountKey },
-      SESSION_MAX_AGE_S,
+      sessionMaxAge(session),
     ),
   );
 });
