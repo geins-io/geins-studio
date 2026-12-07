@@ -9,8 +9,9 @@ Geins Studio keeps the Geins tokens on the server. After login, the access and r
 - `server/utils/geins-session.ts` - The Geins session on top of it: storing a login response, refreshing when due, what the browser may see (`toClientSession`)
 - `server/utils/geins-token.ts` - Reads an access token's claims: its expiry, and whether it allows an account (`tokenAllowsAccount`)
 - `server/utils/auth.ts` - Calls the Geins auth endpoints (`auth`, `auth/verify`, `auth/refresh`, `auth/revoke`)
-- `server/utils/auth-route-error.ts` - The status an auth route answers for a failed Geins call: `429` passes through, any other `4xx` becomes `401`, the rest `502`
-- `shared/utils/auth-session.ts` - Pure refresh decisions: the one retry of a refresh answered `403`, whether a forced refresh runs, the token after a refresh succeeds or fails
+- `server/utils/auth-route-error.ts` - The status an auth route answers for a failed Geins call: `429` passes through, any other `4xx` becomes `401` (except a refused DPoP proof), the rest `502`; the login page shows a `5xx` as an error of the service, not of the credentials
+- `shared/utils/auth-session.ts` - Pure refresh decisions: the one retry of a refresh answered `403`, whether a forced refresh runs, the token after a refresh succeeds or fails, the session cap
+- `server/utils/dpop.ts` - The deployment's DPoP key and the proofs `auth.ts` signs with it; `server/plugins/dpop.ts` logs its thumbprint at startup (see [DPoP-bound refresh tokens](#dpop-bound-refresh-tokens))
 - `server/middleware/csrf.ts` - Refuses a state-changing `/api` call that Studio itself didn't send (see [CSRF](#csrf)); the decision is `csrfRejection` in `shared/utils/csrf.ts`
 - `server/api/[...].ts` - The API proxy. It takes the token and `x-account-key` from the session, forwards only allowlisted browser headers (`pickUpstreamHeaders` in `shared/utils/proxy-headers.ts`), and never forwards to Geins' own `auth` endpoints, which answer with tokens
 
@@ -46,7 +47,8 @@ The browser only ever sees the client session from `GET /api/auth/session`: `{ i
 
 `POST /api/auth/logout` revokes the session's refresh token with Geins (`POST auth/revoke`), then drops the session cookies:
 
-- It sends the refresh token the cookie holds now, without refreshing first. A refresh rotates the token, and revoking one that was already exchanged doesn't touch the token it was exchanged for.
+- It sends the refresh token the cookie holds now, without refreshing first. A refresh may rotate the token (an unbound one), and revoking one that was already exchanged doesn't touch the token it was exchanged for.
+- It sends no DPoP proof: Geins ignores one on `auth/revoke`, and sign-out keeps working on a host whose proofs fail.
 - The revoke is best-effort. Logout waits at most 3 s for it (`REVOKE_WAIT_MS`), so a slow Geins can't hold the user. A failure, a timeout or a `404` (where the endpoint isn't deployed yet) is logged with `geinsLogWarn`: the status only, never the token. The cookies are dropped either way, and the route always answers `204`.
 - It waits rather than revoking after it has answered: a serverless function may be frozen once it has answered, and the revoke would never be sent.
 
@@ -77,7 +79,7 @@ A refresh is triggered:
 
 A `401` despite all this means the token expired before the tab refreshed it, or the API rejected it: see [When the API rejects a token](#when-the-api-rejects-a-token).
 
-**Never from a hidden tab.** A Geins refresh token is single-use: the refresh revokes it and returns the next one. A sleeping Mac wakes briefly from time to time (Power Nap), and a hidden tab's timers run then. If the machine dozes off again after Geins rotated the token but before the browser stored the response, the cookie keeps the revoked token, and the next refresh gets `403` and logs the user out. So the proactive check does nothing while `document.visibilityState` is `hidden`, and [`usePollWhile`](/composables/usePollWhile) pauses every poll in a hidden tab, since each request from one goes through trigger 1. An access token left to expire in a hidden tab costs nothing: the refresh token lasts 7 days, and the tab refreshes once it is visible again (trigger 3) or before its next request (trigger 1), when the user is back and the machine awake.
+**Never from a hidden tab.** An unbound Geins refresh token is single-use: the refresh revokes it and returns the next one. A [DPoP-bound](#dpop-bound-refresh-tokens) token isn't, which removes the lockout below, but the rule stays for any session that is still rotating. A sleeping Mac wakes briefly from time to time (Power Nap), and a hidden tab's timers run then. If the machine dozes off again after Geins rotated the token but before the browser stored the response, the cookie keeps the revoked token, and the next refresh gets `403` and logs the user out. So the proactive check does nothing while `document.visibilityState` is `hidden`, and [`usePollWhile`](/composables/usePollWhile) pauses every poll in a hidden tab, since each request from one goes through trigger 1. An access token left to expire in a hidden tab costs nothing: the refresh token lasts 7 days, and the tab refreshes once it is visible again (trigger 3) or before its next request (trigger 1), when the user is back and the machine awake.
 
 A few timers still call the API from a hidden tab, each only while something runs:
 
@@ -85,7 +87,7 @@ A few timers still call the API from a hidden tab, each only while something run
 - [`settleJob`](/concepts/background-jobs) checks a background job for up to 2 minutes of waiting, so its success toast and data refresh land. It counts the delays it scheduled, not wall-clock time, so a sleep stretches it.
 - The user store retries a failed `user/me` load at most 4 times, within about 20 seconds.
 
-**The API proxy never refreshes.** It sends the token in the cookie as it is (`readSealedSession`) and never writes the session. Geins refuses a second concurrent refresh with the same refresh token (`403`), and the client's lock can't serialize a refresh on another server instance (Vercel, a scaled-out Azure app). If the proxy refreshed too, it could race a session route, and the loser's `RefreshTokenInvalid` cookie could reach the browser last and log the user out. So only the session routes, which the client calls under its Web Lock, call `auth/refresh`. An expired token comes back `401` from the API, and the client refreshes under the lock and retries.
+**The API proxy never refreshes.** It sends the token in the cookie as it is (`readSealedSession`) and never writes the session. Geins refuses a second concurrent refresh with the same unbound refresh token (`403`), and the client's lock can't serialize a refresh on another server instance (Vercel, a scaled-out Azure app). If the proxy refreshed too, it could race a session route, and the loser's `RefreshTokenInvalid` cookie could reach the browser last and log the user out. So only the session routes, which the client calls under its Web Lock, call `auth/refresh`. An expired token comes back `401` from the API, and the client refreshes under the lock and retries.
 
 `POST /api/auth/account` rewrites the cookie it read, so it never refreshes either, and the client calls it under the same lock: otherwise it could write back a refresh token another tab has just spent.
 
@@ -102,6 +104,8 @@ A session read never throws over a failed refresh: that would turn a Geins hiccu
 | Success                                           | New tokens, same account | —                     | Error cleared                                                    |
 | `401`, `403`, any other `4xx` but `408` and `429` | Tokens dropped           | `RefreshTokenInvalid` | `isAuthenticated: false`; the client decides to log out          |
 | `5xx`, `408`, `429`, network error, timeout       | Kept as is               | `RefreshFailed`       | User stays logged in; the next session fetch retries the refresh |
+| `400` `dpop_proof_invalid`                        | Kept as is               | `RefreshFailed`       | As above, and the failed proof rule is logged                    |
+| Past `sessionExpiresAt` (no call to Geins)        | Tokens dropped           | `RefreshTokenInvalid` | As for a dead token: the 30-day cap ended the session            |
 
 Geins answers a dead refresh token (expired, revoked, or already redeemed by a concurrent refresh) with `403`, not `401`, so every `4xx` except "try again later" (`408`, `429`) ends the session. Keeping the token on one would leave a session that looks signed in while every API call fails with the expired access token, and the refresh is retried forever.
 
@@ -110,6 +114,27 @@ A `403` is final and never retried. Geins answers a failed check on its own side
 Calls to the Geins auth endpoints time out after 10 seconds, so a hung refresh becomes a retryable `RefreshFailed` instead of running into the function timeout.
 
 On `RefreshTokenInvalid`, `auth-state.ts` waits 1.5 seconds and re-reads the session once, under the lock: another tab may have just rotated the token (in a browser without Web Locks), and its cookie wins. Only if the session is still invalid does the tab log out.
+
+## DPoP-bound refresh tokens
+
+A rotating refresh token is lost with its refresh response: Geins has already revoked the old token, so a response that never reaches the cookie (a sleeping laptop, a dropped connection, a timeout after Geins committed) logs the user out on the next refresh. So Geins binds Studio's refresh tokens to a key that only the Studio deployment holds, and stops rotating them (DPoP, [RFC 9449](https://www.rfc-editor.org/rfc/rfc9449.html), Geins' PLA-1179). A refresh then returns a new access token and no refresh token; the old one stays valid, and refreshing it twice works. A token that leaks outside Studio (a log, a proxy, a crash dump) is useless without the key.
+
+**The key.** One ES256 (P-256) key per deployment, derived from `NUXT_APP_SECRET`, so there's nothing new to configure (`server/utils/dpop.ts`): `deriveSecret('geins-dpop')`, expanded to 40 bytes with HKDF-SHA256, read as an integer, reduced mod (n − 1), plus 1 for the private scalar. `node:crypto` computes the public point. Geins stores the key's [RFC 7638](https://www.rfc-editor.org/rfc/rfc7638.html) thumbprint with each token.
+
+- **Permanent.** Another key type or derivation gives another thumbprint, which signs every bound session out. A test pins the derivation.
+- **Changing `NUXT_APP_SECRET`** signs everyone out anyway (old cookies can't be unsealed), so the old key needs no handling. But whoever holds the old secret and a captured cookie can still refresh at Geins directly, for up to 30 days. If the secret leaks, ask Geins to revoke every token bound to the old key's thumbprint. **The thumbprint is logged at startup** (`DPoP key thumbprint: …`, by `server/plugins/dpop.ts`); it's public. The private key is never logged.
+
+**The proof.** `callAPI` (`server/utils/auth.ts`) signs a fresh proof per call and sends it in the `DPoP` header, on `auth`, `auth/verify` (which binds the token for a user with MFA, since `auth` then issues none) and `auth/refresh`. Not on `auth/revoke`. Header `typ: dpop+jwt`, `alg: ES256` and the public `jwk`; claims `htm`, `htu` (the exact URL called, without query: `API_URL` loses any trailing slash, since `//auth` fails the check), `iat` and a random `jti`. A refresh proof also carries `rth`, the base64url SHA-256 of the refresh token, so a captured proof works with that token only. No `DPoP-Nonce`: Geins accepts an `iat` up to 60 seconds old with 30 seconds of clock skew either way, so **a server clock that's off fails every sign-in and refresh**.
+
+**A refused proof** answers `400` with `code: dpop_proof_invalid` and the failed rule in `detail`. `callAPI` reads the problem body onto `AuthApiError` (`code`, `detail`) and logs that detail. It's Studio's bug or clock, never the user's: Geins checks the proof before the token. So a refresh keeps the session (`RefreshFailed`), and sign-in answers `502`, which the login page shows as "Something went wrong", not as wrong credentials.
+
+**The session cap.** A bound token slides 7 days with each refresh, but stops 30 days after sign-in. Sign-in and refresh responses carry `sessionExpiresAt`, which the sealed session keeps. Studio refuses a refresh past it without calling Geins (`isPastSessionCap`), and the cookie's max age never runs past it.
+
+**Rollout.**
+
+- A Studio that sends no proof gets `403` for a bound token, so **rolling back past this change signs users out**.
+- An existing rotating session moves over on its first refresh with a proof, and its 30 days start then. One older than 30 days is signed out once instead.
+- The Web Lock and the in-flight map stay: they still save duplicate calls. Only their handling of a `403` after a race is moot for a bound token.
 
 ## When the API rejects a token
 
@@ -167,6 +192,7 @@ interface GeinsSession {
   user?: {}; // present once Geins has issued tokens
   accountKey?: string;
   tokenExpires?: number; // the access token's `exp`
+  sessionExpiresAt?: number; // the 30-day cap of a DPoP-bound session
   mfa?: { method?: string };
   error?: AuthSessionError;
   secure?: { accessToken?; refreshToken?; loginToken? }; // never leaves the server

@@ -104,6 +104,38 @@ describe('POST /api/auth/login', () => {
     expect(jar.size).toBe(0);
   });
 
+  it('answers a refused DPoP proof with 502, not as wrong credentials', async () => {
+    geinsAuth.login.mockRejectedValue(
+      new AuthApiError(400, 'failed', { code: 'dpop_proof_invalid' }),
+    );
+    const { request } = server();
+    const response = await request('/api/auth/login', {
+      method: 'POST',
+      body: credentials,
+    });
+    expect(response.status).toBe(502);
+  });
+
+  it("doesn't let the cookie outlive the session's cap", async () => {
+    const capInSeconds = 3 * 24 * 60 * 60;
+    geinsAuth.login.mockResolvedValue({
+      ...tokens(['account-1']),
+      sessionExpiresAt: new Date(
+        Date.now() + capInSeconds * 1000,
+      ).toISOString(),
+    });
+    const { request } = server();
+    const response = await request('/api/auth/login', {
+      method: 'POST',
+      body: credentials,
+    });
+    const maxAge = Number(
+      /Max-Age=(\d+)/i.exec(response.setCookies[0] ?? '')?.[1],
+    );
+    expect(maxAge).toBeGreaterThan(capInSeconds - 5);
+    expect(maxAge).toBeLessThanOrEqual(capInSeconds);
+  });
+
   it('answers 400 without credentials', async () => {
     const { request } = server();
     const response = await request('/api/auth/login', {
