@@ -3,6 +3,7 @@ import { toTypedSchema } from '@vee-validate/zod';
 import { useDebounceFn } from '@vueuse/core';
 import { VisuallyHidden } from 'reka-ui';
 import { useForm } from 'vee-validate';
+import { NEW_ADDRESS_ID } from '#shared/utils/company-address';
 
 const props = defineProps<{
   address: AddressUpdate;
@@ -73,7 +74,7 @@ const handleSave = async () => {
 };
 
 const handleDelete = () => {
-  const id = props.address._id || 'new';
+  const id = props.address._id || NEW_ADDRESS_ID;
   loading.value = true;
   emit('delete', id);
   open.value = false;
