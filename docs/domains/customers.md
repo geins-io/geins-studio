@@ -37,6 +37,8 @@ The Customers domain manages B2B wholesale accounts. A company is the central en
 
 **Wholesale `…/query` envelopes** — The sales-network query endpoints (`sales-districts/query`, `…/accounts/query`, `sales-reps/query`) answer `PagedResult<T>` (`items`, `page`, `pageSize`, `totalCount`, `totalPages`, `hasNextPage`, `hasPreviousPage`; pages from 1, `pageSize` at most 1000). `GET /wholesale/sales-districts` answers the collection at the endpoint itself, not `…/list`, so the repo overrides `list()`. Read them through `toItems()` and pass `suppressErrorToast: true` — they're POST reads, which the global error toast would otherwise treat as failed mutations.
 
+**Company addresses** — A company can hold any number of addresses (`billing`, `shipping`, `billingandshipping`); checkout offers its `shipping` and `billingandshipping` ones for delivery. `PATCH /wholesale/account/{id}` with `addresses` replaces the whole list and deletes every address left out; without `addresses` it leaves them alone. The company page shows one billing and one shipping address, so on update it sends `addresses` only when an address panel changed one, and then sends every address with its own type, editing or removing only that one by `_id`.
+
 **Field selection** — `list({ fields: ['buyers', 'salesreps'] })` and `get(id, { fields: ['buyers', 'salesreps', 'addresses', 'pricelists'] })`. Use field filters to control payload size.
 
 **Price list edit route** — `/pricing/price-lists/[id]` — use `entityEditUrl('price_list', id)` to generate links.
