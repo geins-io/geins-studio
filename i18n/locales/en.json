@@ -756,8 +756,8 @@
     "activate_different_shipping": "Activate to add a different shipping address",
     "no_buyers_connected": "No buyers are connected to this company",
     "vat": "VAT",
-    "vat_exempt": "VAT exempt",
-    "vat_charged": "Pays VAT",
+    "vat_charged": "VAT charged",
+    "vat_not_charged": "VAT not charged",
     "vat_veis_valid": "This VAT number was successfully validated using the {veis}.",
     "vat_veis_invalid": "This number could not be validated using the {veis}. Manual review recommended.",
     "veis": "EU VAT Information Exchange System (VIES)",
@@ -770,8 +770,9 @@
     "product_access_restrict_description": "If disabled, this company can access all products",
     "product_access_restricted_label": "Restricted product access",
     "vat_settings": "VAT settings",
-    "vat_settings_description": "Set whether this company should be charged VAT on orders",
-    "vat_exempt_description": "Orders from this company are placed without VAT",
+    "vat_settings_description": "Set whether this company's buyers are charged VAT on prices and orders",
+    "charge_vat": "Charge VAT",
+    "charge_vat_description": "Turn off for EU companies with a valid VAT number in another country (reverse charge) and for customers outside the EU (export). Buyers then see prices and place orders without VAT from their next sign-in.",
     "no_price_lists_connected": "No price lists are connected to this company"
   },
   "districts": {
