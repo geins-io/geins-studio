@@ -113,6 +113,7 @@ onMounted(() => {
     columnTitles: {
       active: t('status'),
       limitedProductAccess: t('customers.product_access_restricted_label'),
+      exVat: t('customers.vat_not_charged'),
     },
     excludeColumns: ['meta', 'addresses', 'tags'],
   };

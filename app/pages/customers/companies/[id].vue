@@ -1189,7 +1189,7 @@ const settingsSummary = computed<DataItem[]>(() => {
   dataList.push({
     label: t('customers.vat'),
     value: entityData.value?.exVat
-      ? t('customers.vat_exempt')
+      ? t('customers.vat_not_charged')
       : t('customers.vat_charged'),
   });
   dataList.push({
@@ -1912,9 +1912,10 @@ if (!createMode.value) {
                   size="md"
                 />
                 <ContentSwitch
-                  v-model:checked="entityDataUpdate.exVat"
-                  :label="$t('customers.vat_exempt')"
-                  :description="$t('customers.vat_exempt_description')"
+                  :checked="!entityDataUpdate.exVat"
+                  :label="$t('customers.charge_vat')"
+                  :description="$t('customers.charge_vat_description')"
+                  @update:checked="entityDataUpdate.exVat = !$event"
                 />
               </div>
             </ContentEditCard>

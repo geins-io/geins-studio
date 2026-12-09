@@ -756,8 +756,8 @@
     "activate_different_shipping": "Aktivera för att lägga till en annan leveransadress",
     "no_buyers_connected": "Inga köpare är kopplade till detta företag",
     "vat": "Moms",
-    "vat_exempt": "Momsbefriad",
-    "vat_charged": "Betalar moms",
+    "vat_charged": "Moms debiteras",
+    "vat_not_charged": "Moms debiteras inte",
     "vat_veis_valid": "Detta momsregistreringsnummer validerades framgångsrikt med hjälp av {veis}.",
     "vat_veis_invalid": "Detta nummer kunde inte valideras med hjälp av {veis}. Manuell granskning rekommenderas.",
     "veis": "EU:s system för utbyte av momsuppgifter (VIES)",
@@ -770,8 +770,9 @@
     "product_access_restrict_description": "Om inaktiverat kan detta företag komma åt alla produkter",
     "product_access_restricted_label": "Begränsad produktåtkomst",
     "vat_settings": "Momsinställningar",
-    "vat_settings_description": "Ange om detta företag ska debiteras moms på ordrar",
-    "vat_exempt_description": "Ordrar från detta företag läggs utan moms",
+    "vat_settings_description": "Ange om detta företags köpare ska debiteras moms på priser och ordrar",
+    "charge_vat": "Debitera moms",
+    "charge_vat_description": "Stäng av för EU-företag med giltigt momsnummer i ett annat land (omvänd betalningsskyldighet) och för kunder utanför EU (export). Köparna ser då priser och lägger ordrar utan moms från nästa inloggning.",
     "no_price_lists_connected": "Inga prislistor är kopplade till detta företag"
   },
   "districts": {
