@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect, vi } from 'vitest';
-import { BULK_CHUNK_SIZE, chunkIds, runInChunks } from '../bulk';
+import { BULK_CHUNK_SIZE, chunkIds, runInChunks, runPerItem } from '../bulk';
 
 const ids = (n: number, prefix = 'a') =>
   Array.from({ length: n }, (_, i) => `${prefix}${i}`);
@@ -42,6 +42,7 @@ describe('runInChunks', () => {
     expect(result).toEqual({
       succeeded: ids(5),
       failed: [],
+      skipped: [],
       errors: [],
       responses: [undefined, undefined, undefined],
     });
@@ -70,9 +71,72 @@ describe('runInChunks', () => {
     await expect(runInChunks([], call)).resolves.toEqual({
       succeeded: [],
       failed: [],
+      skipped: [],
       errors: [],
       responses: [],
     });
     expect(call).not.toHaveBeenCalled();
+  });
+});
+
+describe('runPerItem', () => {
+  it('calls once per id, never more than `concurrency` at a time', async () => {
+    let running = 0;
+    let peak = 0;
+    const call = vi.fn(async () => {
+      running += 1;
+      peak = Math.max(peak, running);
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      running -= 1;
+    });
+    const result = await runPerItem(ids(7), call, { concurrency: 3 });
+    expect(call).toHaveBeenCalledTimes(7);
+    expect(peak).toBe(3);
+    expect(result.succeeded).toEqual(ids(7));
+  });
+
+  it('drops duplicate ids', async () => {
+    const call = vi.fn(async (_id: string) => undefined);
+    await runPerItem(['a', 'b', 'a'], call, { concurrency: 2 });
+    expect(call.mock.calls.map(([id]) => id)).toEqual(['a', 'b']);
+  });
+
+  it('splits ids into succeeded, skipped and failed, in the order given', async () => {
+    const readOnly = { status: 422 };
+    const broken = new Error('boom');
+    const call = vi.fn(async (id: string) => {
+      // Later ids finish first, so the order must come from the input.
+      await new Promise((resolve) => setTimeout(resolve, 10 - Number(id[1])));
+      if (id === 'a1' || id === 'a4') throw readOnly;
+      if (id === 'a2') throw broken;
+      return id;
+    });
+    const result = await runPerItem(ids(5), call, {
+      concurrency: 5,
+      isSkipped: (error) => error === readOnly,
+    });
+    expect(result).toEqual({
+      succeeded: ['a0', 'a3'],
+      skipped: ['a1', 'a4'],
+      failed: ['a2'],
+      errors: [broken],
+      responses: ['a0', 'a3'],
+    });
+  });
+
+  it('fails every refusal without `isSkipped`', async () => {
+    const call = vi.fn(async () => {
+      throw { status: 422 };
+    });
+    const result = await runPerItem(ids(2), call);
+    expect(result.failed).toEqual(ids(2));
+    expect(result.skipped).toEqual([]);
+  });
+
+  it('makes no calls for no ids', async () => {
+    const call = vi.fn();
+    const result = await runPerItem([], call, { concurrency: 4 });
+    expect(call).not.toHaveBeenCalled();
+    expect(result.succeeded).toEqual([]);
   });
 });

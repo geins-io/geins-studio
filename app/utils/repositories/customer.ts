@@ -7,6 +7,8 @@ import type {
   CompanyBuyerUpdate,
   CustomerVatValidation,
   CustomerCompanyApiOptions,
+  CustomerCompanyQuery,
+  CustomerCompanySummary,
   Customer,
   CustomerCreate,
   CustomerUpdate,
@@ -76,6 +78,15 @@ export function customerRepo(fetch: $Fetch<unknown, NitroFetchRequest>) {
   return {
     company: {
       ...companyRepo,
+      async query(
+        body: CustomerCompanyQuery = {},
+        fetchOptions?: RepoFetchOptions,
+      ): Promise<PagedResult<CustomerCompanySummary>> {
+        return await fetch<PagedResult<CustomerCompanySummary>>(
+          `${companyEndpoint}/query`,
+          { method: 'POST', body, ...fetchOptions },
+        );
+      },
       tags: {
         async get(): Promise<string[]> {
           return await fetch<string[]>(`${companyEndpoint}/tag/list`);
@@ -152,6 +163,30 @@ export function customerRepo(fetch: $Fetch<unknown, NitroFetchRequest>) {
         );
       },
       id: (districtId: string) => ({
+        // One company at a time. Both answer 422 for a read-only placement
+        // (and `add` for a read-only district).
+        account: {
+          /** Places the company here, moving it out of any other district. */
+          async add(
+            accountId: string,
+            fetchOptions?: RepoFetchOptions,
+          ): Promise<void> {
+            await fetch<null>(
+              `${districtEndpoint}/${districtId}/accounts/${accountId}`,
+              { method: 'PUT', ...fetchOptions },
+            );
+          },
+          /** Leaves the company in no district. */
+          async remove(
+            accountId: string,
+            fetchOptions?: RepoFetchOptions,
+          ): Promise<void> {
+            await fetch<null>(
+              `${districtEndpoint}/${districtId}/accounts/${accountId}`,
+              { method: 'DELETE', ...fetchOptions },
+            );
+          },
+        },
         accounts: {
           async query(
             body: SalesDistrictAccountQuery = {},

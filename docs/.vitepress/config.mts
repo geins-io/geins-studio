@@ -967,6 +967,10 @@ export default defineConfig({
                 text: 'CompanySalesOrganizationCard',
                 link: '/components/company/CompanySalesOrganizationCard.md',
               },
+              {
+                text: 'CompanyBulkDistrict',
+                link: '/components/company/CompanyBulkDistrict.md',
+              },
             ],
           },
           {

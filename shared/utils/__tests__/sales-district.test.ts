@@ -6,6 +6,13 @@ import {
   getDistrictDeleteBlock,
   organizationsHoldingDistrict,
   toItems,
+  NO_DISTRICT,
+  districtFilterFromQuery,
+  districtFilterToQuery,
+  districtPlacementCall,
+  diffDistrictCompanies,
+  districtCompanyMoves,
+  pickedAfterPartialSave,
 } from '../sales-district';
 
 const district = (overrides = {}) => ({
@@ -118,5 +125,140 @@ describe('formatSalesSource', () => {
   it('capitalises the source id', () => {
     expect(formatSalesSource('monitor')).toBe('Monitor');
     expect(formatSalesSource('')).toBe('');
+  });
+});
+
+describe('districtFilterFromQuery', () => {
+  it('reads one id, a comma list and `none`', () => {
+    expect(districtFilterFromQuery('4')).toEqual(['4']);
+    expect(districtFilterFromQuery('4,7')).toEqual(['4', '7']);
+    expect(districtFilterFromQuery(NO_DISTRICT)).toEqual([NO_DISTRICT]);
+  });
+
+  it('takes the first of repeated keys and drops blanks and duplicates', () => {
+    expect(districtFilterFromQuery(['4,,4', '7'])).toEqual(['4']);
+  });
+
+  it('ignores a missing or empty param', () => {
+    expect(districtFilterFromQuery(undefined)).toBeUndefined();
+    expect(districtFilterFromQuery(null)).toBeUndefined();
+    expect(districtFilterFromQuery('')).toBeUndefined();
+    expect(districtFilterFromQuery(' , ')).toBeUndefined();
+  });
+});
+
+describe('districtFilterToQuery', () => {
+  it('writes the values as a comma list', () => {
+    expect(districtFilterToQuery(['4', NO_DISTRICT])).toBe('4,none');
+  });
+
+  it('drops the key when nothing is selected', () => {
+    expect(districtFilterToQuery(undefined)).toBeUndefined();
+    expect(districtFilterToQuery([])).toBeUndefined();
+  });
+
+  it('round-trips with districtFilterFromQuery', () => {
+    const values = ['4', '7', NO_DISTRICT];
+    expect(districtFilterFromQuery(districtFilterToQuery(values))).toEqual(
+      values,
+    );
+  });
+});
+
+describe('districtPlacementCall', () => {
+  it('places a company in the target district', () => {
+    expect(districtPlacementCall(undefined, '4')).toEqual({
+      kind: 'add',
+      districtId: '4',
+    });
+    expect(districtPlacementCall('', '4')).toEqual({
+      kind: 'add',
+      districtId: '4',
+    });
+  });
+
+  it('moves a company from another district with the same call', () => {
+    expect(districtPlacementCall('7', '4')).toEqual({
+      kind: 'add',
+      districtId: '4',
+    });
+  });
+
+  it('removes a company from its current district for "No district"', () => {
+    expect(districtPlacementCall('7', NO_DISTRICT)).toEqual({
+      kind: 'remove',
+      districtId: '7',
+    });
+  });
+
+  it('makes no call when the company is already there', () => {
+    expect(districtPlacementCall('4', '4')).toEqual({ kind: 'none' });
+    expect(districtPlacementCall('', NO_DISTRICT)).toEqual({ kind: 'none' });
+    expect(districtPlacementCall(undefined, NO_DISTRICT)).toEqual({
+      kind: 'none',
+    });
+  });
+});
+
+describe('diffDistrictCompanies', () => {
+  it('adds the picked companies that are not placed yet', () => {
+    expect(diffDistrictCompanies(['a'], ['a', 'b', 'c'])).toEqual({
+      add: ['b', 'c'],
+      remove: [],
+    });
+  });
+
+  it('removes the placed companies no longer picked', () => {
+    expect(diffDistrictCompanies(['a', 'b'], ['b'])).toEqual({
+      add: [],
+      remove: ['a'],
+    });
+  });
+
+  it('never removes a read-only placement', () => {
+    expect(diffDistrictCompanies(['a', 'b'], [], ['a'])).toEqual({
+      add: [],
+      remove: ['b'],
+    });
+  });
+
+  it('is empty when nothing changed, whatever the order', () => {
+    expect(diffDistrictCompanies(['a', 'b'], ['b', 'a'])).toEqual({
+      add: [],
+      remove: [],
+    });
+  });
+});
+
+describe('districtCompanyMoves', () => {
+  it('returns the picked companies placed in another district', () => {
+    const picked = [
+      { _id: 'a', salesDistrictId: 'd1' },
+      { _id: 'b', salesDistrictId: 'd2' },
+      { _id: 'c', salesDistrictId: '' },
+      { _id: 'd' },
+    ];
+    expect(districtCompanyMoves(picked, 'd1')).toEqual([
+      { _id: 'b', salesDistrictId: 'd2' },
+    ]);
+  });
+});
+
+describe('pickedAfterPartialSave', () => {
+  const diff = {
+    add: ['new-ok', 'new-failed', 'new-skipped'],
+    remove: ['old-ok', 'old-failed'],
+  };
+
+  it('keeps the failed changes picked and drops the skipped ones', () => {
+    // Saved now: the add that landed, plus the remove that failed.
+    const savedIds = ['kept', 'new-ok', 'old-failed'];
+    expect(
+      pickedAfterPartialSave(savedIds, diff, ['new-failed', 'old-failed']),
+    ).toEqual(['kept', 'new-ok', 'new-failed']);
+  });
+
+  it('is the saved ids when nothing failed', () => {
+    expect(pickedAfterPartialSave(['a'], diff, [])).toEqual(['a']);
   });
 });

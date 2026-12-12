@@ -9,6 +9,7 @@ Keyboard-first search input for quickly adding or removing entities from a selec
 - Already-selected entities show a checkmark; unselected entities show a "+" icon
 - Optional thumbnail image and numeric ID display
 - Graceful image fallback via `useGeinsImage`
+- Optional `#meta` slot per row (muted, right-aligned) for a detail such as a customer number or current district — the search matches it too, since the filter reads each row's text
 
 ## Usage
 
@@ -109,6 +110,23 @@ Emitted when the user clicks an unselected entity row.
 ```
 
 Emitted when the user clicks an already-selected entity row.
+
+## Slots
+
+### `meta`
+
+```vue
+<SelectorQuickAdd
+  :entities="companies"
+  :selection="pickedIds"
+  entity-key="company"
+>
+  <template #meta="{ entity }">{{ entity.externalId }}</template>
+</SelectorQuickAdd>
+```
+
+- **Scope:** `{ entity: T }`
+- **Description:** Muted text after the name. Searchable, like the name.
 
 ## Dependencies
 

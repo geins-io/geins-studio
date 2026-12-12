@@ -76,6 +76,37 @@ export interface CustomerCompanyList
   salesReps: Tooltip;
   buyers: Tooltip;
   priceLists: Tooltip;
+  /** The district's name; '–' when none. */
+  salesDistrict: string;
+}
+
+export interface CustomerCompanySummaryBase {
+  name: string;
+  /** Customer number. Empty when none. */
+  externalId: string;
+  active: boolean;
+  /** Empty when the company is in no district. */
+  salesDistrictId: string;
+  salesDistrictName: string;
+}
+/** A row of `POST /wholesale/account/query`. */
+export type CustomerCompanySummary = ResponseEntity<CustomerCompanySummaryBase>;
+
+/** Body of `POST /wholesale/account/query`. */
+export interface CustomerCompanyQuery {
+  /** Name or customer number. */
+  search?: string;
+  active?: boolean;
+  salesDistrictIds?: string[];
+  inNoSalesDistrict?: boolean;
+  page?: number;
+  pageSize?: number;
+}
+
+/** The companies list's filter-kit state. */
+export interface CustomerCompanyListFilters {
+  /** District ids, and/or `NO_DISTRICT` for companies in none. */
+  district?: string[];
 }
 
 export interface CustomerSalesRepBase {

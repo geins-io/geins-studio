@@ -6,12 +6,15 @@ Reads for the districts page and [`DistrictPanel`](/components/district/District
 
 - `fetchDistricts()` — every district as a list row (`SalesDistrictSummary`, with `accountCount`) from `POST /wholesale/sales-districts/query`, paging until the last page
 - `fetchHolders(id)` — who holds a district: the sales organisations granted it (all organisations, filtered on their `districts` grants — the API has no filter) and the reps holding it directly (`POST /wholesale/sales-reps/query` with `salesDistrictIds`)
-- Both opt out of the global error toast (the query endpoints are POSTs); callers show failures inline
+- `fetchPlacedCompanies(id)` — the district's companies, with `readOnly` and `source` per placement (`POST /wholesale/sales-districts/{id}/accounts/query`)
+- `fetchCompanies()` — every company with its current district (`POST /wholesale/account/query`), for the panel's company picker
+- All page through 1000 at a time and opt out of the global error toast (the query endpoints are POSTs); callers show failures inline
 
 ## Usage
 
 ```ts
-const { fetchDistricts, fetchHolders } = useSalesDistricts();
+const { fetchDistricts, fetchHolders, fetchPlacedCompanies, fetchCompanies } =
+  useSalesDistricts();
 
 const { data, error, refresh } = await useAsyncData(
   'customer-districts-list',
@@ -28,5 +31,9 @@ const holders = await fetchHolders(district._id);
 interface UseSalesDistrictsReturnType {
   fetchDistricts: () => Promise<SalesDistrictSummary[]>;
   fetchHolders: (districtId: string) => Promise<SalesDistrictHolders>;
+  fetchPlacedCompanies: (
+    districtId: string,
+  ) => Promise<SalesDistrictPlacedAccount[]>;
+  fetchCompanies: () => Promise<CustomerCompanySummary[]>;
 }
 ```
