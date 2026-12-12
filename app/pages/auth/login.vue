@@ -21,6 +21,7 @@ const mfaMethod = ref('');
 const loading = ref(false);
 const showInvalid = ref(false);
 const rateLimited = ref(false);
+const unavailable = ref(false);
 const mode = ref<AuthFormMode>('login');
 
 // Initialize auth state
@@ -104,6 +105,7 @@ const handleLogin = async (credentials: LoginCredentials) => {
   loading.value = true;
   showInvalid.value = false;
   rateLimited.value = false;
+  unavailable.value = false;
 
   try {
     const { ok, status } = await login({
@@ -114,6 +116,7 @@ const handleLogin = async (credentials: LoginCredentials) => {
     if (!ok) {
       showInvalid.value = true;
       rateLimited.value = status === 429;
+      unavailable.value = status === 0 || status >= 500;
       return;
     }
 
@@ -132,6 +135,7 @@ const handleVerify = async (mfaCode: string) => {
   loading.value = true;
   showInvalid.value = false;
   rateLimited.value = false;
+  unavailable.value = false;
 
   const { ok, status } = await verify(mfaCode);
 
@@ -145,6 +149,7 @@ const handleVerify = async (mfaCode: string) => {
     }
     showInvalid.value = true;
     rateLimited.value = status === 429;
+    unavailable.value = status === 0 || status >= 500;
     return;
   }
 
@@ -175,6 +180,7 @@ const handleSetMode = (formMode: AuthFormMode) => {
   mode.value = formMode;
   showInvalid.value = false;
   rateLimited.value = false;
+  unavailable.value = false;
   loading.value = false;
 };
 </script>
@@ -185,6 +191,7 @@ const handleSetMode = (formMode: AuthFormMode) => {
     :loading="loading"
     :show-invalid="showInvalid"
     :rate-limited="rateLimited"
+    :unavailable="unavailable"
     :mfa-method="mfaMethod"
     :accounts="user?.basicAccounts"
     @login="handleLogin"

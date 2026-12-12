@@ -4,12 +4,18 @@ import type {
   QuotationList,
   QuotationBatchQueryResult,
   ColumnOptions,
+  ListFilterDefinition,
   StringKeyOf,
 } from '#shared/types';
 import { ENTITIES, entityNewUrl, entityEditUrl } from '#shared/utils/entities';
+import { matchesListFilters } from '#shared/utils/list-filter';
+import type { ListFilterAccessors } from '#shared/utils/list-filter';
+import type { QuotationSalesField } from '#shared/utils/quotation';
 import {
   isQuotationDeletable,
   openRevisionDraft,
+  quotationSalesFilterOptions,
+  quotationSalesFilterValue,
   revisionSuffix,
   withoutLinkedRevisionDrafts,
 } from '#shared/utils/quotation';
@@ -39,6 +45,65 @@ const columns = ref<ColumnDef<EntityList>[]>([]);
 const visibilityState = ref<VisibilityState>({});
 
 const fetchError = ref(false);
+
+// SALES FILTERS — on the sales saved on each quotation, in the browser like
+// the rest of the list. Options are the values found on the rows.
+interface SalesFilters {
+  salesOrganizations?: string[];
+  salesReps?: string[];
+  salesDistricts?: string[];
+}
+const salesFilters = ref<SalesFilters>({});
+const salesFilterDefinitions = computed<ListFilterDefinition<SalesFilters>[]>(
+  () => {
+    const options = (field: QuotationSalesField) =>
+      quotationSalesFilterOptions(dataList.value, field, t('not_recorded'));
+    return [
+      {
+        name: 'salesOrganizations',
+        label: 'sales_organisation',
+        kind: 'multiselect',
+        options: options('organization'),
+      },
+      {
+        name: 'salesReps',
+        label: 'sales_rep',
+        kind: 'multiselect',
+        options: options('rep'),
+      },
+      {
+        name: 'salesDistricts',
+        label: 'district',
+        kind: 'multiselect',
+        options: options('district'),
+      },
+    ];
+  },
+);
+const salesFilterAccessors: ListFilterAccessors<EntityList, SalesFilters> = {
+  salesOrganizations: (row) =>
+    quotationSalesFilterValue(row.sales, 'organization'),
+  salesReps: (row) => quotationSalesFilterValue(row.sales, 'rep'),
+  salesDistricts: (row) => quotationSalesFilterValue(row.sales, 'district'),
+};
+const listFilters = useListFilters<SalesFilters>({
+  definitions: salesFilterDefinitions,
+  filters: salesFilters,
+});
+const filterSheetOpen = ref(false);
+const hasSalesFilters = computed(() => listFilters.totalActive.value > 0);
+const filteredList = computed(() =>
+  hasSalesFilters.value
+    ? dataList.value.filter((row) =>
+        matchesListFilters(
+          row,
+          salesFilterDefinitions.value,
+          salesFilters.value,
+          salesFilterAccessors,
+        ),
+      )
+    : dataList.value,
+);
 
 // The revision number as the quotation number's suffix: "v 00", "v 03"
 const versionTag = (revision?: number) =>
@@ -146,6 +211,7 @@ onMounted(() => {
       'revisedBy',
       'revisions',
       'revisionDraft',
+      'sales',
     ],
   };
   // GET AND SET COLUMNS
@@ -293,13 +359,21 @@ const searchableFields: Array<keyof EntityList> = [
       :loading="loading"
       :entity-key="entityKey"
       :columns="columns"
-      :data="dataList"
+      :data="filteredList"
       :init-visibility-state="visibilityState"
       :columns-version="2"
       :searchable-fields="searchableFields"
+      :filtered="hasSalesFilters"
       :error="fetchError"
       :on-retry="refresh"
+      @clear-filters="listFilters.clearAll()"
     >
+      <template #toolbar>
+        <ListFilterBar
+          :list-filters="listFilters"
+          @open-all="filterSheetOpen = true"
+        />
+      </template>
       <template #empty-actions>
         <ButtonIcon
           icon="new"
@@ -311,4 +385,5 @@ const searchableFields: Array<keyof EntityList> = [
       </template>
     </TableView>
   </NuxtErrorBoundary>
+  <ListFilterSheet v-model:open="filterSheetOpen" :list-filters="listFilters" />
 </template>

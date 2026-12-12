@@ -1,0 +1,60 @@
+import type {
+  SalesOrganizationBase,
+  SalesOrganizationDeleteCheck,
+  SalesOrganizationUpdate,
+} from '#shared/types';
+
+/**
+ * Only sales reps keep an organisation from being deleted — the default and
+ * the last internal team included. Deactivating is allowed for the default too:
+ * the API promotes the next oldest active internal team.
+ */
+export function salesOrganizationDeleteCheck(
+  organization: Pick<SalesOrganizationBase, 'type' | 'active'>,
+  {
+    salesRepCount,
+    internalCount,
+  }: { salesRepCount: number; internalCount: number },
+): SalesOrganizationDeleteCheck {
+  const blocked = salesRepCount > 0;
+  return {
+    blocked,
+    canDeactivate: blocked && organization.active,
+    lastInternal: organization.type === 'internal' && internalCount <= 1,
+  };
+}
+
+type SalesOrganizationLinkValues = Pick<SalesOrganizationBase, 'type'> & {
+  linkCompany?: boolean;
+  accountId?: string;
+};
+
+/** The linked company the form asks for: only an external organisation with the switch on has one. */
+export function salesOrganizationAccountId(
+  values: SalesOrganizationLinkValues,
+): string {
+  return values.type === 'external' && values.linkCompany
+    ? (values.accountId ?? '')
+    : '';
+}
+
+/**
+ * The PATCH body. The type is fixed at create, so it's never sent. Tags go as
+ * the whole list (it replaces the stored one). `accountId` goes only when the
+ * link changed: `''` unlinks, and leaving it out keeps it.
+ */
+export function salesOrganizationUpdateBody(
+  values: SalesOrganizationLinkValues &
+    Pick<SalesOrganizationBase, 'name' | 'tags'>,
+  { active, savedAccountId }: { active: boolean; savedAccountId: string },
+): SalesOrganizationUpdate {
+  const accountId = salesOrganizationAccountId(values);
+  return {
+    name: values.name.trim(),
+    active,
+    tags: [...new Set((values.tags ?? []).map((tag) => tag.trim()))].filter(
+      Boolean,
+    ),
+    ...(accountId !== savedAccountId && { accountId }),
+  };
+}

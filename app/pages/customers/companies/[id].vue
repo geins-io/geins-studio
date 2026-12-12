@@ -16,6 +16,11 @@ import {
   type CompanyPriceListRow,
 } from '#shared/types';
 import {
+  addressesForUpdate,
+  removeCompanyAddress,
+  upsertCompanyAddress,
+} from '#shared/utils/company-address';
+import {
   findDistrictPlacement,
   sameSalesReps,
 } from '#shared/utils/company-sales';
@@ -165,6 +170,28 @@ const shippingAddress = ref<AddressUpdate>({
 });
 const addShippingAddress = ref(false);
 
+// The page shows one billing and one shipping address, but a company can hold
+// more. `PATCH` replaces the whole list, so edits keep every address and its type.
+let savedAddresses: string | undefined;
+
+const showAddresses = (addresses: AddressUpdate[] = []) => {
+  const billing = addresses.find(
+    (address) =>
+      address.addressType === 'billing' ||
+      address.addressType === 'billingandshipping',
+  );
+  billingAddress.value = billing
+    ? { ...billing }
+    : { ...addressBase, addressType: 'billing' };
+  const shipping = addresses.find(
+    (address) => address.addressType === 'shipping',
+  );
+  shippingAddress.value = shipping
+    ? { ...shipping }
+    : { ...addressBase, addressType: 'shipping' };
+  addShippingAddress.value = !!shipping;
+};
+
 const stepValidationMap: Record<number, string> = {
   1: 'details',
   2: addShippingAddress.value ? 'addresses' : 'billing',
@@ -300,20 +327,8 @@ const {
     // unsaved switch changes and drafts.
     mergeCompanyPriceLists(ownAccountPriceLists.value);
 
-    billingAddress.value = {
-      ...company.addresses?.find(
-        (address) =>
-          address.addressType === 'billing' ||
-          address.addressType === 'billingandshipping',
-      ),
-    };
-    const shipping = company.addresses?.find(
-      (address) => address.addressType === 'shipping',
-    );
-    if (shipping) {
-      shippingAddress.value = { ...shipping };
-      addShippingAddress.value = true;
-    }
+    showAddresses(company.addresses);
+    savedAddresses = JSON.stringify(entityDataUpdate.value.addresses);
 
     await validateVatNumber(company.vatNumber);
 
@@ -362,10 +377,10 @@ const {
   prepareUpdateData: (formData, entity) => {
     const tags = convertCompanyGroupsToTags(companyGroups.value);
     const { salesDistrictId } = formData.details;
-
     return {
       ...entity,
       ...formData.details,
+      addresses: addressesForUpdate(entity?.addresses, savedAddresses),
       tags,
       // Saved through the reps' own grants (saveSalesReps); the field is deprecated.
       salesReps: undefined,
@@ -377,17 +392,6 @@ const {
   reshapeEntityData: (entityData) => {
     return {
       ...entityData,
-      // Canonicalize address order (billing first, shipping last) so the
-      // unsaved-changes snapshot matches the order getAddresses() emits on
-      // form sync — the API returns addresses in arbitrary order, which would
-      // otherwise flag a false "unsaved changes" right after load (STU-224).
-      addresses: entityData.addresses
-        ? [...entityData.addresses].sort(
-            (a, b) =>
-              (a.addressType === 'shipping' ? 1 : 0) -
-              (b.addressType === 'shipping' ? 1 : 0),
-          )
-        : entityData.addresses,
       // The last loaded grants, until parseEntityData reloads them.
       salesReps: [...companySalesReps.value.direct],
       salesDistrictId: entityData.salesDistrictId || '',
@@ -402,31 +406,28 @@ const {
     };
   },
   onFormValuesChange: async (values) => {
-    const addresses = getAddresses(
-      {
-        ...billingAddress.value,
-        ...values.addresses?.billing,
-      },
-      addShippingAddress.value
-        ? {
-            ...shippingAddress.value,
-            ...values.addresses?.shipping,
-          }
-        : undefined,
-    );
     companyGroups.value = values.details.tags || [];
     const tags = convertCompanyGroupsToTags(companyGroups.value);
-    const newValues = {
-      ...entityData.value,
-      ...values.details,
-      addresses,
-      tags,
-    };
 
     if (createMode.value) {
-      entityDataCreate.value = newValues;
+      entityDataCreate.value = {
+        ...entityDataCreate.value,
+        ...values.details,
+        addresses: getAddresses(
+          { ...billingAddress.value, ...values.addresses?.billing },
+          addShippingAddress.value
+            ? { ...shippingAddress.value, ...values.addresses?.shipping }
+            : undefined,
+        ),
+        tags,
+      };
     } else {
-      entityDataUpdate.value = newValues;
+      // An existing company's addresses change only through the address panels.
+      entityDataUpdate.value = {
+        ...entityDataUpdate.value,
+        ...values.details,
+        tags,
+      };
     }
     if (entityData.value?.vatNumber) {
       await validateVatNumber(entityData.value.vatNumber);
@@ -1066,20 +1067,11 @@ const openAddressDeleteDialog = async (addressId: string) => {
 
 const confirmAddressDelete = async () => {
   deleting.value = true;
-  if (deletingAddressId.value === 'new') {
-    entityDataUpdate.value.addresses = entityDataUpdate.value.addresses?.filter(
-      (address) => address.addressType !== 'shipping',
-    );
-  } else {
-    entityDataUpdate.value.addresses = entityDataUpdate.value.addresses?.filter(
-      (address) => address._id !== deletingAddressId.value,
-    );
-  }
-  shippingAddress.value = {
-    ...addressBase,
-    addressType: 'shipping',
-  };
-  addShippingAddress.value = false;
+  entityDataUpdate.value.addresses = removeCompanyAddress(
+    entityDataUpdate.value.addresses ?? [],
+    deletingAddressId.value,
+  );
+  showAddresses(entityDataUpdate.value.addresses);
 
   toast({
     title: t('entity_deleted', { entityKey: 'shipping_address' }),
@@ -1096,32 +1088,17 @@ const hasShippingAddress = computed(() => {
   );
 });
 
-const saveAddress = async (address: AddressUpdate) => {
-  const isNewShipping = !address._id && address.addressType === 'shipping';
+const saveAddress = (address: AddressUpdate) => {
+  entityDataUpdate.value.addresses = upsertCompanyAddress(
+    entityDataUpdate.value.addresses ?? [],
+    address,
+  );
 
-  if (isNewShipping) {
+  if (address.addressType?.includes('billing')) {
+    billingAddress.value = address;
+  } else {
     shippingAddress.value = address;
     addShippingAddress.value = true;
-    entityDataUpdate.value.addresses = getAddresses(
-      billingAddress.value,
-      shippingAddress.value,
-    );
-  } else {
-    const updatedAddresses: AddressUpdate[] | undefined =
-      entityDataUpdate.value?.addresses?.map((addr) => {
-        if (addr._id === address._id) {
-          return { ...addr, ...address };
-        }
-        return addr;
-      });
-    entityDataUpdate.value.addresses = updatedAddresses;
-
-    if (address.addressType?.includes('billing')) {
-      billingAddress.value = address;
-    } else {
-      shippingAddress.value = address;
-      addShippingAddress.value = true;
-    }
   }
 };
 

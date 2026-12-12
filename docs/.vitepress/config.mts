@@ -722,6 +722,10 @@ export default defineConfig({
                 link: '/components/content/ContentAddressForm.md',
               },
               {
+                text: 'ContentChangelog',
+                link: '/components/content/ContentChangelog.md',
+              },
+              {
                 text: 'ContentDataList',
                 link: '/components/content/ContentDataList.md',
               },
@@ -962,6 +966,24 @@ export default defineConfig({
             ],
           },
           {
+            text: 'Sales organisation',
+            collapsed: true,
+            items: [
+              {
+                text: 'SalesOrganizationTypeBadge',
+                link: '/components/sales-organization/SalesOrganizationTypeBadge.md',
+              },
+              {
+                text: 'SalesOrganizationDialogDelete',
+                link: '/components/sales-organization/SalesOrganizationDialogDelete.md',
+              },
+              {
+                text: 'SalesOrganizationDialogDeactivate',
+                link: '/components/sales-organization/SalesOrganizationDialogDeactivate.md',
+              },
+            ],
+          },
+          {
             text: 'District',
             collapsed: true,
             items: [
@@ -1085,10 +1107,6 @@ export default defineConfig({
               {
                 text: 'QuotationMessageCompose',
                 link: '/components/quotation/QuotationMessageCompose.md',
-              },
-              {
-                text: 'QuotationChangelog',
-                link: '/components/quotation/QuotationChangelog.md',
               },
             ],
           },

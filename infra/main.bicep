@@ -39,10 +39,6 @@ param ghcrToken string = ''
 @description('Geins API URL')
 param geinsApiUrl string = ''
 
-@description('Old NextAuth secret: only migrates next-auth session cookies into the sealed session (cutover)')
-@secure()
-param authSecret string = ''
-
 @description('Seals the session cookie (NUXT_APP_SECRET, at least 32 characters)')
 @secure()
 @minLength(32)
@@ -50,9 +46,6 @@ param appSecret string
 
 @description('Base URL of the application')
 param baseUrl string = ''
-
-@description('Auth server function path')
-param authPath string = ''
 
 @description('Enable debug mode')
 param geinsDebug string = 'false'
@@ -159,10 +152,8 @@ module webApp 'modules/webApp.bicep' = {
     tags: tags
     // Application settings
     geinsApiUrl: geinsApiUrl
-    authSecret: authSecret
     appSecret: appSecret
     baseUrl: baseUrl
-    authPath: authPath
     geinsDebug: geinsDebug
     salesPortalWebhookSecret: salesPortalWebhookSecret
     logLevel: logLevel

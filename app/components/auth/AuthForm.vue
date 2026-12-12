@@ -16,6 +16,8 @@ const props = withDefaults(
     showInvalid?: boolean;
     /** With `showInvalid`: the auth service answered 429. */
     rateLimited?: boolean;
+    /** With `showInvalid`: the auth service failed, not the credentials. */
+    unavailable?: boolean;
     mode: AuthFormMode;
     mfaMethod?: string;
     accounts?: AuthAccounts[];
@@ -25,6 +27,7 @@ const props = withDefaults(
     loading: false,
     showInvalid: false,
     rateLimited: false,
+    unavailable: false,
     mfaMethod: '',
   },
 );
@@ -155,6 +158,9 @@ const feedbackTitle = computed(() => {
   if (props.showInvalid && props.rateLimited) {
     return t('auth.too_many_attempts_title');
   }
+  if (props.showInvalid && props.unavailable) {
+    return t('auth.general_error_title');
+  }
   if (props.showInvalid) {
     switch (props.mode) {
       case 'login':
@@ -178,6 +184,9 @@ const feedbackDescription = computed(() => {
     return t('auth.password_reset_error_description');
   if (props.showInvalid && props.rateLimited) {
     return t('auth.too_many_attempts_description');
+  }
+  if (props.showInvalid && props.unavailable) {
+    return t('auth.general_error_description');
   }
   if (props.showInvalid) {
     switch (props.mode) {

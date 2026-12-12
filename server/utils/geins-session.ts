@@ -1,15 +1,15 @@
 import { createError, type H3Event } from 'h3';
-import { useRuntimeConfig } from 'nitropack/runtime';
 import type { AuthResponse, Session, TokenSession } from '#shared/types';
 import {
+  isPastSessionCap,
   shouldForceRefresh,
+  toEpochSeconds,
   tokenAfterRefresh,
   tokenAfterRefreshError,
 } from '#shared/utils/auth-session';
 import { log } from '#shared/utils/log';
 import { auth } from './auth';
 import { allowedAccount, tokenExpiry } from './geins-token';
-import { clearLegacyCookies, readLegacySession } from './legacy-session';
 import {
   readSealedSession,
   writeSealedSession,
@@ -19,10 +19,27 @@ import {
 const geinsAuth = auth();
 const { geinsLog, geinsLogWarn } = log('server/utils/geins-session.ts');
 
-// Geins refresh tokens slide: each refresh gives 7 more days, with no cap.
+// Geins refresh tokens slide: each refresh gives 7 more days. A DPoP-bound one
+// stops at its `sessionExpiresAt`, 30 days after sign-in.
 export const SESSION_MAX_AGE_S = 7 * 24 * 60 * 60;
 // The Geins MFA login token lives 5 minutes.
 export const MFA_MAX_AGE_S = 5 * 60;
+
+/** The cookie's max age: 7 days, but never past the session's cap. */
+export const sessionMaxAge = (
+  session: Pick<GeinsSession, 'sessionExpiresAt'>,
+  nowMs: number = Date.now(),
+): number =>
+  session.sessionExpiresAt === undefined
+    ? SESSION_MAX_AGE_S
+    : // At least 1: the seal's ttl 0 would mean "never expires".
+      Math.max(
+        1,
+        Math.min(
+          SESSION_MAX_AGE_S,
+          session.sessionExpiresAt - Math.floor(nowMs / 1000),
+        ),
+      );
 
 // One Geins refresh per refresh token per server instance, for tabs without
 // Web Locks, whose session reads aren't serialized.
@@ -44,6 +61,7 @@ const toTokenSession = (session: GeinsSession): TokenSession => ({
   refreshToken: session.secure?.refreshToken,
   accountKey: session.accountKey,
   tokenExpires: session.tokenExpires,
+  sessionExpiresAt: session.sessionExpiresAt,
 });
 
 /** What the login page needs to do next. */
@@ -90,19 +108,17 @@ export async function storeAuthResponse(
     response.accessToken,
     response.accountKey ?? onlyAccount,
   );
-  await writeSealedSession(
-    event,
-    {
-      user: {},
-      accountKey,
-      tokenExpires,
-      secure: {
-        accessToken: response.accessToken,
-        refreshToken: response.refreshToken,
-      },
+  const session: GeinsSession = {
+    user: {},
+    accountKey,
+    tokenExpires,
+    sessionExpiresAt: toEpochSeconds(response.sessionExpiresAt),
+    secure: {
+      accessToken: response.accessToken,
+      refreshToken: response.refreshToken,
     },
-    SESSION_MAX_AGE_S,
-  );
+  };
+  await writeSealedSession(event, session, sessionMaxAge(session));
   return { mfaRequired: false, accountRequired: !accountKey };
 }
 
@@ -124,14 +140,23 @@ const refreshOnce = (refreshToken: string): Promise<AuthResponse> => {
  *
  * Only the session routes get here, and the client calls them under its
  * `geins-auth-refresh` Web Lock. Geins refuses a second concurrent refresh
- * with one token (403), so a refresh anywhere else, such as the API proxy on
- * another instance, could race them and leave a dead session in the cookie.
+ * with one rotating (unbound) token (403), so a refresh anywhere else, such as
+ * the API proxy on another instance, could race them and leave a dead session
+ * in the cookie.
  */
 async function refreshSession(
   event: H3Event,
   session: GeinsSession,
 ): Promise<GeinsSession> {
   const token = toTokenSession(session);
+  if (isPastSessionCap(token)) {
+    geinsLog('session reached its cap, not refreshing');
+    return writeSealedSession(
+      event,
+      { error: 'RefreshTokenInvalid' },
+      SESSION_MAX_AGE_S,
+    );
+  }
   let next: TokenSession;
   try {
     next = tokenAfterRefresh(
@@ -155,49 +180,22 @@ async function refreshSession(
     return writeSealedSession(
       event,
       { ...session, error: 'RefreshFailed' },
-      SESSION_MAX_AGE_S,
+      sessionMaxAge(session),
     );
   }
   geinsLog('session refreshed, expires:', next.tokenExpires);
-  return writeSealedSession(
-    event,
-    {
-      user: {},
-      // Removed from the account since the last refresh: pick again.
-      accountKey: allowedAccount(next.accessToken, session.accountKey),
-      tokenExpires: next.tokenExpires,
-      secure: {
-        accessToken: next.accessToken,
-        refreshToken: next.refreshToken,
-      },
+  const refreshed: GeinsSession = {
+    user: {},
+    // Removed from the account since the last refresh: pick again.
+    accountKey: allowedAccount(next.accessToken, session.accountKey),
+    tokenExpires: next.tokenExpires,
+    sessionExpiresAt: next.sessionExpiresAt,
+    secure: {
+      accessToken: next.accessToken,
+      refreshToken: next.refreshToken,
     },
-    SESSION_MAX_AGE_S,
-  );
-}
-
-// cutover: a request with no sealed session may still carry next-auth's.
-async function migrateLegacySession(
-  event: H3Event,
-): Promise<GeinsSession | undefined> {
-  const legacy = await readLegacySession(
-    event,
-    useRuntimeConfig(event).private.authSecret,
-  );
-  if (!legacy) return undefined;
-  clearLegacyCookies(event);
-  if (!legacy.secure) {
-    geinsLogWarn('a next-auth session could not be migrated');
-    return undefined;
-  }
-  geinsLog('migrated a next-auth session');
-  return writeSealedSession(event, legacy, SESSION_MAX_AGE_S);
-}
-
-/** The stored session; a next-auth cookie on its own is migrated first. */
-async function readStoredSession(event: H3Event): Promise<GeinsSession> {
-  const session = await readSealedSession(event);
-  if (Object.keys(session).length > 0) return session;
-  return (await migrateLegacySession(event)) ?? session;
+  };
+  return writeSealedSession(event, refreshed, sessionMaxAge(refreshed));
 }
 
 const isDue = (session: GeinsSession): boolean =>
@@ -212,7 +210,7 @@ const isDue = (session: GeinsSession): boolean =>
 export async function refreshSessionIfDue(
   event: H3Event,
 ): Promise<GeinsSession> {
-  const session = await readStoredSession(event);
+  const session = await readSealedSession(event);
   return isDue(session) ? refreshSession(event, session) : session;
 }
 
@@ -226,7 +224,7 @@ export async function forceRefreshSession(
   event: H3Event,
   request: unknown,
 ): Promise<GeinsSession> {
-  const session = await readStoredSession(event);
+  const session = await readSealedSession(event);
   if (isDue(session)) {
     return refreshSession(event, session);
   }

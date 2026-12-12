@@ -19,7 +19,7 @@ vi.mock('nuxt/server', () => ({ deriveSecret: async () => 'a'.repeat(64) }));
 vi.mock('nitropack/runtime', () => ({
   useRuntimeConfig: () => ({
     public: { apiUrl: 'https://geins.test', appId: 'studio' },
-    private: { authSecret: '' },
+    private: {},
   }),
 }));
 vi.mock('#shared/utils/log', () => ({ log: () => logger }));

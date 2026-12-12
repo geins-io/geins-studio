@@ -172,6 +172,21 @@ export interface QuotationExternalReference {
 }
 
 /**
+ * Who the sale is attributed to (response), saved when the quotation was made:
+ * names are as they were then. An empty rep (and organisation) means no rep is
+ * attributed; an empty district means the company was in none. Absent with
+ * neither, and on quotations from before attribution was kept.
+ */
+export interface QuotationSales {
+  organizationId?: string;
+  organizationName?: string;
+  repId?: string;
+  repName?: string;
+  districtId?: string;
+  districtName?: string;
+}
+
+/**
  * Valid payment method (response)
  */
 export interface QuotationValidPaymentMethod {
@@ -422,6 +437,7 @@ export interface Quotation extends ResponseEntity<QuotationBase> {
   request?: QuotationRequest;
   orderDetails?: QuotationOrderDetails;
   externalReference?: QuotationExternalReference;
+  sales?: QuotationSales | null;
   orderPublicId?: string | null;
   /** The last part of the quotation number. A copy takes the next one too. */
   revision?: number;

@@ -60,7 +60,7 @@ interface UseCustomerCompaniesReturnType {
  * @property {Readonly<Ref>} vatValidation - VAT validation result data
  * @property {Ref<DataItem[]>} vatValidationSummary - Summary of VAT validation data
  * @property {function} validateVatNumber - Validates a VAT number against VEIS
- * @property {function} getAddresses - Formats billing and shipping addresses for API
+ * @property {function} getAddresses - Builds a new company's addresses (create only: an update would drop the company's other addresses)
  */
 export const useCustomerCompanies = (): UseCustomerCompaniesReturnType => {
   const { toast } = useToast();

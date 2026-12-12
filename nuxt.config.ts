@@ -193,7 +193,8 @@ export default defineNuxtConfig({
 
   runtimeConfig: {
     // NUXT_APP_SECRET, at least 32 characters (`openssl rand -base64 32`).
-    // Seals the session cookie via `deriveSecret`; builds don't generate one.
+    // Seals the session cookie and derives the DPoP key Geins binds refresh
+    // tokens to, via `deriveSecret`; builds don't generate one.
     appSecret: '',
     public: {
       appVersion: pkg.version,
@@ -211,8 +212,6 @@ export default defineNuxtConfig({
       isVercel: !!process.env.VERCEL,
     },
     private: {
-      // cutover: only to migrate next-auth session cookies (legacy-session.ts).
-      authSecret: process.env.AUTH_SECRET,
       // HOTFIX STU-216 — remove when BE handles config-refresh natively (STU-217)
       salesPortalWebhookSecret: process.env.SALES_PORTAL_WEBHOOK_SECRET,
     },

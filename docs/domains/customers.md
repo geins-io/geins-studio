@@ -29,6 +29,19 @@ The Customers domain manages B2B wholesale accounts. A company is the central en
 
 **Read-only (`source`) records** — Districts, placements and grants carry `source` (`sonora` for API-made, `monitor` for imported) and `readOnly`. Decide what can change by `readOnly`, never by `source` (more systems may appear); show the source only as a label (`formatSalesSource`).
 
+## Sales network
+
+A merchant sells through **sales organisations** (`/wholesale/sales-organizations`, registry key `sales_organisation`, pages under `customers/sales-organisations`). The UI says "organisation"; the API and the types (`SalesOrganization*` in `shared/types/SalesOrganization.ts`) say "organization".
+
+- **Types.** `internal` is a team of the merchant's own sales staff; `external` is a company that sells on the merchant's behalf. The type is chosen at create and fixed after: the API refuses a change. A merchant can have several internal teams. The **default** one (`isDefault`) is the oldest active internal team; when it's deleted or deactivated, the next oldest takes over. Identify it by `isDefault`, never by `type`.
+- **Tags.** Free-text labels the merchant sorts organisations with (agents, distributors, markets — which used to be types). A write replaces the list (`[]` clears). `GET …/tags` lists every tag in use; `POST …/query` filters on `tags` (any of them).
+- **Linked company** (`accountId`). Only an external organisation can be a company customer too; linking an internal one answers 422. The company then answers the organisation's id as its `salesOrganizationId`. A company links to one organisation at most: the API refuses a second link, so pickers leave out companies whose `salesOrganizationId` names another organisation. This link doesn't say who sells to the company.
+- **Grants.** What an organisation's reps sell to comes from its `districts` and `accounts` grants (`SalesGrant`: `_id`, `source`, `readOnly`), plus each rep's own. `POST …/{id}/accounts/query` lists every company it reaches; its `totalCount` is the reach count (`reachedAccountCount` on a query row). The company's own `salesReps` field is the older, deprecated model.
+- **Deactivate vs delete.** Deactivating stops its reps from signing in as reps and keeps everything else; past orders and quotations keep the organisation. Any organisation can be deactivated or deleted, the default included — only sales reps block a delete. The delete dialog explains that and offers Deactivate, and warns before the last internal team goes (`salesOrganizationDeleteCheck` in `app/utils/sales-organization.ts`).
+- **List page.** Only `POST …/query` answers the counts (`salesRepCount`, `districtCount`, `accountCount` — direct grants only), and it can't sort. A merchant has few organisations, so the list fetches one page of 1000 and sorts, pages and filters (Type, Status, Tag) in the browser. The Linked company column resolves `accountId` against the companies list.
+- **Edit page** (`[id].vue`). General and Changelog tabs; Sales reps and Companies tabs come later. Create asks for name, type and (external) the linked company; tags come after create. The type shows locked after create. Save sends `name`, `active`, `tags` (the whole list, trimmed and without repeats) and `accountId` only when the link changed (`''` unlinks) — `salesOrganizationUpdateBody` in `app/utils/sales-organization.ts`, built from the form values rather than the debounced draft. `salesRepVisibility` isn't sent, so the API default applies. The summary's sales rep count (`POST /wholesale/sales-reps/query`), reach (`…/{id}/accounts/query` `totalCount`) and internal-team count (`…/query` `types: ['internal']`) load with the page; Delete shows a spinner until they're in, so it opens the right dialog first time. Turning Active off asks first and only changes the draft; Save stores it. The Changelog tab renders [`ContentChangelog`](../components/content/ContentChangelog.md) for the `salesorganization` entity.
+- **Rollout.** The nav item is behind `import.meta.dev` until the sales network is complete; QA opens the pages by URL.
+
 ## API Shape Quirks
 
 **`priceLists` type mismatch** — The response returns `CustomerPriceList[]` (objects with `_id`, `name`, `channel`, `currency`, `active`, `productCount`, `accountSpecific`, `wholesaleAccountId`, `readOnly`). Create and update requests expect `string[]` (just price list IDs).
@@ -40,6 +53,8 @@ The Customers domain manages B2B wholesale accounts. A company is the central en
 **`salesReps` in create/update (deprecated)** — Sent as `string[]` (API usernames). Response returns `CustomerSalesRep[]` objects. Replaced by rep grants and sales coverage (see Sales representatives); the company page sends `salesReps: undefined`, which leaves the grants as they are.
 
 **Wholesale `…/query` envelopes** — The sales-network query endpoints (`sales-districts/query`, `…/accounts/query`, `sales-reps/query`) answer `PagedResult<T>` (`items`, `page`, `pageSize`, `totalCount`, `totalPages`, `hasNextPage`, `hasPreviousPage`; pages from 1, `pageSize` at most 1000). `GET /wholesale/sales-districts` answers the collection at the endpoint itself, not `…/list`, so the repo overrides `list()`. Read them through `toItems()` and pass `suppressErrorToast: true` — they're POST reads, which the global error toast would otherwise treat as failed mutations.
+
+**Company addresses** — A company can hold any number of addresses (`billing`, `shipping`, `billingandshipping`); checkout offers its `shipping` and `billingandshipping` ones for delivery. `PATCH /wholesale/account/{id}` with `addresses` replaces the whole list and deletes every address left out; without `addresses` it leaves them alone. The company page shows one billing and one shipping address, so on update it sends `addresses` only when an address panel changed one, and then sends every address with its own type, editing or removing only that one by `_id`.
 
 **Field selection** — `list({ fields: ['buyers', 'salesreps'] })` and `get(id, { fields: ['buyers', 'salesreps', 'addresses', 'pricelists'] })`. Use field filters to control payload size.
 
@@ -62,14 +77,14 @@ The Customers domain manages B2B wholesale accounts. A company is the central en
 
 ## Key Files
 
-| Layer       | Path                                                                                                                        |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Types       | `shared/types/Customer.ts`, `SalesDistrict.ts`, `SalesOrganization.ts`, `SalesRep.ts`, `SalesCoverage.ts`                   |
-| Repository  | `app/utils/repositories/customer.ts`                                                                                        |
-| Pure logic  | `shared/utils/sales-district.ts`, `shared/utils/company-sales.ts`                                                           |
-| Composables | `useCustomerCompanies.ts`, `useCompanyOrders.ts`, `useSalesDistricts.ts`, `useSalesDistrictDelete.ts`, `useCompanySales.ts` |
-| Components  | `app/components/company/CompanyBuyerPanel.vue`, `app/components/district/*`                                                 |
-| Pages       | `app/pages/customers/companies/index.vue`, `[id].vue`, `app/pages/customers/districts/index.vue`                            |
+| Layer       | Path                                                                                                                                         |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Types       | `shared/types/Customer.ts`, `SalesDistrict.ts`, `SalesOrganization.ts`, `SalesRep.ts`, `SalesCoverage.ts`                                    |
+| Repository  | `app/utils/repositories/customer.ts`                                                                                                         |
+| Pure logic  | `shared/utils/sales-district.ts`, `shared/utils/company-sales.ts`, `app/utils/sales-organization.ts`                                         |
+| Composables | `useCustomerCompanies.ts`, `useCompanyOrders.ts`, `useSalesDistricts.ts`, `useSalesDistrictDelete.ts`, `useCompanySales.ts`                  |
+| Components  | `app/components/company/CompanyBuyerPanel.vue`, `app/components/district/*`, `app/components/sales-organization/*`                           |
+| Pages       | `app/pages/customers/companies/index.vue`, `[id].vue`, `app/pages/customers/districts/index.vue`, `app/pages/customers/sales-organisations/` |
 
 ## Decision Log
 
