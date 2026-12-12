@@ -2,9 +2,11 @@ import type {
   EntityBaseWithName,
   SalesCoverage,
   SalesDistrict,
+  SalesOrganization,
   SalesRep,
 } from '#shared/types';
 import {
+  salesRepLabel,
   splitCompanySalesReps,
   type CompanySalesReps,
 } from '#shared/utils/company-sales';
@@ -18,6 +20,10 @@ export interface UseCompanySalesReturnType {
   /** Every active rep, internal and partner. */
   salesReps: Ref<SalesRep[]>;
   coverage: Ref<SalesCoverage | null>;
+  /** The sales organisation the company is, if any. */
+  salesOrganization: Ref<SalesOrganization | null>;
+  /** Its reps, active and inactive; `null` when the count failed. */
+  salesOrganizationRepCount: Ref<number | null>;
   /** Picker options: each rep labelled with its organisation. */
   salesRepOptions: ComputedRef<EntityBaseWithName[]>;
   companySalesReps: ComputedRef<CompanySalesReps>;
@@ -25,6 +31,8 @@ export interface UseCompanySalesReturnType {
   load: () => Promise<void>;
   /** Districts only: all a company being created needs. */
   loadDistricts: () => Promise<void>;
+  /** The organisation and its rep count; no id clears them. */
+  loadSalesOrganization: (id?: string) => Promise<void>;
   /** Grants and takes away direct reps; `false` when any call failed. */
   saveSalesReps: (from: string[], to: string[]) => Promise<boolean>;
 }
@@ -43,11 +51,13 @@ export function useCompanySales(
   const districts = ref<SalesDistrict[]>([]);
   const salesReps = ref<SalesRep[]>([]);
   const coverage = ref<SalesCoverage | null>(null);
+  const salesOrganization = ref<SalesOrganization | null>(null);
+  const salesOrganizationRepCount = ref<number | null>(null);
 
   const salesRepOptions = computed(() =>
     salesReps.value.map((rep) => ({
       _id: rep._id,
-      name: `${rep.displayName} · ${rep.salesOrganizationName}`,
+      name: salesRepLabel(rep),
     })),
   );
 
@@ -87,6 +97,26 @@ export function useCompanySales(
     }
   }
 
+  async function loadSalesOrganization(id?: string): Promise<void> {
+    if (!id) {
+      salesOrganization.value = null;
+      salesOrganizationRepCount.value = null;
+      return;
+    }
+    const api = customerApi.salesOrganization;
+    const [organizationResult, countResult] = await Promise.allSettled([
+      api.get(id),
+      api.id(id).salesRepCount(),
+    ]);
+    if (organizationResult.status === 'fulfilled') {
+      salesOrganization.value = organizationResult.value;
+    } else {
+      geinsLogError('sales organisation', organizationResult.reason);
+    }
+    salesOrganizationRepCount.value =
+      countResult.status === 'fulfilled' ? countResult.value : null;
+  }
+
   async function load(): Promise<void> {
     const id = toValue(companyId);
     const [, repsResult, coverageResult] = await Promise.allSettled([
@@ -124,10 +154,13 @@ export function useCompanySales(
     districts,
     salesReps,
     coverage,
+    salesOrganization,
+    salesOrganizationRepCount,
     salesRepOptions,
     companySalesReps,
     load,
     loadDistricts,
+    loadSalesOrganization,
     saveSalesReps,
   };
 }

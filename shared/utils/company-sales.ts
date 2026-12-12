@@ -53,6 +53,13 @@ export function findDistrictPlacement(
     ?.accounts?.find((account) => account._id === accountId);
 }
 
+/** A rep with its organisation, so same-named reps of two organisations can be told apart. */
+export function salesRepLabel(
+  rep: Pick<SalesRep, 'displayName' | 'salesOrganizationName'>,
+): string {
+  return `${rep.displayName} · ${rep.salesOrganizationName}`;
+}
+
 /** The same reps, in any order: whether the Sales reps field has changes to save. */
 export function sameSalesReps(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((id) => b.includes(id));

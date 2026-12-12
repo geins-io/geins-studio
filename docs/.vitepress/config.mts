@@ -963,6 +963,10 @@ export default defineConfig({
                 text: 'CompanyPriceListAddDialog',
                 link: '/components/company/CompanyPriceListAddDialog.md',
               },
+              {
+                text: 'CompanySalesOrganizationCard',
+                link: '/components/company/CompanySalesOrganizationCard.md',
+              },
             ],
           },
           {

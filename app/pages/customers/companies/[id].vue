@@ -22,9 +22,14 @@ import {
 } from '#shared/utils/company-address';
 import {
   findDistrictPlacement,
+  salesRepLabel,
   sameSalesReps,
 } from '#shared/utils/company-sales';
-import { ENTITIES, NEW_ENTITY_URL_SEGMENT } from '#shared/utils/entities';
+import {
+  ENTITIES,
+  NEW_ENTITY_URL_SEGMENT,
+  entityEditUrl,
+} from '#shared/utils/entities';
 import {
   getFreeCompanyPriceListSlots,
   isErpControlledCompany,
@@ -330,11 +335,13 @@ const {
     showAddresses(company.addresses);
     savedAddresses = JSON.stringify(entityDataUpdate.value.addresses);
 
-    await validateVatNumber(company.vatNumber);
-
     savedDistrictId.value = company.salesDistrictId || '';
     // Before the snapshot, so the reps read from their grants are the baseline.
-    await loadCompanySales();
+    await Promise.all([
+      validateVatNumber(company.vatNumber),
+      loadCompanySales(),
+      loadSalesOrganization(company.salesOrganizationId),
+    ]);
     const directSalesRepIds = companySalesReps.value.direct;
     entityDataUpdate.value.salesReps = directSalesRepIds;
 
@@ -461,6 +468,9 @@ const {
   load: loadCompanySales,
   saveSalesReps,
   loadDistricts,
+  salesOrganization,
+  salesOrganizationRepCount,
+  loadSalesOrganization,
 } = useCompanySales(() => entityId.value);
 
 watch(
@@ -505,9 +515,7 @@ const salesRepsDescription = computed(() => {
   }
   return t('customers.sales_reps_through_district', {
     district: savedDistrict.value.name,
-    reps: reps
-      .map((rep) => `${rep.displayName} · ${rep.salesOrganizationName}`)
-      .join(', '),
+    reps: reps.map(salesRepLabel).join(', '),
   });
 });
 
@@ -1265,6 +1273,14 @@ const salesSummary = computed<DataItem[]>(() => {
       entityKey: 'sales_rep',
     });
   }
+  if (salesOrganization.value) {
+    dataList.push({
+      label: t('customers.sells_for_us'),
+      value: salesOrganization.value.name,
+      displayType: DataItemDisplayType.Link,
+      href: entityEditUrl('sales_organisation', salesOrganization.value._id),
+    });
+  }
   return dataList;
 });
 
@@ -1704,6 +1720,11 @@ if (!createMode.value) {
                 </FormGrid>
               </FormGridWrap>
             </ContentEditCard>
+            <CompanySalesOrganizationCard
+              v-if="!createMode && salesOrganization"
+              :organization="salesOrganization"
+              :sales-rep-count="salesOrganizationRepCount"
+            />
             <ContentEditCard
               :create-mode="createMode"
               :step="2"
@@ -2128,7 +2149,7 @@ if (!createMode.value) {
               </ul>
               <ContentDataList
                 v-if="!createMode"
-                :label="$t('customers.sales')"
+                :label="$t('sales')"
                 :data-list="salesSummary"
               />
               <ContentDataList
