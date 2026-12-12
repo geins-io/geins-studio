@@ -54,6 +54,8 @@ const signedIn = (token: string, accountKey = 'account-1'): GeinsSession => ({
   secure: { accessToken: token, refreshToken: 'refresh-1' },
 });
 
+let onSessionRead: (() => void) | undefined;
+
 const server = () =>
   createTestServer({
     '/seed': defineEventHandler(async (event) => {
@@ -68,9 +70,12 @@ const server = () =>
         accountKey: session.accountKey,
       };
     }),
-    '/session': defineEventHandler(async (event) =>
-      toClientSession(await refreshSessionIfDue(event)),
-    ),
+    '/session': defineEventHandler(async (event) => {
+      // Cached on the event, so `refreshSessionIfDue` reads the same session.
+      await readSealedSession(event);
+      onSessionRead?.();
+      return toClientSession(await refreshSessionIfDue(event));
+    }),
     '/refresh': defineEventHandler(async (event) =>
       toClientSession(await forceRefreshSession(event, await readBody(event))),
     ),
@@ -84,6 +89,7 @@ const seeded = async (session: GeinsSession) => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  onSessionRead = undefined;
 });
 
 describe('tokenAllowsAccount', () => {
@@ -164,8 +170,19 @@ describe('refreshSessionIfDue', () => {
       }),
     );
     const { request } = await seeded(signedIn(accessToken(60)));
-    const calls = Array.from({ length: 8 }, () => request('/session'));
-    await new Promise((r) => setTimeout(r, 10));
+    // Release the refresh only once every request has read the cookie: a
+    // fixed delay let a slow CI run finish it before the last ones joined.
+    const parallel = 8;
+    let reads = 0;
+    const allRead = new Promise<void>((done) => {
+      onSessionRead = () => {
+        if (++reads === parallel) done();
+      };
+    });
+    const calls = Array.from({ length: parallel }, () => request('/session'));
+    await allRead;
+    // From the read to joining the refresh in flight is microtasks only.
+    await new Promise((r) => setTimeout(r, 0));
     resolve({ accessToken: fresh, refreshToken: 'refresh-2' });
     const responses = await Promise.all(calls);
 
