@@ -190,6 +190,7 @@ const searchableFields: Array<keyof EntityList> = ['_id', 'name', 'vatNumber'];
       :entity-key="entityKey"
       :columns="columns"
       :data="dataList"
+      :columns-version="2"
       :searchable-fields="searchableFields"
       :error="fetchError"
       :on-retry="refresh"

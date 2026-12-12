@@ -177,6 +177,7 @@ const confirmDelete = async () => {
       :entity-key="entityKey"
       :columns="columns"
       :data="dataList"
+      :columns-version="2"
       :error="fetchError"
       :on-retry="refresh"
     >
