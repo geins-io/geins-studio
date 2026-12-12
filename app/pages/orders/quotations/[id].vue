@@ -38,6 +38,7 @@ import type {
   EntityBaseWithName,
   QuotationOwner,
   GeinsApiError,
+  SalesCoverageRep,
   SalesRep,
 } from '#shared/types';
 import {
@@ -66,6 +67,7 @@ import {
   revisionSuffix,
 } from '#shared/utils/quotation';
 import type { RevisionSendBlock } from '#shared/utils/quotation';
+import { toItems } from '#shared/utils/sales-district';
 import { ToastAction } from '@/components/ui/toast';
 import { useToast } from '@/components/ui/toast/use-toast';
 import type {
@@ -525,7 +527,7 @@ const loadSalesRepOptions = async (companyId?: string) => {
   if (!companyId) return;
   try {
     const coverage = await customerApi.company.salesCoverage(companyId);
-    const coveredReps = coverage.salesReps ?? [];
+    const coveredReps = toItems<SalesCoverageRep>(coverage?.salesReps);
     const salesOrganizationIds = [
       ...new Set(coveredReps.map((rep) => rep.salesOrganizationId)),
     ];
@@ -537,8 +539,10 @@ const loadSalesRepOptions = async (companyId?: string) => {
         { active: true, salesOrganizationIds, page: ++page, pageSize: 1000 },
         { suppressErrorToast: true },
       );
-      reps.push(...(result.items ?? []));
-      hasNextPage = result.hasNextPage;
+      const items = toItems<SalesRep>(result);
+      reps.push(...items);
+      // An empty page ends it too, so a wrong `hasNextPage` can't loop forever
+      hasNextPage = Boolean(result?.hasNextPage) && items.length > 0;
     }
     if (request !== salesRepOptionsRequest) return;
     salesRepOptions.value = quotationRepOwnerOptions(coveredReps, reps);

@@ -207,7 +207,10 @@ function list(options?: CustomerCompanyApiOptions): Promise<CustomerCompany[]>;
 function create(data: CustomerCompanyCreate, options?: CustomerCompanyApiOptions): Promise<CustomerCompany>;
 function update(id: string, data: CustomerCompanyUpdate, options?: CustomerCompanyApiOptions): Promise<CustomerCompany>;
 function delete(id: string): Promise<void>;
+function salesCoverage(companyId: string, fetchOptions?: RepoFetchOptions): Promise<SalesCoverage>;
 ```
+
+`salesCoverage` answers who sells to the company (`GET /wholesale/account/{id}/sales-coverage`): the active sales organisations and reps whose grants reach it, directly or through its district.
 
 ##### `tags`
 
