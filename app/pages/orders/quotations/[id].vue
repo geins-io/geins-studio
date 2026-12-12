@@ -3293,7 +3293,7 @@ definePageMeta({
               <ContentDataList
                 v-if="!createMode && entityData"
                 :data-list="salesSummary"
-                :label="$t('orders.sales')"
+                :label="$t('sales')"
               />
               <ContentDataList
                 v-if="!createMode && productsSummary.length"

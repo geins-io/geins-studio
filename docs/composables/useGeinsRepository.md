@@ -237,6 +237,27 @@ function delete(id: string): Promise<void>;
 function assign(id: string): Promise<void>;
 ```
 
+#### `salesRep`
+
+`customerApi.salesRep`
+
+```ts
+// POST /wholesale/sales-reps/query — one page (pageSize at most 1000)
+function query(
+  body?: SalesRepQuery,
+  fetchOptions?: RepoFetchOptions,
+): Promise<PagedResult<SalesRep>>;
+```
+
+##### `id(salesRepId: string)`
+
+`customerApi.salesRep.id(salesRepId).account` — the rep's direct company grants, one at a time; both are idempotent.
+
+```ts
+function add(accountId: string): Promise<void>; // PUT …/sales-reps/{id}/accounts/{accountId}
+function remove(accountId: string): Promise<void>; // DELETE; a read-only grant answers 422
+```
+
 #### `validateVatNumber`
 
 `customerApi.validateVatNumber`

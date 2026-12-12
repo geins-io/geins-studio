@@ -20,12 +20,22 @@ import {
   removeCompanyAddress,
   upsertCompanyAddress,
 } from '#shared/utils/company-address';
-import { ENTITIES, NEW_ENTITY_URL_SEGMENT } from '#shared/utils/entities';
+import {
+  findDistrictPlacement,
+  salesRepLabel,
+  sameSalesReps,
+} from '#shared/utils/company-sales';
+import {
+  ENTITIES,
+  NEW_ENTITY_URL_SEGMENT,
+  entityEditUrl,
+} from '#shared/utils/entities';
 import {
   getFreeCompanyPriceListSlots,
   isErpControlledCompany,
   isOwnAccountPriceList,
 } from '#shared/utils/price-list';
+import { formatSalesSource } from '#shared/utils/sales-district';
 import { Button, type ButtonVariants } from '@/components/ui/button';
 import { ButtonGroup } from '@/components/ui/button-group';
 import { useToast } from '@/components/ui/toast/use-toast';
@@ -50,7 +60,7 @@ import {
 // Order matters — some composables depend on values from earlier ones (e.g. useGeinsRepository before API calls).
 // Add new composables here; do not scatter initialization throughout the file.
 const scope = 'pages/customers/companies/[id].vue';
-const { customerApi, userApi } = useGeinsRepository();
+const { customerApi } = useGeinsRepository();
 const {
   hasValidatedVat,
   vatValid,
@@ -91,6 +101,7 @@ const formSchema = toTypedSchema(
         channels: z.array(z.string()).min(1, {
           message: t('form.field_required'),
         }),
+        salesDistrictId: z.string().optional(),
         salesReps: z.array(z.string()).optional(),
         tags: z.array(z.string()).optional(),
       })
@@ -114,7 +125,6 @@ const entityBase: CustomerCompanyCreate = {
   externalId: '',
   channels: [],
   tags: [],
-  salesReps: [],
   addresses: [],
   buyers: [],
   exVat: false,
@@ -224,6 +234,8 @@ const {
     }
   },
 });
+// Set by a watch in the sales section, once the entity edit refs exist.
+const salesRepsHaveChanges = ref(false);
 
 // =====================================================================================
 // ENTITY EDIT COMPOSABLE
@@ -272,14 +284,20 @@ const {
   initialEntityData: entityBase,
   initialUpdateData: entityBase,
   stepValidationMap,
-  externalChanges: companyPriceListHasChanges,
+  // Reps are compared with their saved grants (salesRepsHaveChanges), not the
+  // load-time snapshot: a save can grant reps and still fail on the company.
+  excludeSaveFields: ['salesReps'],
+  externalChanges: computed(
+    () => companyPriceListHasChanges.value || salesRepsHaveChanges.value,
+  ),
   getInitialFormValues: (entityData) => ({
     details: {
       name: entityData.name || '',
       vatNumber: entityData.vatNumber || '',
       externalId: entityData.externalId || '',
       channels: entityData.channels || [],
-      salesReps: entityData.salesReps || [],
+      salesDistrictId: entityData.salesDistrictId || '',
+      salesReps: [],
       tags: companyGroups.value,
     },
     addresses: {
@@ -317,7 +335,15 @@ const {
     showAddresses(company.addresses);
     savedAddresses = JSON.stringify(entityDataUpdate.value.addresses);
 
-    await validateVatNumber(company.vatNumber);
+    savedDistrictId.value = company.salesDistrictId || '';
+    // Before the snapshot, so the reps read from their grants are the baseline.
+    await Promise.all([
+      validateVatNumber(company.vatNumber),
+      loadCompanySales(),
+      loadSalesOrganization(company.salesOrganizationId),
+    ]);
+    const directSalesRepIds = companySalesReps.value.direct;
+    entityDataUpdate.value.salesReps = directSalesRepIds;
 
     form.setValues({
       details: {
@@ -325,7 +351,8 @@ const {
         vatNumber: company.vatNumber || '',
         externalId: company.externalId || '',
         channels: company.channels || [],
-        salesReps: company.salesReps?.map((rep) => rep._id || rep) || [],
+        salesDistrictId: savedDistrictId.value,
+        salesReps: [...directSalesRepIds],
         tags: companyGroups.value,
       },
       addresses: {
@@ -348,21 +375,33 @@ const {
       ...formData.details,
       addresses,
       tags,
+      // Reps are granted on the rep, once the company exists.
+      salesReps: undefined,
+      // Placing needs sales organisation write access, so "no district" isn't sent.
+      salesDistrictId: formData.details.salesDistrictId || undefined,
     };
   },
   prepareUpdateData: (formData, entity) => {
     const tags = convertCompanyGroupsToTags(companyGroups.value);
+    const { salesDistrictId } = formData.details;
     return {
       ...entity,
       ...formData.details,
       addresses: addressesForUpdate(entity?.addresses, savedAddresses),
       tags,
+      // Saved through the reps' own grants (saveSalesReps); the field is deprecated.
+      salesReps: undefined,
+      // Sent only when changed, so an open page can't move a company back.
+      salesDistrictId:
+        salesDistrictId !== savedDistrictId.value ? salesDistrictId : undefined,
     };
   },
   reshapeEntityData: (entityData) => {
     return {
       ...entityData,
-      salesReps: entityData.salesReps?.map((salesRep) => salesRep._id),
+      // The last loaded grants, until parseEntityData reloads them.
+      salesReps: [...companySalesReps.value.direct],
+      salesDistrictId: entityData.salesDistrictId || '',
       // The account update keeps the company's own lists when `priceLists`
       // leaves them out, so only connected (shared) lists round-trip.
       priceLists: entityData.priceLists
@@ -416,30 +455,68 @@ const { handleFetchResult } = usePageError({
 });
 
 // =====================================================================================
-// SALES REPS MANAGEMENT
+// SALES: DISTRICT & SALES REPS
 // =====================================================================================
-// Intent: Fetch and store user list for the sales rep selector.
-// Users are fetched once on page load and used in the form dropdown and summary display.
-const users = ref<User[]>([]);
+// Intent: The company's district (an account field) and the reps granted it directly
+// (saved on each rep, before the company — see handleUpdateCompany). Loaded in
+// parseEntityData, so every reload refetches them with the coverage.
+const {
+  districts,
+  salesReps,
+  salesRepOptions,
+  companySalesReps,
+  load: loadCompanySales,
+  saveSalesReps,
+  loadDistricts,
+  salesOrganization,
+  salesOrganizationRepCount,
+  loadSalesOrganization,
+} = useCompanySales(() => entityId.value);
 
-const { data: usersData, error: usersError } = await useAsyncData<User[]>(
-  'company-users',
-  () => userApi.list(),
+watch(
+  [() => entityDataUpdate.value.salesReps, () => companySalesReps.value.direct],
+  ([current, saved]) => {
+    salesRepsHaveChanges.value = !sameSalesReps(current ?? [], saved);
+  },
+  { deep: true },
 );
 
-if (!usersError.value && Array.isArray(usersData.value)) {
-  users.value = usersData.value.map((user) => ({
-    ...user,
-    name: fullName(user),
-  }));
-}
+const NO_DISTRICT = 'none';
+const savedDistrictId = ref('');
 
-// An API user already assigned stays selectable, or the next save would drop it.
-const salesRepOptions = computed(() => {
-  const assigned = new Set(entityData.value?.salesReps ?? []);
-  return users.value.filter(
-    (user) => user.apiUserType !== 'api' || assigned.has(user._id),
-  );
+const districtOptions = computed(() =>
+  [...districts.value].sort((a, b) => a.name.localeCompare(b.name)),
+);
+const savedDistrict = computed(() =>
+  districts.value.find((district) => district._id === savedDistrictId.value),
+);
+const districtPlacement = computed(() =>
+  findDistrictPlacement(districts.value, savedDistrictId.value, entityId.value),
+);
+// An imported placement can't be moved, and nothing can be placed in an imported district.
+const districtLocked = computed(() => !!districtPlacement.value?.readOnly);
+const districtDisabled = (district: SalesDistrict) =>
+  district.readOnly && district._id !== savedDistrictId.value;
+const toDistrictId = (value: unknown) =>
+  value === NO_DISTRICT ? '' : String(value ?? '');
+
+// "Through district" is only known for the saved district.
+const districtUnchanged = computed(
+  () => (entityData.value?.salesDistrictId || '') === savedDistrictId.value,
+);
+const throughDistrictReps = computed(() =>
+  districtUnchanged.value ? companySalesReps.value.throughDistrict : [],
+);
+
+const salesRepsDescription = computed(() => {
+  const reps = throughDistrictReps.value;
+  if (!reps.length || !savedDistrict.value) {
+    return t('customers.sales_reps_description');
+  }
+  return t('customers.sales_reps_through_district', {
+    district: savedDistrict.value.name,
+    reps: reps.map(salesRepLabel).join(', '),
+  });
 });
 
 // =====================================================================================
@@ -1087,13 +1164,29 @@ const handleUpdateCompany = async () => {
     return;
   }
   validateOnChange.value = false;
-  // The company's lists save first; the company reload (`fields: all`) then
-  // brings them back. A failed list stops here, so the company stays unsaved.
+  // The company's lists and rep grants save first; the company reload
+  // (`fields: all`) then brings them back with the coverage. A failure stops
+  // here, so the company stays unsaved.
   loading.value = true;
   const listsSaved = await saveCompanyPriceLists();
+  const repsSaved =
+    listsSaved &&
+    (await saveSalesReps(
+      companySalesReps.value.direct,
+      form.values.details?.salesReps ?? [],
+    ));
   loading.value = false;
-  if (!listsSaved) return;
-  await updateEntity(undefined, { fields: ['all'] });
+  if (!repsSaved) {
+    // Some grants may have gone through: re-read them so the next save diffs from the server.
+    if (listsSaved) await loadCompanySales();
+    return;
+  }
+  try {
+    await updateEntity(undefined, { fields: ['all'] });
+  } catch (error) {
+    await loadCompanySales();
+    throw error;
+  }
 };
 
 // =====================================================================================
@@ -1124,18 +1217,6 @@ const summary = computed<DataItem[]>(() => {
       value: entityData.value.name,
     });
   }
-  if (entityData.value?.salesReps?.length) {
-    const displayValue = entityData.value.salesReps
-      .map((id: string) => getEntityNameById(id, users.value))
-      .join(', ');
-    dataList.push({
-      label: t('sales_rep', 2),
-      value: entityData.value.salesReps,
-      displayValue,
-      displayType: DataItemDisplayType.Array,
-      entityKey: 'sales_rep',
-    });
-  }
   if (entityData.value?.channels?.length) {
     const displayValue = entityData.value.channels
       .map((id: string) => accountStore.getChannelNameById(id))
@@ -1156,6 +1237,48 @@ const summary = computed<DataItem[]>(() => {
       displayValue,
       displayType: DataItemDisplayType.Array,
       entityKey: 'company_group',
+    });
+  }
+  return dataList;
+});
+
+// District and direct reps follow the form, like the rows above; "Through
+// district" is only known once the district is saved.
+const salesSummary = computed<DataItem[]>(() => {
+  const districtId = entityData.value?.salesDistrictId || '';
+  const district = districts.value.find((d) => d._id === districtId);
+  const repIds = entityData.value?.salesReps ?? [];
+  const repNames = salesReps.value
+    .filter((rep) => repIds.includes(rep._id))
+    .map((rep) => rep.displayName);
+  const dataList: DataItem[] = [
+    { label: t('district'), value: district?.name || t('none') },
+    repNames.length
+      ? {
+          label: t('sales_rep', 2),
+          value: repNames,
+          displayValue: repNames.join(', '),
+          displayType: DataItemDisplayType.Array,
+          entityKey: 'sales_rep',
+        }
+      : { label: t('sales_rep', 2), value: t('none') },
+  ];
+  const throughNames = throughDistrictReps.value.map((rep) => rep.displayName);
+  if (throughNames.length) {
+    dataList.push({
+      label: t('customers.through_district'),
+      value: throughNames,
+      displayValue: throughNames.join(', '),
+      displayType: DataItemDisplayType.Array,
+      entityKey: 'sales_rep',
+    });
+  }
+  if (salesOrganization.value) {
+    dataList.push({
+      label: t('customers.sells_for_us'),
+      value: salesOrganization.value.name,
+      displayType: DataItemDisplayType.Link,
+      href: entityEditUrl('sales_organisation', salesOrganization.value._id),
     });
   }
   return dataList;
@@ -1273,6 +1396,9 @@ if (!createMode.value) {
 
     await loadOrders();
   });
+} else {
+  // The create form has the District select too; reps and coverage need an id.
+  onMounted(() => loadDistricts());
 }
 </script>
 
@@ -1470,6 +1596,62 @@ if (!createMode.value) {
                   </FormField>
                 </FormGrid>
                 <FormGrid design="1">
+                  <!-- Not v-bind="componentField": its native onChange would
+                       store the Select's raw `none` value. -->
+                  <FormField
+                    v-slot="{ componentField }"
+                    name="details.salesDistrictId"
+                  >
+                    <FormItem>
+                      <FormLabel :optional="true">
+                        {{ $t('district') }}
+                      </FormLabel>
+                      <FormControl>
+                        <Select
+                          :model-value="
+                            componentField.modelValue || NO_DISTRICT
+                          "
+                          :disabled="districtLocked"
+                          @update:model-value="
+                            componentField['onUpdate:modelValue']?.(
+                              toDistrictId($event),
+                            )
+                          "
+                        >
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem :value="NO_DISTRICT">
+                              {{ $t('no_entity', { entityKey: 'district' }) }}
+                            </SelectItem>
+                            <SelectItem
+                              v-for="district in districtOptions"
+                              :key="district._id"
+                              :value="district._id"
+                              :disabled="districtDisabled(district)"
+                            >
+                              {{ district.name }}
+                            </SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </FormControl>
+                      <FormDescription>
+                        {{
+                          districtPlacement?.readOnly
+                            ? $t('customers.district_read_only', {
+                                source: formatSalesSource(
+                                  districtPlacement.source,
+                                ),
+                              })
+                            : $t('customers.district_description')
+                        }}
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  </FormField>
+                </FormGrid>
+                <FormGrid v-if="!createMode" design="1">
                   <FormField
                     v-slot="{ componentField }"
                     name="details.salesReps"
@@ -1483,11 +1665,15 @@ if (!createMode.value) {
                           :model-value="componentField.modelValue"
                           entity-key="sales_rep"
                           :data-set="salesRepOptions"
+                          :locked-ids="companySalesReps.locked"
                           @update:model-value="
                             componentField['onUpdate:modelValue']
                           "
                         />
                       </FormControl>
+                      <FormDescription>
+                        {{ salesRepsDescription }}
+                      </FormDescription>
                       <FormMessage />
                     </FormItem>
                   </FormField>
@@ -1534,6 +1720,11 @@ if (!createMode.value) {
                 </FormGrid>
               </FormGridWrap>
             </ContentEditCard>
+            <CompanySalesOrganizationCard
+              v-if="!createMode && salesOrganization"
+              :organization="salesOrganization"
+              :sales-rep-count="salesOrganizationRepCount"
+            />
             <ContentEditCard
               :create-mode="createMode"
               :step="2"
@@ -1902,8 +2093,12 @@ if (!createMode.value) {
             v-model:active="entityDataUpdate.active"
             v-bind="summaryProps"
           >
-            <template v-if="vatNumberValidated" #after-summary>
-              <ul v-auto-animate class="-mt-1 space-y-3 text-sm">
+            <template #after-summary>
+              <ul
+                v-if="vatNumberValidated"
+                v-auto-animate
+                class="-mt-1 space-y-3 text-sm"
+              >
                 <li
                   class="text-muted-foreground flex items-center justify-between gap-2 text-right"
                 >
@@ -1953,7 +2148,12 @@ if (!createMode.value) {
                 </li>
               </ul>
               <ContentDataList
-                v-if="!createMode && otherSummary.length"
+                v-if="!createMode"
+                :label="$t('sales')"
+                :data-list="salesSummary"
+              />
+              <ContentDataList
+                v-if="vatNumberValidated && !createMode && otherSummary.length"
                 :data-list="otherSummary"
               />
             </template>

@@ -13,7 +13,13 @@ The Customers domain manages B2B wholesale accounts. A company is the central en
 
 **Company ↔ Buyer relationship** — Companies have multiple buyers. Buyers are scoped to a company and can be assigned dedicated price lists (`restrictToDedicatedPriceLists`). Buyer CRUD is nested under the company: `/wholesale/account/{companyId}/buyer`.
 
-**Sales representatives** — Sales reps are lightweight references (`firstName`, `lastName`, `phone`, `accountIds`) linked to companies.
+**Sales representatives** — A rep belongs to one sales organisation (internal team or partner) and reaches a company through its own grants (`accounts`, `districts`) or its organisation's. The company page's **Sales reps** field holds the reps granted the company **directly**: read from each active rep's own `accounts` (`salesRep.query({ active: true })`, all pages), written one rep at a time with `salesRep.id(repId).account.add/remove(companyId)` (`PUT`/`DELETE /wholesale/sales-reps/{id}/accounts/{accountId}`, both idempotent). A `readOnly` (imported) grant is locked in the field — the API answers 422 to its delete. The account's own `salesReps` field (API users with a direct grant only) is deprecated: the company page neither reads nor writes it. Other readers (companies list, quotation owner, dashboard) still do, until their own issues move them.
+
+**Company ↔ district** — The company's `salesDistrictId` (empty = none) places it in a district; the company page's **District** select (also in the create form) sends it on the account update — only when it changed, so an open page can't move a company back; `''` takes it out. A `readOnly` placement (the company's row in its district's `accounts`) locks the select with the source system's name, and a read-only district can't be chosen as a target. Placing needs sales organisation write access (`wso:w`), so create leaves an empty district out.
+
+**Sales coverage** — `customerApi.company.salesCoverage(id)` (`GET /wholesale/account/{id}/sales-coverage`) answers who sells to a company: active organisations and reps, each with `access` (`direct` / `district` / `both`) and, for reps, `grantedTo` (`salesRep` / `organization` / `both`). Coverage merges a rep's grants with its organisation's, so it can't tell a rep's own direct grant apart — the page takes direct reps from the reps' `accounts` and uses coverage only for **Through district** (not direct, `access` district or both). `splitCompanySalesReps` (`shared/utils/company-sales.ts`) does the split; [`useCompanySales`](../composables/useCompanySales.md) loads districts, reps and coverage in `parseEntityData` (districts only in the create form) and saves grants before the company update, like the company's price lists. The field's unsaved changes are measured against the loaded grants (`excludeSaveFields: ['salesReps']` + `externalChanges`), not the snapshot, and a failed save re-reads them: grants that went through stay saved even when the company update fails. The summary's **Sales** section shows District, Sales reps and Through district (the last only while the district is unchanged — it's known for the saved one), plus **Sells for us** when the company is a sales organisation.
+
+**Company that sells for us** — An external sales organisation can be a company too: the account's `salesOrganizationId` names it (the organisation's `accountId` is the other end of the same link). The company page then shows a **Sells for us** card ([`CompanySalesOrganizationCard`](../components/company/CompanySalesOrganizationCard.md)): the organisation's name, type, inactive badge, rep count and direct district/company grants, with a link to it. The link is made and ended on the sales organisation page only.
 
 **Company groups** — Implemented via the `tags` field on the company. The UI converts between tag strings and "company groups" display format using `extractCompanyGroupsFromTags()` / `convertCompanyGroupsToTags()`.
 
@@ -48,7 +54,7 @@ A merchant sells through **sales organisations** (`/wholesale/sales-organization
 
 **`buyers` in create/update** — `CompanyBuyerCreate` currently requires `_id: string` (marked as TODO to remove). Buyer `priceLists` follows the same pattern: objects in response, string IDs in requests.
 
-**`salesReps` in create/update** — Sent as `string[]` (account IDs). Response returns full `CustomerSalesRep[]` objects.
+**`salesReps` in create/update (deprecated)** — Sent as `string[]` (API usernames). Response returns `CustomerSalesRep[]` objects. Replaced by rep grants and sales coverage (see Sales representatives); the company page sends `salesReps: undefined`, which leaves the grants as they are.
 
 **Wholesale `…/query` envelopes** — The sales-network query endpoints (`sales-districts/query`, `…/accounts/query`, `sales-reps/query`) answer `PagedResult<T>` (`items`, `page`, `pageSize`, `totalCount`, `totalPages`, `hasNextPage`, `hasPreviousPage`; pages from 1, `pageSize` at most 1000). `GET /wholesale/sales-districts` answers the collection at the endpoint itself, not `…/list`, so the repo overrides `list()`. Read them through `toItems()` and pass `suppressErrorToast: true` — they're POST reads, which the global error toast would otherwise treat as failed mutations.
 
@@ -77,11 +83,11 @@ A merchant sells through **sales organisations** (`/wholesale/sales-organization
 
 | Layer       | Path                                                                                                                                         |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Types       | `shared/types/Customer.ts`, `SalesDistrict.ts`, `SalesOrganization.ts`, `SalesRep.ts`                                                        |
+| Types       | `shared/types/Customer.ts`, `SalesDistrict.ts`, `SalesOrganization.ts`, `SalesRep.ts`, `SalesCoverage.ts`                                    |
 | Repository  | `app/utils/repositories/customer.ts`                                                                                                         |
-| Pure logic  | `shared/utils/sales-district.ts`, `app/utils/sales-organization.ts`                                                                          |
-| Composables | `useCustomerCompanies.ts`, `useCompanyOrders.ts`, `useSalesDistricts.ts`, `useSalesDistrictDelete.ts`                                        |
-| Components  | `app/components/company/CompanyBuyerPanel.vue`, `app/components/district/*`, `app/components/sales-organization/*`                           |
+| Pure logic  | `shared/utils/sales-district.ts`, `shared/utils/company-sales.ts`, `app/utils/sales-organization.ts`                                         |
+| Composables | `useCustomerCompanies.ts`, `useCompanyOrders.ts`, `useSalesDistricts.ts`, `useSalesDistrictDelete.ts`, `useCompanySales.ts`                  |
+| Components  | `app/components/company/*`, `app/components/district/*`, `app/components/sales-organization/*`                                               |
 | Pages       | `app/pages/customers/companies/index.vue`, `[id].vue`, `app/pages/customers/districts/index.vue`, `app/pages/customers/sales-organisations/` |
 
 ## Decision Log

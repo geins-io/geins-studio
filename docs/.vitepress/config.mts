@@ -197,6 +197,10 @@ export default defineConfig({
                 text: 'useSalesDistrictDelete',
                 link: '/composables/useSalesDistrictDelete.md',
               },
+              {
+                text: 'useCompanySales',
+                link: '/composables/useCompanySales.md',
+              },
             ],
           },
           {
@@ -958,6 +962,10 @@ export default defineConfig({
               {
                 text: 'CompanyPriceListAddDialog',
                 link: '/components/company/CompanyPriceListAddDialog.md',
+              },
+              {
+                text: 'CompanySalesOrganizationCard',
+                link: '/components/company/CompanySalesOrganizationCard.md',
               },
               {
                 text: 'CompanyBulkDistrict',

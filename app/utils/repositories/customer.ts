@@ -262,6 +262,25 @@ export function customerRepo(fetch: $Fetch<unknown, NitroFetchRequest>) {
           { method: 'POST', body, ...fetchOptions },
         );
       },
+      id: (salesRepId: string) => {
+        const accountEndpoint = `${SALES_REP_ENDPOINT}/${salesRepId}/accounts`;
+        return {
+          /** Grants the rep one company directly; its other grants stay. */
+          account: {
+            async add(accountId: string): Promise<void> {
+              await fetch<null>(`${accountEndpoint}/${accountId}`, {
+                method: 'PUT',
+              });
+            },
+            /** A read-only grant answers 422. */
+            async remove(accountId: string): Promise<void> {
+              await fetch<null>(`${accountEndpoint}/${accountId}`, {
+                method: 'DELETE',
+              });
+            },
+          },
+        };
+      },
     },
   };
 }
