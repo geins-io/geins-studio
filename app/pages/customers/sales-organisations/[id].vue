@@ -258,6 +258,8 @@ const fetchTags = async () => {
 const salesRepCount = ref<number | null>(null);
 const reachCount = ref<number | null>(null);
 const internalCount = ref<number | null>(null);
+// Delete waits for these so it opens the right dialog first time.
+const countsLoaded = ref(false);
 const fetchCounts = async () => {
   const api = customerApi.salesOrganization;
   const [reps, reach, internal] = await Promise.allSettled([
@@ -270,6 +272,7 @@ const fetchCounts = async () => {
     reach.status === 'fulfilled' ? reach.value.totalCount : null;
   internalCount.value =
     internal.status === 'fulfilled' ? internal.value.totalCount : null;
+  countsLoaded.value = true;
 };
 
 // ACTIONS
@@ -554,8 +557,15 @@ if (!createMode.value) {
                 </NuxtLink>
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem @click="openDeleteDialog">
-                <LucideTrash class="mr-2 size-4" />
+              <DropdownMenuItem
+                :disabled="!countsLoaded"
+                @click="openDeleteDialog"
+              >
+                <LucideLoader2
+                  v-if="!countsLoaded"
+                  class="mr-2 size-4 animate-spin"
+                />
+                <LucideTrash v-else class="mr-2 size-4" />
                 <span>{{ $t('delete_entity', { entityKey }) }}</span>
               </DropdownMenuItem>
             </DropdownMenuContent>

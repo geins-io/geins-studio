@@ -52,7 +52,9 @@ export function salesOrganizationUpdateBody(
   return {
     name: values.name.trim(),
     active,
-    tags: values.tags ?? [],
+    tags: [...new Set((values.tags ?? []).map((tag) => tag.trim()))].filter(
+      Boolean,
+    ),
     ...(accountId !== savedAccountId && { accountId }),
   };
 }
