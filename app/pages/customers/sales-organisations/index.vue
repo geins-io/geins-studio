@@ -140,23 +140,7 @@ const SalesOrganizationTypeBadge = resolveComponent(
   'SalesOrganizationTypeBadge',
 );
 
-onMounted(() => {
-  watch(
-    [data, error, companyNames],
-    ([newData, newError]) => {
-      if (newError) {
-        fetchError.value = true;
-        dataList.value = [];
-        return;
-      }
-      fetchError.value = false;
-      if (newData) {
-        dataList.value = mapToListData(newData);
-      }
-    },
-    { immediate: true },
-  );
-
+const buildColumns = (rows: EntityList[]): ColumnDef<EntityList>[] => {
   const columnOptions: ColumnOptions<EntityList> = {
     columnTypes: {
       name: 'link',
@@ -185,21 +169,18 @@ onMounted(() => {
     ],
   };
 
-  const cols = orderAndFilterColumns(
-    getColumns(dataList.value, columnOptions),
-    [
-      '_id',
-      'name',
-      'type',
-      'tags',
-      'active',
-      'salesRepCount',
-      'districtCount',
-      'accountCount',
-      'linkedCompany',
-      'createdAt',
-    ],
-  );
+  const cols = orderAndFilterColumns(getColumns(rows, columnOptions), [
+    '_id',
+    'name',
+    'type',
+    'tags',
+    'active',
+    'salesRepCount',
+    'districtCount',
+    'accountCount',
+    'linkedCompany',
+    'createdAt',
+  ]);
 
   const typeCol = cols.find((col) => col.id === 'type');
   if (typeCol) {
@@ -211,10 +192,8 @@ onMounted(() => {
       );
   }
 
-  columns.value = cols;
-
   addActionsColumn(
-    columns.value,
+    cols,
     {
       onEdit: (item: EntityList) =>
         navigateTo(entityEditUrl(entityKey, String(item._id))),
@@ -222,6 +201,31 @@ onMounted(() => {
     },
     'actions',
     ['edit', 'delete'],
+  );
+
+  return cols;
+};
+
+onMounted(() => {
+  watch(
+    [data, error, companyNames],
+    ([newData, newError]) => {
+      if (newError) {
+        fetchError.value = true;
+        dataList.value = [];
+        return;
+      }
+      fetchError.value = false;
+      if (newData) {
+        dataList.value = mapToListData(newData);
+      }
+      // `getColumns` needs a row to read keys from, so a list that loaded
+      // empty or failed gets its columns once the first rows arrive.
+      if (dataList.value.length && !columns.value.length) {
+        columns.value = buildColumns(dataList.value);
+      }
+    },
+    { immediate: true },
   );
 
   loading.value = false;

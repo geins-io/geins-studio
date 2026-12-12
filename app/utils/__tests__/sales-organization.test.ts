@@ -105,4 +105,13 @@ describe('salesOrganizationUpdateBody', () => {
       ).tags,
     ).toEqual([]);
   });
+
+  it('trims the tags and drops empty and repeated ones', () => {
+    expect(
+      salesOrganizationUpdateBody(
+        { ...base, tags: ['Agent', 'Agent ', ' ', 'Nordic'] },
+        { active: true, savedAccountId: 'co-1' },
+      ).tags,
+    ).toEqual(['Agent', 'Nordic']);
+  });
 });
