@@ -147,11 +147,12 @@ export function useSalesOrganizationReps({
   };
 
   /**
-   * Deletes the removed reps, then creates the drafts and updates the changed
-   * reps, a few at a time. Deleting first frees an email or Studio user a
-   * draft may take (a create would answer 409). A failed call keeps its entry
-   * as it was (the global API error toast says why), so a retry re-sends only
-   * what failed. Returns whether every call succeeded.
+   * Deletes the removed reps, then updates the changed reps, then creates the
+   * drafts, a few at a time. Deletes and updates go first because they can
+   * free an email or Studio user a draft takes (its create would answer 409).
+   * A failed call keeps its entry as it was (the global API error toast says
+   * why), so a retry re-sends only what failed. Returns whether every call
+   * succeeded.
    */
   const save = async (): Promise<boolean> => {
     const { deletes, creates, updates } = salesRepSavePlan(entries.value);
@@ -160,12 +161,17 @@ export function useSalesOrganizationReps({
       deleteEntry,
       { concurrency: SAVE_CONCURRENCY },
     );
-    const written = await runPerItem(
-      [...creates, ...updates].map((e) => e.key),
+    const updated = await runPerItem(
+      updates.map((e) => e.key),
       writeEntry,
       { concurrency: SAVE_CONCURRENCY },
     );
-    const errors = [...deleted.errors, ...written.errors];
+    const created = await runPerItem(
+      creates.map((e) => e.key),
+      writeEntry,
+      { concurrency: SAVE_CONCURRENCY },
+    );
+    const errors = [...deleted.errors, ...updated.errors, ...created.errors];
     errors.forEach((err) => geinsLogError('error saving sales rep:', err));
     return errors.length === 0;
   };

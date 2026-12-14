@@ -93,9 +93,14 @@ watch(choice, (newChoice) => {
   returnFocusToTrigger();
 });
 
+// Options that load after the value bring its real label: pick it up too.
 watch([model, () => props.dataSet], ([newModelValue]) => {
-  if (choice.value?.value !== newModelValue) {
-    choice.value = findItem(newModelValue);
+  const item = findItem(newModelValue);
+  if (
+    choice.value?.value !== newModelValue ||
+    (item && item.label !== choice.value?.label)
+  ) {
+    choice.value = item;
   }
 });
 

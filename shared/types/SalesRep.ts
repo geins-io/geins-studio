@@ -92,4 +92,6 @@ export interface SalesRepRow {
   active: boolean;
   /** Not saved yet. */
   draft: boolean;
+  /** Has a storefront login (a saved rep's user). */
+  storefront: boolean;
 }

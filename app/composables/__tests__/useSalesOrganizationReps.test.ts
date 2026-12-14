@@ -97,7 +97,7 @@ describe('load', () => {
 });
 
 describe('save', () => {
-  it('deletes before it creates, and settles every entry', async () => {
+  it('deletes, then updates, then creates, and settles every entry', async () => {
     query.mockResolvedValue(page([rep('a'), rep('b')]));
     const { entries, load, addDraft, markForDeletion, save, hasChanges } =
       setup();
@@ -108,6 +108,9 @@ describe('save', () => {
 
     expect(await save()).toBe(true);
     expect(remove.mock.invocationCallOrder[0]).toBeLessThan(
+      update.mock.invocationCallOrder[0]!,
+    );
+    expect(update.mock.invocationCallOrder[0]).toBeLessThan(
       create.mock.invocationCallOrder[0]!,
     );
     expect(update).toHaveBeenCalledWith('b', { active: false });

@@ -1,8 +1,13 @@
 <script setup lang="ts">
-const props = defineProps<{
-  /** The rep's name as the list shows it. */
-  name: string;
-}>();
+const props = withDefaults(
+  defineProps<{
+    /** The rep's name as the list shows it. */
+    name: string;
+    /** Whether the rep has a storefront login, which removing may delete. */
+    storefront?: boolean;
+  }>(),
+  { storefront: true },
+);
 const open = defineModel<boolean>('open', { default: false });
 const emit = defineEmits<{ confirm: [] }>();
 </script>
@@ -22,7 +27,7 @@ const emit = defineEmits<{ confirm: [] }>();
               })
             }}
           </span>
-          <span class="block">
+          <span v-if="props.storefront" class="block">
             {{ $t('sales_organisations.remove_rep_login') }}
           </span>
           <span class="block">

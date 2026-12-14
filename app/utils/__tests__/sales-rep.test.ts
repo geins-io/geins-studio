@@ -1,12 +1,17 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import type { SalesRep, SalesRepEntry } from '#shared/types';
+import type { SalesRep, SalesRepEntry, User } from '#shared/types';
 import {
   emptySalesRepDraft,
+  isEmptySalesRepDraft,
   isSalesRepEntryDirty,
   salesRepCreateBody,
   salesRepDraftFrom,
+  salesRepDraftIssues,
+  salesRepHasLogin,
   salesRepSavePlan,
+  salesRepStudioOptions,
+  salesRepStudioUsers,
   salesRepUpdateBody,
 } from '../sales-rep';
 
@@ -178,5 +183,139 @@ describe('salesRepSavePlan', () => {
     expect(
       isSalesRepEntryDirty({ key: 'draft-1', draft: emptySalesRepDraft() }),
     ).toBe(true);
+  });
+});
+
+describe('salesRepDraftIssues', () => {
+  const storefront = emptySalesRepDraft({
+    storefront: true,
+    firstName: 'Ada',
+    lastName: 'Lovelace',
+    email: 'ada@example.com',
+  });
+
+  it('accepts a complete new rep with a storefront login', () => {
+    expect(salesRepDraftIssues(storefront, { isNew: true })).toEqual([]);
+  });
+
+  it('needs at least one login', () => {
+    const draft = emptySalesRepDraft();
+    expect(salesRepHasLogin(draft)).toBe(false);
+    expect(salesRepDraftIssues(draft, { isNew: true })).toEqual([
+      { path: 'logins', code: 'none' },
+    ]);
+    expect(
+      salesRepDraftIssues(emptySalesRepDraft({ apiUsername: 'ada.studio' }), {
+        isNew: true,
+      }),
+    ).toEqual([]);
+  });
+
+  it('asks for names and a valid email only with a storefront login', () => {
+    const draft = { ...storefront, firstName: ' ', email: 'ada@' };
+    expect(salesRepDraftIssues(draft, { isNew: true })).toEqual([
+      { path: 'firstName', code: 'required' },
+      { path: 'email', code: 'invalid' },
+    ]);
+    expect(
+      salesRepDraftIssues(
+        { ...draft, storefront: false, apiUsername: 'ada.studio' },
+        { isNew: true },
+      ),
+    ).toEqual([]);
+  });
+
+  it("leaves a saved rep's email alone: it can no longer change", () => {
+    expect(
+      salesRepDraftIssues({ ...storefront, email: '' }, { isNew: false }),
+    ).toEqual([]);
+  });
+});
+
+describe('isEmptySalesRepDraft', () => {
+  it('ignores the switches but not a picked Studio user', () => {
+    expect(isEmptySalesRepDraft(emptySalesRepDraft({ storefront: true }))).toBe(
+      true,
+    );
+    expect(isEmptySalesRepDraft(emptySalesRepDraft({ apiUsername: 'a' }))).toBe(
+      false,
+    );
+  });
+});
+
+describe('salesRepStudioUsers', () => {
+  const user = (_id: string, apiUserType: User['apiUserType']): User => ({
+    _id,
+    _type: 'user',
+    name: _id,
+    apiUserType,
+  });
+  const users = [
+    user('free', 'personal'),
+    user('taken', 'personal'),
+    user('robot', 'api'),
+    user('own', 'api'),
+  ];
+
+  it("offers free personal users plus the rep's own", () => {
+    expect(
+      salesRepStudioUsers(users, new Set(['taken', 'own']), 'own').map(
+        (u) => u._id,
+      ),
+    ).toEqual(['free', 'own']);
+  });
+});
+
+describe('salesRepStudioOptions', () => {
+  const user = (_id: string, apiUserType: User['apiUserType']): User => ({
+    _id,
+    _type: 'user',
+    name: _id,
+    apiUserType,
+  });
+  const users = ['ada', 'bo', 'cy', 'dee'].map((id) => user(id, 'personal'));
+  const entry = (
+    key: string,
+    apiUsername: string,
+    extra: Partial<SalesRepEntry> = {},
+  ): SalesRepEntry => ({
+    key,
+    draft: emptySalesRepDraft({ apiUsername }),
+    ...extra,
+  });
+  const values = (entries: SalesRepEntry[], current: SalesRepEntry) =>
+    salesRepStudioOptions(
+      users,
+      new Set(['dee']),
+      current,
+      entries,
+      (u) => u.name,
+    ).map((option) => option.value);
+
+  it("leaves out users other entries have, but not the rep's own pick", () => {
+    const mine = entry('draft-1', 'ada');
+    const other = entry('draft-2', 'bo');
+    expect(values([mine, other], mine)).toEqual(['ada', 'cy']);
+  });
+
+  it('frees the user of a rep marked for deletion', () => {
+    const mine = entry('draft-1', '');
+    const removed = entry('rep-2', 'bo', { markedForDeletion: true });
+    expect(values([mine, removed], mine)).toEqual(['ada', 'bo', 'cy']);
+  });
+
+  it("drops the rep's own saved user once another draft has taken it", () => {
+    const mine = entry('rep-1', '', {
+      saved: rep({ _id: 'rep-1', apiUsername: 'ada' }),
+    });
+    const other = entry('draft-2', 'ada');
+    expect(values([mine, other], mine)).toEqual(['bo', 'cy']);
+  });
+
+  it("keeps the rep's own saved user, even one gone from the list", () => {
+    const mine = entry('rep-1', 'gone', {
+      saved: rep({ _id: 'rep-1', apiUsername: 'gone' }),
+    });
+    expect(values([mine], mine)).toEqual(['ada', 'bo', 'cy', 'gone']);
   });
 });
