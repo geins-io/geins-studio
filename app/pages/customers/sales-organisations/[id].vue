@@ -24,9 +24,11 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
   LucideBuilding2,
   LucideMoreHorizontal,
+  LucideSquarePen,
   LucideTrash,
   LucideUserRound,
   StatusBadge,
@@ -124,6 +126,9 @@ const changelogTab = 2;
 // Saved with the page's Save, so drafts and removals count as unsaved changes
 // until then. The getter runs only after setup.
 const salesReps = useSalesOrganizationReps({
+  salesOrganizationId: () => entityId.value,
+});
+const studioUsers = useSalesRepStudioUsers({
   salesOrganizationId: () => entityId.value,
 });
 
@@ -307,10 +312,24 @@ const fetchCounts = async () => {
 
 // ACTIONS
 // The organisation first, then its reps. A rep call that fails keeps its
-// change, so Save stays enabled for a retry.
+// change, so Save stays enabled for a retry. A changed rep that can't be saved
+// stops it all and opens, showing why.
 const handleSave = async () => {
   const { valid } = await form.validate();
   if (!valid) return;
+  const invalidRep = salesReps.entries.value.find(
+    (entry) =>
+      !entry.markedForDeletion &&
+      isSalesRepEntryDirty(entry) &&
+      salesRepDraftIssues(entry.draft, { isNew: !entry.saved }).length > 0,
+  );
+  if (invalidRep) {
+    currentTab.value = salesRepsTab;
+    openSalesRep(invalidRep.key);
+    await nextTick();
+    await salesRepEditors.get(invalidRep.key)?.validate();
+    return;
+  }
   try {
     await updateEntity();
   } catch (err) {
@@ -379,8 +398,9 @@ const deactivateInstead = () => {
 
 // SALES REPS
 const salesRepName = (entry: SalesRepEntry) =>
-  fullName(entry.draft) ||
+  (entry.draft.storefront && fullName(entry.draft)) ||
   entry.saved?.displayName ||
+  studioUsers.nameOf(entry.draft.apiUsername) ||
   entry.draft.email.trim() ||
   t('new_entity', { entityKey: 'sales_rep' });
 
@@ -410,6 +430,7 @@ const salesRepRows = computed<SalesRepRow[]>(() => {
     ],
     active: entry.draft.active,
     draft: !entry.saved,
+    storefront: !!entry.saved?.user,
   }));
 });
 
@@ -440,7 +461,16 @@ const salesRepColumns = computed<ColumnDef<SalesRepRow>[]>(() => [
       h(
         'div',
         { class: getBasicCellStyle(table) },
-        h('span', { class: 'truncate font-medium' }, row.original.name),
+        h(
+          'button',
+          {
+            type: 'button',
+            class:
+              'max-w-full min-w-0 truncate text-left font-medium hover:underline',
+            onClick: () => openSalesRep(row.original.key),
+          },
+          row.original.name,
+        ),
       ),
   },
   {
@@ -531,6 +561,15 @@ const salesRepColumns = computed<ColumnDef<SalesRepRow>[]>(() => [
           h(DropdownMenuContent, { align: 'end' }, () => [
             h(
               DropdownMenuItem,
+              { onClick: () => openSalesRep(row.original.key) },
+              () => [
+                h(LucideSquarePen, { class: 'mr-2 size-4' }),
+                h('span', t('edit')),
+              ],
+            ),
+            h(DropdownMenuSeparator),
+            h(
+              DropdownMenuItem,
               { onClick: () => removeSalesRep(row.original) },
               () => [
                 h(LucideTrash, { class: 'mr-2 size-4' }),
@@ -555,6 +594,66 @@ const salesRepsEmptyDescription = computed(() =>
     ? t('sales_organisations.sales_reps_empty_internal')
     : t('sales_organisations.sales_reps_empty_external'),
 );
+
+// A new rep starts with the login it usually has: a partner's rep the
+// storefront, an internal rep a Studio user.
+const addSalesRep = () => {
+  const external = organization.value?.type !== 'internal';
+  openSalesRep(salesReps.addDraft(external ? { storefront: true } : {}));
+};
+
+// The rep page replaces the table. Opened pages stay mounted (hidden behind
+// the table or another rep), so their form state survives going back. Keyed
+// by the entry key, which a draft keeps once Save creates it.
+const openedSalesRepKeys = ref<string[]>([]);
+const activeSalesRepKey = ref<string>();
+const openedSalesReps = computed(() =>
+  salesReps.visibleEntries.value.filter((entry) =>
+    openedSalesRepKeys.value.includes(entry.key),
+  ),
+);
+const openSalesRep = (key: string) => {
+  if (!openedSalesRepKeys.value.includes(key)) {
+    openedSalesRepKeys.value.push(key);
+  }
+  activeSalesRepKey.value = key;
+  studioUsers.load();
+};
+// Backing out of a new rep nobody filled in drops it again.
+const leaveSalesRep = () => {
+  const entry = salesReps.entries.value.find(
+    (e) => e.key === activeSalesRepKey.value,
+  );
+  if (entry && !entry.saved && isEmptySalesRepDraft(entry.draft)) {
+    salesReps.removeDraft(entry.key);
+  }
+  activeSalesRepKey.value = undefined;
+};
+// A rep that's gone (removed, or deleted elsewhere) drops its page.
+watch(salesReps.visibleEntries, (entries) => {
+  const keys = entries.map((entry) => entry.key);
+  openedSalesRepKeys.value = openedSalesRepKeys.value.filter((key) =>
+    keys.includes(key),
+  );
+  if (!keys.includes(activeSalesRepKey.value ?? '')) {
+    activeSalesRepKey.value = undefined;
+  }
+});
+// Leaving the tab closes the rep page, so coming back lands on the list.
+watch(currentTab, (tab) => {
+  if (tab !== salesRepsTab && activeSalesRepKey.value) leaveSalesRep();
+});
+
+interface SalesRepEditorHandle {
+  validate: () => Promise<boolean>;
+}
+const isSalesRepEditor = (el: unknown): el is SalesRepEditorHandle =>
+  typeof el === 'object' && el !== null && 'validate' in el;
+const salesRepEditors = new Map<string, SalesRepEditorHandle>();
+const setSalesRepEditor = (key: string) => (el: unknown) => {
+  if (isSalesRepEditor(el)) salesRepEditors.set(key, el);
+  else salesRepEditors.delete(key);
+};
 
 // A draft goes at once. A saved rep asks first and is hidden until Save
 // deletes it, so leaving without saving brings it back.
@@ -762,6 +861,7 @@ if (!createMode.value) {
   <SalesOrganizationRepDialogRemove
     v-model:open="removeSalesRepDialogOpen"
     :name="removingSalesRep?.name ?? ''"
+    :storefront="removingSalesRep?.storefront ?? true"
     @confirm="confirmRemoveSalesRep"
   />
   <SalesOrganizationDialogDeactivate
@@ -972,10 +1072,16 @@ if (!createMode.value) {
             :key="`tab-${currentTab}`"
           >
             <ContentEditCard
+              v-show="!activeSalesRepKey"
               :create-mode="false"
               :title="$t('sales_rep', 2)"
               :description="salesRepsDescription"
             >
+              <template v-if="salesRepRows.length" #header-action>
+                <ButtonIcon icon="new" variant="secondary" @click="addSalesRep">
+                  {{ $t('add_entity', { entityKey: 'sales_rep' }) }}
+                </ButtonIcon>
+              </template>
               <TableView
                 :mode="TableMode.Simple"
                 entity-key="sales_rep"
@@ -988,8 +1094,40 @@ if (!createMode.value) {
                 :empty-icon="LucideUserRound"
                 :empty-description="salesRepsEmptyDescription"
                 :pinned-state="null"
-              />
+              >
+                <template #empty-actions>
+                  <ButtonIcon icon="new" @click="addSalesRep">
+                    {{ $t('add_entity', { entityKey: 'sales_rep' }) }}
+                  </ButtonIcon>
+                </template>
+              </TableView>
             </ContentEditCard>
+            <div
+              v-for="entry in openedSalesReps"
+              v-show="activeSalesRepKey === entry.key"
+              :key="entry.key"
+              class="flex flex-col gap-4"
+            >
+              <ButtonIcon
+                icon="ArrowLeft"
+                variant="link"
+                class="self-start no-underline"
+                @click="leaveSalesRep"
+              >
+                {{ $t('sales_organisations.back_to_sales_reps') }}
+              </ButtonIcon>
+              <SalesOrganizationRepEdit
+                :ref="setSalesRepEditor(entry.key)"
+                v-model:draft="entry.draft"
+                :saved="entry.saved"
+                :organization-name="organization?.name ?? ''"
+                :studio-user-options="
+                  studioUsers.optionsFor(entry, salesReps.entries.value)
+                "
+                :studio-user-name="studioUsers.nameOf(entry.draft.apiUsername)"
+                :studio-by-default="organization?.type === 'internal'"
+              />
+            </div>
           </ContentEditMainContent>
         </KeepAlive>
         <KeepAlive>
