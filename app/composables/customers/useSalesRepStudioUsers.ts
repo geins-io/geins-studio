@@ -1,12 +1,5 @@
-import type {
-  PlainDataItem,
-  SalesRep,
-  SalesRepEntry,
-  User,
-} from '#shared/types';
+import type { PlainDataItem, SalesRepEntry, User } from '#shared/types';
 import { toItems } from '#shared/utils/sales-district';
-
-const PAGE_SIZE = 1000;
 
 export interface UseSalesRepStudioUsersOptions {
   salesOrganizationId: MaybeRefOrGetter<string>;
@@ -39,20 +32,8 @@ export function useSalesRepStudioUsers({
   const users = ref<User[]>([]);
   const takenElsewhere = ref(new Set<string>());
 
-  const fetchOtherReps = async (): Promise<SalesRep[]> => {
-    const reps: SalesRep[] = [];
-    let page = 1;
-    let hasNextPage = true;
-    while (hasNextPage) {
-      const result = await customerApi.salesRep.query(
-        { page, pageSize: PAGE_SIZE },
-        { suppressErrorToast: true },
-      );
-      const items = toItems<SalesRep>(result);
-      reps.push(...items);
-      hasNextPage = Boolean(result?.hasNextPage) && items.length > 0;
-      page++;
-    }
+  const fetchOtherReps = async () => {
+    const reps = await customerApi.salesRep.queryAll();
     const organizationId = toValue(salesOrganizationId);
     return reps.filter((rep) => rep.salesOrganizationId !== organizationId);
   };

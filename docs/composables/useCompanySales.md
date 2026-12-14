@@ -4,7 +4,7 @@ Who sells to a company, for the company page: the districts for its **District**
 
 ## Features
 
-- `load()` — districts (`GET /wholesale/sales-districts`), every active rep (`POST /wholesale/sales-reps/query`, all pages) and the company's coverage (`GET /wholesale/account/{id}/sales-coverage`) at once; a failed read is logged and keeps its last value
+- `load()` — districts (`GET /wholesale/sales-districts`), every active rep (`customerApi.salesRep.queryAll`) and the company's coverage (`GET /wholesale/account/{id}/sales-coverage`) at once; a failed read is logged and keeps its last value
 - `loadDistricts()` — districts only, for the create form (reps and coverage need the company id)
 - `loadSalesOrganization(id)` — the organisation the company is (`salesOrganization.get`) and its rep count (`salesOrganizationRepCount`, `null` when the count failed), for [`CompanySalesOrganizationCard`](/components/company/CompanySalesOrganizationCard); no id clears both. Separate from `load()`, so re-reading the grants after a failed save leaves it alone
 - `companySalesReps` — `splitCompanySalesReps`: `direct` (reps whose own `accounts` hold the company), `locked` (those grants that are `readOnly`) and `throughDistrict` (coverage reps that reach it through its district instead)

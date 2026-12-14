@@ -1,4 +1,5 @@
 import type {
+  PagedResult,
   SalesDistrictHolders,
   SalesDistrictSummary,
   SalesOrganization,
@@ -58,6 +59,27 @@ export function toItems<T>(value: unknown): T[] {
     return (value as { items: T[] }).items;
   }
   return [];
+}
+
+/** The API's largest page for the wholesale `…/query` endpoints. */
+export const MAX_PAGE_SIZE = 1000;
+
+/** Reads page 1, 2, … until the last one and returns every item. */
+export async function fetchAllPages<T>(
+  fetchPage: (page: number) => Promise<PagedResult<T> | undefined>,
+): Promise<T[]> {
+  const all: T[] = [];
+  let page = 1;
+  let hasNextPage = true;
+  while (hasNextPage) {
+    const result = await fetchPage(page);
+    const items = toItems<T>(result);
+    all.push(...items);
+    // An empty page ends it too, so a wrong `hasNextPage` can't loop forever.
+    hasNextPage = Boolean(result?.hasNextPage) && items.length > 0;
+    page++;
+  }
+  return all;
 }
 
 /** District filter value (and `?district=none`) for companies in no district. */

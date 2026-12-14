@@ -8,7 +8,7 @@ Reads for the districts page and [`DistrictPanel`](/components/district/District
 - `fetchHolders(id)` — who holds a district: the sales organisations granted it (all organisations, filtered on their `districts` grants — the API has no filter) and the reps holding it directly (`POST /wholesale/sales-reps/query` with `salesDistrictIds`)
 - `fetchPlacedCompanies(id)` — the district's companies, with `readOnly` and `source` per placement (`POST /wholesale/sales-districts/{id}/accounts/query`)
 - `fetchCompanies()` — every company with its current district (`POST /wholesale/account/query`), for the panel's company picker
-- All page through 1000 at a time and opt out of the global error toast (the query endpoints are POSTs); callers show failures inline
+- `fetchDistricts`, `fetchPlacedCompanies` and `fetchCompanies` page through 1000 at a time (`fetchAllPages` from `#shared/utils/sales-district`); `fetchHolders` reads one page of up to 1000 reps. All opt out of the global error toast (the query endpoints are POSTs); callers show failures inline
 
 ## Usage
 

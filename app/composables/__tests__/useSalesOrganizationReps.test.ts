@@ -4,15 +4,15 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import type { SalesRep, SalesRepCreate, SalesRepUpdate } from '#shared/types';
 
-const { query, create, update, remove } = vi.hoisted(() => ({
-  query: vi.fn(),
+const { queryAll, create, update, remove } = vi.hoisted(() => ({
+  queryAll: vi.fn(),
   create: vi.fn(),
   update: vi.fn(),
   remove: vi.fn(),
 }));
 
 mockNuxtImport('useGeinsRepository', () => () => ({
-  customerApi: { salesRep: { query, create, update, delete: remove } },
+  customerApi: { salesRep: { queryAll, create, update, delete: remove } },
 }));
 mockNuxtImport('useGeinsLog', () => () => ({ geinsLogError: vi.fn() }));
 
@@ -32,16 +32,6 @@ const rep = (_id: string, overrides: Partial<SalesRep> = {}): SalesRep => ({
   ...overrides,
 });
 
-const page = (items: SalesRep[], hasNextPage = false) => ({
-  items,
-  page: 1,
-  pageSize: 1000,
-  totalCount: items.length,
-  totalPages: 1,
-  hasNextPage,
-  hasPreviousPage: false,
-});
-
 const setup = () => useSalesOrganizationReps({ salesOrganizationId: 'org-1' });
 
 beforeEach(() => {
@@ -56,23 +46,17 @@ beforeEach(() => {
 });
 
 describe('load', () => {
-  it('reads every page for the organisation', async () => {
-    query
-      .mockResolvedValueOnce(page([rep('a')], true))
-      .mockResolvedValueOnce(page([rep('b')]));
+  it("reads the organisation's reps", async () => {
+    queryAll.mockResolvedValueOnce([rep('a'), rep('b')]);
     const { entries, load, hasChanges } = setup();
     await load();
-    expect(query).toHaveBeenCalledTimes(2);
-    expect(query.mock.calls[1]![0]).toMatchObject({
-      salesOrganizationIds: ['org-1'],
-      page: 2,
-    });
+    expect(queryAll).toHaveBeenCalledWith({ salesOrganizationIds: ['org-1'] });
     expect(entries.value.map((e) => e.key)).toEqual(['a', 'b']);
     expect(hasChanges.value).toBe(false);
   });
 
   it('keeps drafts, removals and unsaved edits through a reload', async () => {
-    query.mockResolvedValue(page([rep('a'), rep('b')]));
+    queryAll.mockResolvedValue([rep('a'), rep('b')]);
     const { entries, load, addDraft, markForDeletion, visibleEntries } =
       setup();
     await load();
@@ -86,10 +70,10 @@ describe('load', () => {
   });
 
   it('flags an error and keeps the entries when a page fails', async () => {
-    query.mockResolvedValueOnce(page([rep('a')]));
+    queryAll.mockResolvedValueOnce([rep('a')]);
     const { entries, load, error } = setup();
     await load();
-    query.mockRejectedValueOnce(new Error('down'));
+    queryAll.mockRejectedValueOnce(new Error('down'));
     await load();
     expect(error.value).toBe(true);
     expect(entries.value.map((e) => e.key)).toEqual(['a']);
@@ -98,7 +82,7 @@ describe('load', () => {
 
 describe('save', () => {
   it('deletes, then updates, then creates, and settles every entry', async () => {
-    query.mockResolvedValue(page([rep('a'), rep('b')]));
+    queryAll.mockResolvedValue([rep('a'), rep('b')]);
     const { entries, load, addDraft, markForDeletion, save, hasChanges } =
       setup();
     await load();
@@ -122,7 +106,7 @@ describe('save', () => {
   });
 
   it('keeps a failed change and saves the rest', async () => {
-    query.mockResolvedValue(page([rep('a'), rep('b')]));
+    queryAll.mockResolvedValue([rep('a'), rep('b')]);
     update.mockImplementation((id: string) =>
       id === 'a'
         ? Promise.reject(new Error('422'))
@@ -141,7 +125,7 @@ describe('save', () => {
   });
 
   it('drops a created draft when the response has no id, so a retry cannot create it twice', async () => {
-    query.mockResolvedValue(page([]));
+    queryAll.mockResolvedValue([]);
     create.mockResolvedValueOnce(undefined);
     const { entries, load, addDraft, save } = setup();
     await load();
@@ -151,7 +135,7 @@ describe('save', () => {
   });
 
   it('sends nothing when nothing changed', async () => {
-    query.mockResolvedValue(page([rep('a')]));
+    queryAll.mockResolvedValue([rep('a')]);
     const { load, save } = setup();
     await load();
     expect(await save()).toBe(true);

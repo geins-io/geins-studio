@@ -1,7 +1,8 @@
 // @vitest-environment node
-import { describe, it, expect } from 'vitest';
-import type { SalesOrganization, SalesRep } from '#shared/types';
+import { describe, it, expect, vi } from 'vitest';
+import type { PagedResult, SalesOrganization, SalesRep } from '#shared/types';
 import {
+  fetchAllPages,
   formatSalesSource,
   getDistrictDeleteBlock,
   organizationsHoldingDistrict,
@@ -118,6 +119,53 @@ describe('toItems', () => {
   it('falls back to an empty list', () => {
     expect(toItems(null)).toEqual([]);
     expect(toItems({ items: 'x' })).toEqual([]);
+  });
+});
+
+describe('fetchAllPages', () => {
+  const pageOf = (
+    items: number[],
+    hasNextPage: boolean,
+  ): PagedResult<number> => ({
+    items,
+    page: 1,
+    pageSize: items.length,
+    totalCount: items.length,
+    totalPages: 1,
+    hasNextPage,
+    hasPreviousPage: false,
+  });
+
+  it('reads from page 1 until hasNextPage is false', async () => {
+    const fetchPage = vi
+      .fn()
+      .mockResolvedValueOnce(pageOf([1, 2], true))
+      .mockResolvedValueOnce(pageOf([3], false));
+    expect(await fetchAllPages(fetchPage)).toEqual([1, 2, 3]);
+    expect(fetchPage.mock.calls).toEqual([[1], [2]]);
+  });
+
+  it('stops on an empty page even when hasNextPage says more', async () => {
+    const fetchPage = vi
+      .fn()
+      .mockResolvedValueOnce(pageOf([1], true))
+      .mockResolvedValueOnce(pageOf([], true));
+    expect(await fetchAllPages(fetchPage)).toEqual([1]);
+    expect(fetchPage).toHaveBeenCalledTimes(2);
+  });
+
+  it('stops when a page answers nothing', async () => {
+    const fetchPage = vi.fn().mockResolvedValue(undefined);
+    expect(await fetchAllPages(fetchPage)).toEqual([]);
+    expect(fetchPage).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects when a page fails', async () => {
+    const fetchPage = vi
+      .fn()
+      .mockResolvedValueOnce(pageOf([1], true))
+      .mockRejectedValueOnce(new Error('down'));
+    await expect(fetchAllPages(fetchPage)).rejects.toThrow('down');
   });
 });
 
