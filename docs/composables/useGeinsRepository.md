@@ -251,7 +251,13 @@ function query(
   body?: SalesRepQuery,
   fetchOptions?: RepoFetchOptions,
 ): Promise<PagedResult<SalesRep>>;
+// Every page of `query` (1000 at a time, `fetchAllPages`), with no error toast
+function queryAll(
+  body?: Omit<SalesRepQuery, 'page' | 'pageSize'>,
+): Promise<SalesRep[]>;
 ```
+
+Use `queryAll` to read every matching rep instead of paging `query` by hand; a failed page rejects the whole call.
 
 ##### `id(salesRepId: string)`
 

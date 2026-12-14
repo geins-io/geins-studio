@@ -1,10 +1,8 @@
 import type { SalesRep, SalesRepDraft, SalesRepEntry } from '#shared/types';
 import { runPerItem } from '#shared/utils/bulk';
-import { toItems } from '#shared/utils/sales-district';
 
 /** The most rep calls Save has in flight at once. */
 const SAVE_CONCURRENCY = 4;
-const PAGE_SIZE = 1000;
 
 export interface UseSalesOrganizationRepsOptions {
   salesOrganizationId: MaybeRefOrGetter<string>;
@@ -67,25 +65,11 @@ export function useSalesOrganizationReps({
     loading.value = true;
     error.value = false;
     try {
-      const reps: SalesRep[] = [];
-      let page = 1;
-      let hasNextPage = true;
-      while (hasNextPage) {
-        const result = await customerApi.salesRep.query(
-          {
-            salesOrganizationIds: [toValue(salesOrganizationId)],
-            page,
-            pageSize: PAGE_SIZE,
-          },
-          { suppressErrorToast: true },
-        );
-        const items = toItems<SalesRep>(result);
-        reps.push(...items);
-        // An empty page ends it too, so a wrong `hasNextPage` can't loop forever.
-        hasNextPage = Boolean(result?.hasNextPage) && items.length > 0;
-        page++;
-      }
-      merge(reps);
+      merge(
+        await customerApi.salesRep.queryAll({
+          salesOrganizationIds: [toValue(salesOrganizationId)],
+        }),
+      );
     } catch (err) {
       geinsLogError('error loading sales reps:', err);
       error.value = true;

@@ -12,9 +12,6 @@ import {
 } from '#shared/utils/company-sales';
 import { toItems } from '#shared/utils/sales-district';
 
-/** The API's largest page for the wholesale `…/query` endpoints. */
-const MAX_PAGE_SIZE = 1000;
-
 export interface UseCompanySalesReturnType {
   districts: Ref<SalesDistrict[]>;
   /** Every active rep, internal and partner. */
@@ -69,24 +66,6 @@ export function useCompanySales(
     ),
   );
 
-  async function fetchActiveSalesReps(): Promise<SalesRep[]> {
-    const reps: SalesRep[] = [];
-    let page = 1;
-    let hasNextPage = true;
-    while (hasNextPage) {
-      const result = await customerApi.salesRep.query(
-        { active: true, page, pageSize: MAX_PAGE_SIZE },
-        { suppressErrorToast: true },
-      );
-      const items = toItems<SalesRep>(result);
-      reps.push(...items);
-      // An empty page ends it too, so a wrong `hasNextPage` can't loop forever.
-      hasNextPage = Boolean(result?.hasNextPage) && items.length > 0;
-      page++;
-    }
-    return reps;
-  }
-
   async function loadDistricts(): Promise<void> {
     try {
       districts.value = toItems<SalesDistrict>(
@@ -121,7 +100,7 @@ export function useCompanySales(
     const id = toValue(companyId);
     const [, repsResult, coverageResult] = await Promise.allSettled([
       loadDistricts(),
-      fetchActiveSalesReps(),
+      customerApi.salesRep.queryAll({ active: true }),
       customerApi.company.salesCoverage(id),
     ]);
     if (repsResult.status === 'fulfilled') {

@@ -36,6 +36,7 @@ import type {
 } from '#shared/types';
 import { buildQueryObject } from '#shared/utils/api-query';
 import { ENTITIES } from '#shared/utils/entities';
+import { fetchAllPages, MAX_PAGE_SIZE } from '#shared/utils/sales-district';
 import type { RepoFetchOptions } from './entity-base';
 import type { NitroFetchRequest, $Fetch } from 'nitropack';
 
@@ -80,6 +81,15 @@ export function customerRepo(fetch: $Fetch<unknown, NitroFetchRequest>) {
     ENTITIES.sales_rep,
     fetch,
   );
+  const querySalesReps = async (
+    body: SalesRepQuery = {},
+    fetchOptions?: RepoFetchOptions,
+  ): Promise<PagedResult<SalesRep>> =>
+    await fetch<PagedResult<SalesRep>>(`${SALES_REP_ENDPOINT}/query`, {
+      method: 'POST',
+      body,
+      ...fetchOptions,
+    });
 
   return {
     company: {
@@ -262,13 +272,16 @@ export function customerRepo(fetch: $Fetch<unknown, NitroFetchRequest>) {
       // DELETE also removes the rep's grants, and its login unless the person
       // is an active buyer.
       ...salesRepRepo,
-      async query(
-        body: SalesRepQuery = {},
-        fetchOptions?: RepoFetchOptions,
-      ): Promise<PagedResult<SalesRep>> {
-        return await fetch<PagedResult<SalesRep>>(
-          `${SALES_REP_ENDPOINT}/query`,
-          { method: 'POST', body, ...fetchOptions },
+      query: querySalesReps,
+      /** Every page of `query`, so every matching rep. A read, so no error toast. */
+      async queryAll(
+        body: Omit<SalesRepQuery, 'page' | 'pageSize'> = {},
+      ): Promise<SalesRep[]> {
+        return await fetchAllPages((page) =>
+          querySalesReps(
+            { ...body, page, pageSize: MAX_PAGE_SIZE },
+            { suppressErrorToast: true },
+          ),
         );
       },
       id: (salesRepId: string) => {

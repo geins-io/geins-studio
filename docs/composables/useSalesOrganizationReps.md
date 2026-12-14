@@ -4,7 +4,7 @@ The sales organisation's reps on its **Sales reps** tab — saved reps and unsav
 
 ## Features
 
-- `load()` reads every page of `POST /wholesale/sales-reps/query` for the organisation (1000 at a time, `suppressErrorToast`) and merges it in: unsaved edits, removals and drafts survive a reload. A failure sets `error` and keeps the entries, so the table shows its retry state.
+- `load()` reads the organisation's reps (`customerApi.salesRep.queryAll`, every page of `POST /wholesale/sales-reps/query`) and merges them in: unsaved edits, removals and drafts survive a reload. A failure sets `error` and keeps the entries, so the table shows its retry state.
 - Each entry (`SalesRepEntry`) has a stable `key` (the rep's id, or `draft-…` until Save creates it, and still after), the `saved` rep and the `draft` the page edits (`SalesRepDraft`: `active`, `storefront`, `email`, names, `phone`, `apiUsername`).
 - `addDraft(start?)` adds a new rep and returns its key; `removeDraft(key)` drops a draft; `markForDeletion(key)` hides a saved rep until Save deletes it (`visibleEntries` leaves it out).
 - `hasChanges` is true while Save has something to send (`isSalesRepEntryDirty`). Pass it to `useEntityEdit` as `externalChanges`, so the unsaved-changes indicator and the route guard cover reps.
@@ -53,6 +53,6 @@ interface UseSalesOrganizationRepsReturnType {
 
 ## Dependencies
 
-- `useGeinsRepository` → `customerApi.salesRep` (`query`, `create`, `update`, `delete`)
-- `runPerItem` from `#shared/utils/bulk`, `toItems` from `#shared/utils/sales-district`
+- `useGeinsRepository` → `customerApi.salesRep` (`queryAll`, `create`, `update`, `delete`)
+- `runPerItem` from `#shared/utils/bulk`
 - `app/utils/sales-rep.ts`

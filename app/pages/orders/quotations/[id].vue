@@ -39,7 +39,6 @@ import type {
   QuotationOwner,
   GeinsApiError,
   SalesCoverageRep,
-  SalesRep,
 } from '#shared/types';
 import {
   ENTITIES,
@@ -531,19 +530,12 @@ const loadSalesRepOptions = async (companyId?: string) => {
     const salesOrganizationIds = [
       ...new Set(coveredReps.map((rep) => rep.salesOrganizationId)),
     ];
-    const reps: SalesRep[] = [];
-    let page = 0;
-    let hasNextPage = salesOrganizationIds.length > 0;
-    while (hasNextPage) {
-      const result = await customerApi.salesRep.query(
-        { active: true, salesOrganizationIds, page: ++page, pageSize: 1000 },
-        { suppressErrorToast: true },
-      );
-      const items = toItems<SalesRep>(result);
-      reps.push(...items);
-      // An empty page ends it too, so a wrong `hasNextPage` can't loop forever
-      hasNextPage = Boolean(result?.hasNextPage) && items.length > 0;
-    }
+    const reps = salesOrganizationIds.length
+      ? await customerApi.salesRep.queryAll({
+          active: true,
+          salesOrganizationIds,
+        })
+      : [];
     if (request !== salesRepOptionsRequest) return;
     salesRepOptions.value = quotationRepOwnerOptions(coveredReps, reps);
   } catch (error) {
