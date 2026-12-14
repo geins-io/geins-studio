@@ -1,4 +1,12 @@
-import type { ResponseEntity, SalesGrant } from './index';
+import type { EntityBase, ResponseEntity, SalesGrant } from './index';
+
+/** The rep's Sales Portal user; `_id` is its email, which is also its username. */
+export interface SalesRepUserBase {
+  firstName: string;
+  lastName: string;
+  phone: string;
+}
+export type SalesRepUser = ResponseEntity<SalesRepUserBase>;
 
 export interface SalesRepBase {
   salesOrganizationId: string;
@@ -7,10 +15,61 @@ export interface SalesRepBase {
   displayName: string;
   active: boolean;
   apiUsername: string;
+  user?: SalesRepUser | null;
   districts: SalesGrant[];
   accounts: SalesGrant[];
 }
 export type SalesRep = ResponseEntity<SalesRepBase>;
+
+/** A new Sales Portal user, or an existing one with that email (it then keeps its names and password). */
+export type SalesRepUserCreate = SalesRepUserBase & Pick<EntityBase, '_id'>;
+
+/**
+ * Body of `POST /wholesale/sales-reps`. Needs a Sales Portal user, an API
+ * username or both.
+ */
+export interface SalesRepCreate {
+  salesOrganizationId: string;
+  user?: SalesRepUserCreate;
+  apiUsername?: string;
+  active?: boolean;
+}
+
+/**
+ * Body of `PATCH /wholesale/sales-reps/{id}`. The email can't change, and a
+ * Sales Portal user can't be added after create. `apiUsername: ''` removes the
+ * Studio user. Sending `active` at all stops the customer sync from
+ * reactivating the rep, so it goes only when it changes.
+ */
+export interface SalesRepUpdate {
+  user?: SalesRepUserBase;
+  apiUsername?: string;
+  active?: boolean;
+}
+
+/** What the sales organisation page edits for one rep. */
+export interface SalesRepDraft {
+  active: boolean;
+  /** Has a Sales Portal user, or gets one on create. */
+  storefront: boolean;
+  email: string;
+  firstName: string;
+  lastName: string;
+  phone: string;
+  /** The Studio user's id; empty for none. */
+  apiUsername: string;
+}
+
+/** A rep on the sales organisation page: saved, or a draft until Save creates it. */
+export interface SalesRepEntry {
+  /** The rep's id, or a draft key that it keeps after Save creates the rep. */
+  key: string;
+  /** As last loaded or saved; none for a draft. */
+  saved?: SalesRep;
+  draft: SalesRepDraft;
+  /** Hidden until Save deletes the rep. */
+  markedForDeletion?: boolean;
+}
 
 /** Body of `POST /wholesale/sales-reps/query`. */
 export interface SalesRepQuery {
@@ -21,4 +80,18 @@ export interface SalesRepQuery {
   salesDistrictIds?: string[];
   page?: number;
   pageSize?: number;
+}
+
+/** A row of the sales organisation's Sales reps table. */
+export interface SalesRepRow {
+  /** The entry key: the rep's id, or a draft key. */
+  key: string;
+  name: string;
+  /** The organisation's districts first, then the rep's own. */
+  districts: { districtId: string; name: string; fromOrganization: boolean }[];
+  active: boolean;
+  /** Not saved yet. */
+  draft: boolean;
+  /** Has a storefront login (a saved rep's user). */
+  storefront: boolean;
 }

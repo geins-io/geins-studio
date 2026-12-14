@@ -29,6 +29,7 @@ export async function runInChunks(
   const result: BulkRunResult = {
     succeeded: [],
     failed: [],
+    skipped: [],
     errors: [],
     responses: [],
   };
@@ -42,5 +43,67 @@ export async function runInChunks(
       result.errors.push(error);
     }
   }
+  return result;
+}
+
+export interface RunPerItemOptions {
+  /** Calls in flight at once. Default 1. */
+  concurrency?: number;
+  /** An expected refusal: the id lands in `skipped`, not `failed`. */
+  isSkipped?: (error: unknown) => boolean;
+}
+
+/**
+ * Run `call` once per id (duplicates dropped), at most `concurrency` at a
+ * time, for actions whose API has no bulk route. The result lists ids in the
+ * order given, whatever order the calls finish in.
+ */
+export async function runPerItem(
+  ids: string[],
+  call: (id: string) => Promise<unknown>,
+  { concurrency = 1, isSkipped }: RunPerItemOptions = {},
+): Promise<BulkRunResult> {
+  const unique = [...new Set(ids)];
+  const outcomes: Array<
+    | { kind: 'succeeded'; response: unknown }
+    | { kind: 'skipped' | 'failed'; error: unknown }
+  > = [];
+  let next = 0;
+  const worker = async () => {
+    while (next < unique.length) {
+      const index = next++;
+      try {
+        outcomes[index] = {
+          kind: 'succeeded',
+          response: await call(unique[index]!),
+        };
+      } catch (error) {
+        outcomes[index] = {
+          kind: isSkipped?.(error) ? 'skipped' : 'failed',
+          error,
+        };
+      }
+    }
+  };
+  const workers = Math.max(1, Math.min(concurrency, unique.length));
+  await Promise.all(Array.from({ length: workers }, worker));
+
+  const result: BulkRunResult = {
+    succeeded: [],
+    failed: [],
+    skipped: [],
+    errors: [],
+    responses: [],
+  };
+  unique.forEach((id, index) => {
+    const outcome = outcomes[index]!;
+    if (outcome.kind === 'succeeded') {
+      result.succeeded.push(id);
+      result.responses.push(outcome.response);
+    } else {
+      result[outcome.kind].push(id);
+      if (outcome.kind === 'failed') result.errors.push(outcome.error);
+    }
+  });
   return result;
 }

@@ -4,12 +4,13 @@
 
 ## Features
 
-- **Add or edit** — no `district` prop adds one ("Add district"); a district renames it. Save is disabled until the name changes.
-- **Read-only districts** (`readOnly`, imported from e.g. Monitor) open with the name disabled, an info notice naming the source, and only a Close button — the API refuses rename and delete.
-- **Companies** — [`DistrictCompanies`](./DistrictCompanies.md): the companies placed in the district, searchable and paged, each linking to its company page.
+- **Add or edit** — no `district` prop adds one ("Add district"); a district renames it and picks its companies. Save is disabled until the name or the companies change.
+- **Read-only districts** (`readOnly`, imported from e.g. Monitor) open with the name and companies disabled, an info notice naming the source, and only a Close button — the API refuses rename, delete and placements.
+- **Companies** — on open it loads the district's placements and, apart from them so the saved list never waits on the bigger load, every company for the quick add (skipped for a read-only district) — [`useSalesDistricts`](/composables/useSalesDistricts.md) `fetchPlacedCompanies` / `fetchCompanies`. [`DistrictCompanies`](./DistrictCompanies.md) edits the picked ids; it's `inert` while saving. Save renames only if the name changed, then diffs picked against placed (`diffDistrictCompanies`, never removing a read-only placement) and saves one call per company — `PUT` / `DELETE /wholesale/sales-districts/{id}/accounts/{accountId}`, five at a time through [`useBulkRunner`](/composables/useBulkRunner.md)'s per-item mode, which owns the outcome toast. No route takes a diff, and the replace-all `PUT` fails as a whole.
+- **Partial save** — a `422` (read-only placement) counts as skipped. If any company failed or was skipped, the panel stays open: the runner's summary toast ("3 of 5 companies updated", or "Something went wrong while updating district" when nothing went through; the skipped note, the first error, how many are still unsaved), the list refetches, the placements and the quick add's companies reload, and the failed changes stay picked (`pickedAfterPartialSave`) so Save retries them.
 - **Held by** — the sales organisations granted the district and the reps holding it directly ([`useSalesDistricts`](/composables/useSalesDistricts.md) `fetchHolders`). Read-only: both are changed on the organisation or rep.
 - **Delete** — runs [`useSalesDistrictDelete`](/composables/useSalesDistrictDelete.md) with the holders it already has, then [`DistrictDeleteDialog`](./DistrictDeleteDialog.md). The panel's button is not red; only the confirm is.
-- Reseeds its form on every open with `resetForm({ values }, { force: true })` and tracks unsaved changes with [`usePanelDirty`](/composables/usePanelDirty.md).
+- Reseeds its form on every open with `resetForm({ values }, { force: true })` and tracks unsaved changes with [`usePanelDirty`](/composables/usePanelDirty.md) for the name, plus a non-empty company diff.
 - Owns its success toasts (`entity_created` / `entity_updated` / `entity_deleted`); API errors go to the global error toast.
 
 ## Usage
@@ -53,13 +54,13 @@ The district to edit, as a list row (it needs `accountCount`). Leave it out to a
 open: boolean;
 ```
 
-Panel visibility. Closing while the name is edited goes through the unsaved-changes dialog.
+Panel visibility. Closing with an edited name or picked companies goes through the unsaved-changes dialog.
 
 ## Events
 
 ### `saved`
 
-Emitted after a district is added or renamed — refetch the list.
+Emitted after a district is added or saved, also after a partial save — refetch the list.
 
 ### `deleted`
 

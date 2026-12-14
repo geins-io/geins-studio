@@ -4,6 +4,7 @@ import type {
   QuotationExternalReference,
   QuotationOrderDetails,
   QuotationRevision,
+  QuotationSales,
   QuotationStatus,
 } from '#shared/types';
 import {
@@ -22,6 +23,10 @@ import {
   revisionSuffix,
   withoutLinkedRevisionDrafts,
   orderDetailsFormValues,
+  quotationSalesEntry,
+  quotationSalesFilterOptions,
+  quotationSalesFilterValue,
+  SALES_NOT_RECORDED,
   orderDetailsRequest,
   quotationBuyerDecision,
   revisionSendBlock,
@@ -641,6 +646,134 @@ describe('versions', () => {
       expect(revisionsByNumber({ quotationNumber: '2611-3-0020-00' })).toEqual(
         {},
       );
+    });
+  });
+});
+
+describe('sales attribution', () => {
+  const sold: QuotationSales = {
+    organizationId: '7',
+    organizationName: 'Nordic Agents AB',
+    repId: '12',
+    repName: 'Anna Berg',
+    districtId: '4',
+    districtName: 'Sweden North',
+  };
+  // A buyer's own request saves the district but no rep or organisation
+  const buyerRequest: QuotationSales = {
+    organizationId: '',
+    organizationName: '',
+    repId: '',
+    repName: '',
+    districtId: '4',
+    districtName: 'Sweden North',
+  };
+  // Attributed to a rep, but the company was in no district
+  const noDistrict: QuotationSales = {
+    ...sold,
+    districtId: '',
+    districtName: '',
+  };
+
+  describe('quotationSalesEntry', () => {
+    it('reads each field as saved', () => {
+      expect(quotationSalesEntry(sold, 'organization')).toEqual({
+        state: 'recorded',
+        id: '7',
+        name: 'Nordic Agents AB',
+      });
+      expect(quotationSalesEntry(sold, 'rep')).toEqual({
+        state: 'recorded',
+        id: '12',
+        name: 'Anna Berg',
+      });
+      expect(quotationSalesEntry(sold, 'district')).toEqual({
+        state: 'recorded',
+        id: '4',
+        name: 'Sweden North',
+      });
+    });
+
+    it('is not recorded without sales', () => {
+      for (const field of ['organization', 'rep', 'district'] as const) {
+        expect(quotationSalesEntry(undefined, field)).toEqual({
+          state: 'notRecorded',
+        });
+        expect(quotationSalesEntry(null, field)).toEqual({
+          state: 'notRecorded',
+        });
+      }
+    });
+
+    it('records no rep or organisation on a buyer request', () => {
+      expect(quotationSalesEntry(buyerRequest, 'organization').state).toBe(
+        'notRecorded',
+      );
+      expect(quotationSalesEntry(buyerRequest, 'rep').state).toBe(
+        'notRecorded',
+      );
+      expect(quotationSalesEntry(buyerRequest, 'district').state).toBe(
+        'recorded',
+      );
+    });
+
+    it('records no district as none when attributed', () => {
+      expect(quotationSalesEntry(noDistrict, 'district')).toEqual({
+        state: 'none',
+      });
+    });
+
+    it('falls back to the id when the saved name is empty', () => {
+      expect(quotationSalesEntry({ repId: '12', repName: '' }, 'rep')).toEqual({
+        state: 'recorded',
+        id: '12',
+        name: '12',
+      });
+    });
+  });
+
+  describe('quotationSalesFilterValue', () => {
+    it('is the saved id', () => {
+      expect(quotationSalesFilterValue(sold, 'rep')).toBe('12');
+    });
+
+    it('is not recorded without a value, a district of none included', () => {
+      expect(quotationSalesFilterValue(undefined, 'organization')).toBe(
+        SALES_NOT_RECORDED,
+      );
+      expect(quotationSalesFilterValue(buyerRequest, 'rep')).toBe(
+        SALES_NOT_RECORDED,
+      );
+      expect(quotationSalesFilterValue(noDistrict, 'district')).toBe(
+        SALES_NOT_RECORDED,
+      );
+    });
+  });
+
+  describe('quotationSalesFilterOptions', () => {
+    it('lists each saved value once, by name, then not recorded', () => {
+      const rows = [
+        { sales: sold },
+        { sales: { ...sold, repId: '3', repName: 'Erik Lund' } },
+        { sales: { ...sold, repName: 'Anna Berg-Holm' } },
+        { sales: buyerRequest },
+        { sales: undefined },
+      ];
+      expect(quotationSalesFilterOptions(rows, 'rep', 'Not recorded')).toEqual([
+        { value: '12', label: 'Anna Berg' },
+        { value: '3', label: 'Erik Lund' },
+        { value: SALES_NOT_RECORDED, label: 'Not recorded' },
+      ]);
+    });
+
+    it('offers only not recorded with nothing saved', () => {
+      expect(
+        quotationSalesFilterOptions(
+          [{ sales: null }],
+          'district',
+          'Not recorded',
+        ),
+      ).toEqual([{ value: SALES_NOT_RECORDED, label: 'Not recorded' }]);
     });
   });
 });

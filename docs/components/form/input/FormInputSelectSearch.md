@@ -41,7 +41,7 @@ const dataSet: PlainDataItem[] = [
 dataSet: PlainDataItem[]
 ```
 
-Selectable items with `{ value, label }` shape.
+Selectable items with `{ value, label }` shape. It may load after the value: the selection picks up the item's label when it arrives.
 
 ### `entityKey`
 

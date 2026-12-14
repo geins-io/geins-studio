@@ -1,21 +1,28 @@
 import type {
+  CustomerCompanySummary,
   SalesDistrictHolders,
+  SalesDistrictPlacedAccount,
   SalesDistrictSummary,
   SalesRep,
 } from '#shared/types';
 import {
+  fetchAllPages,
+  MAX_PAGE_SIZE,
   organizationsHoldingDistrict,
   toItems,
 } from '#shared/utils/sales-district';
-
-/** The API's largest page for the wholesale `…/query` endpoints. */
-const MAX_PAGE_SIZE = 1000;
 
 export interface UseSalesDistrictsReturnType {
   /** Every district as a list row (with `accountCount`), across all pages. */
   fetchDistricts: () => Promise<SalesDistrictSummary[]>;
   /** The organisations and reps holding a district. */
   fetchHolders: (districtId: string) => Promise<SalesDistrictHolders>;
+  /** The companies placed in a district, across all pages (with `readOnly`). */
+  fetchPlacedCompanies: (
+    districtId: string,
+  ) => Promise<SalesDistrictPlacedAccount[]>;
+  /** Every company with its current district, across all pages. */
+  fetchCompanies: () => Promise<CustomerCompanySummary[]>;
 }
 
 /**
@@ -26,23 +33,31 @@ export interface UseSalesDistrictsReturnType {
 export function useSalesDistricts(): UseSalesDistrictsReturnType {
   const { customerApi } = useGeinsRepository();
 
-  async function fetchDistricts(): Promise<SalesDistrictSummary[]> {
-    const districts: SalesDistrictSummary[] = [];
-    let page = 1;
-    let hasNextPage = true;
-    while (hasNextPage) {
-      const result = await customerApi.salesDistrict.query(
+  const fetchDistricts = () =>
+    fetchAllPages<SalesDistrictSummary>((page) =>
+      customerApi.salesDistrict.query(
         { page, pageSize: MAX_PAGE_SIZE },
         { suppressErrorToast: true },
-      );
-      const items = toItems<SalesDistrictSummary>(result);
-      districts.push(...items);
-      // An empty page ends it too, so a wrong `hasNextPage` can't loop forever.
-      hasNextPage = Boolean(result?.hasNextPage) && items.length > 0;
-      page++;
-    }
-    return districts;
-  }
+      ),
+    );
+
+  const fetchPlacedCompanies = (districtId: string) =>
+    fetchAllPages<SalesDistrictPlacedAccount>((page) =>
+      customerApi.salesDistrict
+        .id(districtId)
+        .accounts.query(
+          { page, pageSize: MAX_PAGE_SIZE },
+          { suppressErrorToast: true },
+        ),
+    );
+
+  const fetchCompanies = () =>
+    fetchAllPages<CustomerCompanySummary>((page) =>
+      customerApi.company.query(
+        { page, pageSize: MAX_PAGE_SIZE },
+        { suppressErrorToast: true },
+      ),
+    );
 
   async function fetchHolders(
     districtId: string,
@@ -65,5 +80,5 @@ export function useSalesDistricts(): UseSalesDistrictsReturnType {
     };
   }
 
-  return { fetchDistricts, fetchHolders };
+  return { fetchDistricts, fetchHolders, fetchPlacedCompanies, fetchCompanies };
 }

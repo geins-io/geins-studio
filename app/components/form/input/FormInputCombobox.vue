@@ -28,6 +28,10 @@ const props = withDefaults(
 const emit = defineEmits<{
   select: [item: T];
 }>();
+defineSlots<{
+  /** A suggestion row's content; defaults to its name. */
+  item?: (props: { item: T }) => unknown;
+}>();
 // A form seeded from the API can pass null.
 const model = defineModel<string | null>({ default: '' });
 const text = computed({
@@ -186,7 +190,7 @@ const close = () => {
             @mousedown.prevent
             @select.prevent="handleSelect(item)"
           >
-            {{ item.name }}
+            <slot name="item" :item="item">{{ item.name }}</slot>
             <ComboboxItemIndicator>
               <LucideCheck class="size-4" />
             </ComboboxItemIndicator>

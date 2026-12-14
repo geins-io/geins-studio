@@ -59,12 +59,19 @@ export const ENTITIES = defineEntities({
   message: { endpoint: '/quotation/message' },
   channel: { endpoint: '/account/channel', route: 'settings/channels' },
   company: { endpoint: '/wholesale/account', route: 'customers/companies' },
+  // The key and route use the British spelling of the UI copy; the API path is American.
+  sales_organisation: {
+    endpoint: '/wholesale/sales-organizations',
+    route: 'customers/sales-organisations',
+  },
   customer: { endpoint: '/wholesale/customer' },
   district: {
     endpoint: '/wholesale/sales-districts',
     route: 'customers/districts',
   },
   buyer: { endpoint: '/wholesale/buyer' },
+  // Edited inside the sales organisation page, so no route of its own.
+  sales_rep: { endpoint: '/wholesale/sales-reps' },
   user: { endpoint: '/user', route: 'account/user' },
   profile: { route: 'account/profile' },
   workflow: {

@@ -1,8 +1,10 @@
 import type {
+  PagedResult,
   SalesDistrictHolders,
   SalesDistrictSummary,
   SalesOrganization,
 } from '#shared/types';
+import { listParam } from './list-query';
 
 /** Why the API would refuse to delete a district. */
 export type SalesDistrictDeleteBlock =
@@ -57,4 +59,113 @@ export function toItems<T>(value: unknown): T[] {
     return (value as { items: T[] }).items;
   }
   return [];
+}
+
+/** The API's largest page for the wholesale `…/query` endpoints. */
+export const MAX_PAGE_SIZE = 1000;
+
+/** Reads page 1, 2, … until the last one and returns every item. */
+export async function fetchAllPages<T>(
+  fetchPage: (page: number) => Promise<PagedResult<T> | undefined>,
+): Promise<T[]> {
+  const all: T[] = [];
+  let page = 1;
+  let hasNextPage = true;
+  while (hasNextPage) {
+    const result = await fetchPage(page);
+    const items = toItems<T>(result);
+    all.push(...items);
+    // An empty page ends it too, so a wrong `hasNextPage` can't loop forever.
+    hasNextPage = Boolean(result?.hasNextPage) && items.length > 0;
+    page++;
+  }
+  return all;
+}
+
+/** District filter value (and `?district=none`) for companies in no district. */
+export const NO_DISTRICT = 'none';
+
+const districtParam = listParam();
+
+/** `?district=` → the District filter's values (ids and/or `none`). */
+export function districtFilterFromQuery(raw: unknown): string[] | undefined {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  return typeof value === 'string' ? districtParam.parse(value) : undefined;
+}
+
+/** The District filter's values → `?district=`; `undefined` drops the key. */
+export function districtFilterToQuery(values?: string[]): string | undefined {
+  return values?.length ? districtParam.serialize(values) : undefined;
+}
+
+/** The call that puts a company in `target` (a district id or `NO_DISTRICT`). */
+export type DistrictPlacementCall =
+  | { kind: 'none' }
+  | { kind: 'add' | 'remove'; districtId: string };
+
+/**
+ * Placing needs the target district; clearing needs the company's current
+ * one, since the API removes a company from a named district.
+ */
+export function districtPlacementCall(
+  currentDistrictId: string | undefined,
+  target: string,
+): DistrictPlacementCall {
+  const current = currentDistrictId || undefined;
+  if (target === NO_DISTRICT) {
+    return current ? { kind: 'remove', districtId: current } : { kind: 'none' };
+  }
+  return current === target
+    ? { kind: 'none' }
+    : { kind: 'add', districtId: target };
+}
+
+/** The calls that turn a district's saved companies into the picked ones. */
+export interface DistrictCompanyDiff {
+  /** Picked, not placed yet — placing moves one out of another district. */
+  add: string[];
+  /** Placed, no longer picked. Read-only placements are never removed. */
+  remove: string[];
+}
+
+export function diffDistrictCompanies(
+  before: readonly string[],
+  after: readonly string[],
+  readOnlyIds: readonly string[] = [],
+): DistrictCompanyDiff {
+  const saved = new Set(before);
+  const picked = new Set(after);
+  const locked = new Set(readOnlyIds);
+  return {
+    add: [...picked].filter((id) => !saved.has(id)),
+    remove: [...saved].filter((id) => !picked.has(id) && !locked.has(id)),
+  };
+}
+
+/**
+ * The picks after a partial save: what's saved now, plus the changes that
+ * failed, so Save retries them. Skipped ones (read-only) are dropped.
+ */
+export function pickedAfterPartialSave(
+  savedIds: readonly string[],
+  diff: DistrictCompanyDiff,
+  failedIds: readonly string[],
+): string[] {
+  const failed = new Set(failedIds);
+  const saved = new Set(savedIds);
+  const removing = new Set(diff.remove.filter((id) => failed.has(id)));
+  return [
+    ...savedIds.filter((id) => !removing.has(id)),
+    ...diff.add.filter((id) => failed.has(id) && !saved.has(id)),
+  ];
+}
+
+/** The picked companies that saving moves here from another district. */
+export function districtCompanyMoves<
+  T extends { _id: string; salesDistrictId?: string },
+>(picked: readonly T[], districtId: string): T[] {
+  return picked.filter(
+    (company) =>
+      !!company.salesDistrictId && company.salesDistrictId !== districtId,
+  );
 }

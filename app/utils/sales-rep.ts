@@ -1,0 +1,214 @@
+import * as z from 'zod';
+import type {
+  PlainDataItem,
+  SalesRep,
+  SalesRepCreate,
+  SalesRepDraft,
+  SalesRepEntry,
+  SalesRepUpdate,
+  User,
+} from '#shared/types';
+
+/** A new rep's draft: active, no login yet unless `start` gives one. */
+export function emptySalesRepDraft(
+  start: Partial<SalesRepDraft> = {},
+): SalesRepDraft {
+  return {
+    active: true,
+    storefront: false,
+    email: '',
+    firstName: '',
+    lastName: '',
+    phone: '',
+    apiUsername: '',
+    ...start,
+  };
+}
+
+/** The draft a saved rep starts from. The Sales Portal user's `_id` is its email. */
+export function salesRepDraftFrom(rep: SalesRep): SalesRepDraft {
+  const user = rep.user ?? undefined;
+  return {
+    active: rep.active,
+    storefront: !!user,
+    email: user?._id ?? '',
+    firstName: user?.firstName ?? '',
+    lastName: user?.lastName ?? '',
+    phone: user?.phone ?? '',
+    apiUsername: rep.apiUsername ?? '',
+  };
+}
+
+/**
+ * The POST body. The Sales Portal user goes only with the storefront login, the
+ * API username only when picked, and `active` only when off (the API default is
+ * on).
+ */
+export function salesRepCreateBody(
+  draft: SalesRepDraft,
+  salesOrganizationId: string,
+): SalesRepCreate {
+  const apiUsername = draft.apiUsername.trim();
+  return {
+    salesOrganizationId,
+    ...(draft.storefront && {
+      user: {
+        _id: draft.email.trim(),
+        firstName: draft.firstName.trim(),
+        lastName: draft.lastName.trim(),
+        phone: draft.phone.trim(),
+      },
+    }),
+    ...(apiUsername && { apiUsername }),
+    ...(!draft.active && { active: false }),
+  };
+}
+
+/**
+ * The PATCH body, or `null` when nothing changed. Names and phone go only for
+ * a rep with a Sales Portal user (they live on it); `apiUsername: ''` removes
+ * the Studio user; `active` goes only when it changed.
+ */
+export function salesRepUpdateBody(
+  saved: SalesRep,
+  draft: SalesRepDraft,
+): SalesRepUpdate | null {
+  const before = salesRepDraftFrom(saved);
+  const body: SalesRepUpdate = {};
+  if (saved.user) {
+    const user = {
+      firstName: draft.firstName.trim(),
+      lastName: draft.lastName.trim(),
+      phone: draft.phone.trim(),
+    };
+    const changed =
+      user.firstName !== before.firstName.trim() ||
+      user.lastName !== before.lastName.trim() ||
+      user.phone !== before.phone.trim();
+    if (changed) body.user = user;
+  }
+  const apiUsername = draft.apiUsername.trim();
+  if (apiUsername !== before.apiUsername.trim()) body.apiUsername = apiUsername;
+  if (draft.active !== before.active) body.active = draft.active;
+  return Object.keys(body).length ? body : null;
+}
+
+/** Whether Save has anything to send for the entry. */
+export function isSalesRepEntryDirty(entry: SalesRepEntry): boolean {
+  if (!entry.saved) return true;
+  if (entry.markedForDeletion) return true;
+  return salesRepUpdateBody(entry.saved, entry.draft) !== null;
+}
+
+export interface SalesRepSavePlan {
+  deletes: SalesRepEntry[];
+  creates: SalesRepEntry[];
+  updates: SalesRepEntry[];
+}
+
+/** What Save sends, in table order: deletes, creates (drafts) and updates (changed reps). */
+export function salesRepSavePlan(entries: SalesRepEntry[]): SalesRepSavePlan {
+  const plan: SalesRepSavePlan = { deletes: [], creates: [], updates: [] };
+  for (const entry of entries) {
+    if (!entry.saved) plan.creates.push(entry);
+    else if (entry.markedForDeletion) plan.deletes.push(entry);
+    else if (isSalesRepEntryDirty(entry)) plan.updates.push(entry);
+  }
+  return plan;
+}
+
+/** A draft nobody filled in: Back drops it again. */
+export function isEmptySalesRepDraft(draft: SalesRepDraft): boolean {
+  return [
+    draft.firstName,
+    draft.lastName,
+    draft.email,
+    draft.phone,
+    draft.apiUsername,
+  ].every((value) => !value.trim());
+}
+
+/** The API refuses a rep with neither a storefront login nor a Studio user. */
+export function salesRepHasLogin(draft: SalesRepDraft): boolean {
+  return draft.storefront || !!draft.apiUsername.trim();
+}
+
+export type SalesRepDraftIssue =
+  | { path: 'firstName' | 'lastName'; code: 'required' }
+  | { path: 'email'; code: 'required' | 'invalid' }
+  | { path: 'logins'; code: 'none' };
+
+/**
+ * What keeps a draft from saving. Names count only with a storefront login
+ * (they live on its user), the email only on a new rep (it can't change after
+ * create), and every rep needs a login.
+ */
+export function salesRepDraftIssues(
+  draft: SalesRepDraft,
+  { isNew }: { isNew: boolean },
+): SalesRepDraftIssue[] {
+  const issues: SalesRepDraftIssue[] = [];
+  if (draft.storefront) {
+    if (!draft.firstName.trim()) {
+      issues.push({ path: 'firstName', code: 'required' });
+    }
+    if (!draft.lastName.trim()) {
+      issues.push({ path: 'lastName', code: 'required' });
+    }
+    if (isNew) {
+      const email = draft.email.trim();
+      if (!email) issues.push({ path: 'email', code: 'required' });
+      else if (!z.email().safeParse(email).success) {
+        issues.push({ path: 'email', code: 'invalid' });
+      }
+    }
+  }
+  if (!salesRepHasLogin(draft)) issues.push({ path: 'logins', code: 'none' });
+  return issues;
+}
+
+/**
+ * The Studio users a rep can pick: personal users that no other rep has. The
+ * rep's own stays, whatever it is, or the next save would drop it.
+ */
+export function salesRepStudioUsers(
+  users: User[],
+  taken: Set<string>,
+  own: string,
+): User[] {
+  return users.filter(
+    (user) =>
+      user._id === own || (user.apiUserType !== 'api' && !taken.has(user._id)),
+  );
+}
+
+/**
+ * The Studio picker's options for one rep: personal users no other rep has,
+ * in another organisation (`takenElsewhere`) or among `entries` (drafts
+ * included; a rep marked for deletion frees its user). The rep's own saved
+ * user stays even when it's gone from the list, or the next save would drop
+ * it — unless another entry's draft has taken it since.
+ */
+export function salesRepStudioOptions(
+  users: User[],
+  takenElsewhere: Set<string>,
+  entry: SalesRepEntry,
+  entries: SalesRepEntry[],
+  label: (user: User) => string,
+): PlainDataItem[] {
+  const taken = new Set(takenElsewhere);
+  for (const other of entries) {
+    if (other.key === entry.key || other.markedForDeletion) continue;
+    if (other.draft.apiUsername) taken.add(other.draft.apiUsername);
+  }
+  const saved = entry.saved?.apiUsername ?? '';
+  const own = saved && !taken.has(saved) ? saved : '';
+  const options = salesRepStudioUsers(users, taken, own).map((user) => ({
+    label: label(user),
+    value: user._id,
+  }));
+  if (own && !options.some((option) => option.value === own)) {
+    options.push({ label: own, value: own });
+  }
+  return options;
+}

@@ -197,6 +197,18 @@ export default defineConfig({
                 text: 'useSalesDistrictDelete',
                 link: '/composables/useSalesDistrictDelete.md',
               },
+              {
+                text: 'useCompanySales',
+                link: '/composables/useCompanySales.md',
+              },
+              {
+                text: 'useSalesOrganizationReps',
+                link: '/composables/useSalesOrganizationReps.md',
+              },
+              {
+                text: 'useSalesRepStudioUsers',
+                link: '/composables/useSalesRepStudioUsers.md',
+              },
             ],
           },
           {
@@ -718,6 +730,10 @@ export default defineConfig({
                 link: '/components/content/ContentAddressForm.md',
               },
               {
+                text: 'ContentChangelog',
+                link: '/components/content/ContentChangelog.md',
+              },
+              {
                 text: 'ContentDataList',
                 link: '/components/content/ContentDataList.md',
               },
@@ -955,6 +971,40 @@ export default defineConfig({
                 text: 'CompanyPriceListAddDialog',
                 link: '/components/company/CompanyPriceListAddDialog.md',
               },
+              {
+                text: 'CompanySalesOrganizationCard',
+                link: '/components/company/CompanySalesOrganizationCard.md',
+              },
+              {
+                text: 'CompanyBulkDistrict',
+                link: '/components/company/CompanyBulkDistrict.md',
+              },
+            ],
+          },
+          {
+            text: 'Sales organisation',
+            collapsed: true,
+            items: [
+              {
+                text: 'SalesOrganizationTypeBadge',
+                link: '/components/sales-organization/SalesOrganizationTypeBadge.md',
+              },
+              {
+                text: 'SalesOrganizationDialogDelete',
+                link: '/components/sales-organization/SalesOrganizationDialogDelete.md',
+              },
+              {
+                text: 'SalesOrganizationDialogDeactivate',
+                link: '/components/sales-organization/SalesOrganizationDialogDeactivate.md',
+              },
+              {
+                text: 'SalesOrganizationRepDialogRemove',
+                link: '/components/sales-organization/SalesOrganizationRepDialogRemove.md',
+              },
+              {
+                text: 'SalesOrganizationRepEdit',
+                link: '/components/sales-organization/SalesOrganizationRepEdit.md',
+              },
             ],
           },
           {
@@ -1081,10 +1131,6 @@ export default defineConfig({
               {
                 text: 'QuotationMessageCompose',
                 link: '/components/quotation/QuotationMessageCompose.md',
-              },
-              {
-                text: 'QuotationChangelog',
-                link: '/components/quotation/QuotationChangelog.md',
               },
             ],
           },
