@@ -29,7 +29,9 @@ import type {
   SalesOrganizationSummary,
   SalesOrganizationUpdate,
   SalesRep,
+  SalesRepCreate,
   SalesRepQuery,
+  SalesRepUpdate,
   SalesCoverage,
 } from '#shared/types';
 import { buildQueryObject } from '#shared/utils/api-query';
@@ -38,8 +40,7 @@ import type { RepoFetchOptions } from './entity-base';
 import type { NitroFetchRequest, $Fetch } from 'nitropack';
 
 const BASE_ENDPOINT = '/wholesale';
-// Sales reps get a registry entry once they have pages of their own.
-const SALES_REP_ENDPOINT = `${BASE_ENDPOINT}/sales-reps`;
+const SALES_REP_ENDPOINT = ENTITIES.sales_rep.endpoint;
 
 /**
  * Repository for managing customer company operations
@@ -74,6 +75,11 @@ export function customerRepo(fetch: $Fetch<unknown, NitroFetchRequest>) {
     SalesOrganizationCreate,
     SalesOrganizationUpdate
   >(ENTITIES.sales_organisation, fetch);
+
+  const salesRepRepo = repo.entity<SalesRep, SalesRepCreate, SalesRepUpdate>(
+    ENTITIES.sales_rep,
+    fetch,
+  );
 
   return {
     company: {
@@ -253,6 +259,9 @@ export function customerRepo(fetch: $Fetch<unknown, NitroFetchRequest>) {
       }),
     },
     salesRep: {
+      // DELETE also removes the rep's grants, and its login unless the person
+      // is an active buyer.
+      ...salesRepRepo,
       async query(
         body: SalesRepQuery = {},
         fetchOptions?: RepoFetchOptions,

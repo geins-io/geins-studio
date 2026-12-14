@@ -201,6 +201,10 @@ export default defineConfig({
                 text: 'useCompanySales',
                 link: '/composables/useCompanySales.md',
               },
+              {
+                text: 'useSalesOrganizationReps',
+                link: '/composables/useSalesOrganizationReps.md',
+              },
             ],
           },
           {
@@ -988,6 +992,10 @@ export default defineConfig({
               {
                 text: 'SalesOrganizationDialogDeactivate',
                 link: '/components/sales-organization/SalesOrganizationDialogDeactivate.md',
+              },
+              {
+                text: 'SalesOrganizationRepDialogRemove',
+                link: '/components/sales-organization/SalesOrganizationRepDialogRemove.md',
               },
             ],
           },

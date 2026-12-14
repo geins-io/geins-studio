@@ -1,19 +1,41 @@
 <script setup lang="ts">
 import { toTypedSchema } from '@vee-validate/zod';
 import * as z from 'zod';
-import type {
-  ChangelogEntry,
-  PlainDataItem,
-  SalesOrganization,
-  SalesOrganizationBase,
-  SalesOrganizationCreate,
-  SalesGrant,
-  SalesOrganizationDeleteCheck,
-  SalesOrganizationType,
-  SalesOrganizationUpdate,
-  SchemaFormFieldOption,
+import {
+  TableMode,
+  type ChangelogEntry,
+  type PlainDataItem,
+  type SalesOrganization,
+  type SalesOrganizationBase,
+  type SalesOrganizationCreate,
+  type SalesGrant,
+  type SalesOrganizationDeleteCheck,
+  type SalesOrganizationType,
+  type SalesOrganizationUpdate,
+  type SalesRepEntry,
+  type SalesRepRow,
+  type SchemaFormFieldOption,
 } from '#shared/types';
 import { ENTITIES, entityEditUrl } from '#shared/utils/entities';
+import type { ColumnDef, Table } from '@tanstack/vue-table';
+import type { VNode } from 'vue';
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  LucideBuilding2,
+  LucideMoreHorizontal,
+  LucideTrash,
+  LucideUserRound,
+  StatusBadge,
+  Tag,
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '#components';
 
 const scope = 'pages/customers/sales-organisations/[id].vue';
 const { t } = useI18n();
@@ -95,8 +117,15 @@ const formValuesFrom = (
 // Display-only response data (grants, isDefault, dates).
 const organization = ref<SalesOrganization>();
 
-const tabs = [t('general'), t('changelog.tab_title')];
-const changelogTab = 1;
+const tabs = [t('general'), t('sales_rep', 2), t('changelog.tab_title')];
+const salesRepsTab = 1;
+const changelogTab = 2;
+
+// Saved with the page's Save, so drafts and removals count as unsaved changes
+// until then. The getter runs only after setup.
+const salesReps = useSalesOrganizationReps({
+  salesOrganizationId: () => entityId.value,
+});
 
 const {
   entityKey,
@@ -135,6 +164,7 @@ const {
   validationSchema: formSchema,
   initialEntityData: entityBase,
   initialUpdateData: toDraft(entityBase),
+  externalChanges: salesReps.hasChanges,
   getInitialFormValues: (data) => formValuesFrom(data),
   reshapeEntityData: (entity) => toDraft(entity),
   parseEntityData: (entity) => {
@@ -276,6 +306,8 @@ const fetchCounts = async () => {
 };
 
 // ACTIONS
+// The organisation first, then its reps. A rep call that fails keeps its
+// change, so Save stays enabled for a retry.
 const handleSave = async () => {
   const { valid } = await form.validate();
   if (!valid) return;
@@ -283,7 +315,16 @@ const handleSave = async () => {
     await updateEntity();
   } catch (err) {
     geinsLogError('failed to save sales organisation:', err);
+    return;
   }
+  if (!salesReps.hasChanges.value) return;
+  loading.value = true;
+  try {
+    await salesReps.save();
+  } finally {
+    loading.value = false;
+  }
+  await Promise.all([salesReps.load(), fetchCounts()]);
 };
 
 const handleCreate = async () => {
@@ -334,6 +375,201 @@ const deleteCheck = computed<SalesOrganizationDeleteCheck>(() =>
 const deactivateInstead = () => {
   deleteDialogOpen.value = false;
   deactivateDialogOpen.value = true;
+};
+
+// SALES REPS
+const salesRepName = (entry: SalesRepEntry) =>
+  fullName(entry.draft) ||
+  entry.saved?.displayName ||
+  entry.draft.email.trim() ||
+  t('new_entity', { entityKey: 'sales_rep' });
+
+// The organisation's districts first, then the rep's own: a rep can act for
+// every company in both.
+const salesRepRows = computed<SalesRepRow[]>(() => {
+  const organizationIds = (organization.value?.districts ?? []).map(
+    (district) => district._id,
+  );
+  const districtName = (id: string) => districtNames.value.get(id) ?? id;
+  return salesReps.visibleEntries.value.map((entry) => ({
+    key: entry.key,
+    name: salesRepName(entry),
+    districts: [
+      ...organizationIds.map((districtId) => ({
+        districtId,
+        name: districtName(districtId),
+        fromOrganization: true,
+      })),
+      ...(entry.saved?.districts ?? [])
+        .filter((district) => !organizationIds.includes(district._id))
+        .map((district) => ({
+          districtId: district._id,
+          name: districtName(district._id),
+          fromOrganization: false,
+        })),
+    ],
+    active: entry.draft.active,
+    draft: !entry.saved,
+  }));
+});
+
+const { getBasicHeaderStyle, getBasicCellStyle } = useColumns<SalesRepRow>();
+const salesRepHeader =
+  (title: string) =>
+  ({ table }: { table: Table<SalesRepRow> }) =>
+    h('div', { class: cn(getBasicHeaderStyle(table), 'px-3 sm:px-3') }, title);
+const fixedSalesRepColumnSize = (size: number) => ({
+  size,
+  minSize: size,
+  maxSize: size,
+});
+const withTooltip = (trigger: VNode, content: string) =>
+  h(TooltipProvider, { delayDuration: 100 }, () =>
+    h(Tooltip, null, () => [
+      h(TooltipTrigger, { asChild: true }, () => trigger),
+      h(TooltipContent, null, () => content),
+    ]),
+  );
+
+const salesRepColumns = computed<ColumnDef<SalesRepRow>[]>(() => [
+  {
+    id: 'name',
+    ...fixedSalesRepColumnSize(0),
+    header: salesRepHeader(t('name')),
+    cell: ({ table, row }) =>
+      h(
+        'div',
+        { class: getBasicCellStyle(table) },
+        h('span', { class: 'truncate font-medium' }, row.original.name),
+      ),
+  },
+  {
+    id: 'districts',
+    ...fixedSalesRepColumnSize(280),
+    header: salesRepHeader(t('district', 2)),
+    cell: ({ table, row }) =>
+      h(
+        'div',
+        {
+          // Wraps, so a rep's own districts aren't cut off behind the organisation's.
+          class: cn(
+            getBasicCellStyle(table),
+            'h-auto min-h-8 flex-wrap gap-1 overflow-visible py-1.5 whitespace-normal sm:h-auto sm:min-h-10',
+          ),
+        },
+        row.original.districts.length
+          ? row.original.districts.map((district) => {
+              const tag = h(
+                Tag,
+                {
+                  key: district.districtId,
+                  size: 'sm',
+                  // Focusable only where it has a tooltip.
+                  ...(district.fromOrganization && { tabindex: 0 }),
+                },
+                () => [
+                  district.fromOrganization &&
+                    h(LucideBuilding2, {
+                      class: 'text-muted-foreground size-3',
+                    }),
+                  district.name,
+                ],
+              );
+              return district.fromOrganization
+                ? withTooltip(
+                    tag,
+                    t('sales_organisations.district_from_organisation'),
+                  )
+                : tag;
+            })
+          : h('span', { class: 'text-muted-foreground' }, '–'),
+      ),
+  },
+  {
+    id: 'status',
+    ...fixedSalesRepColumnSize(110),
+    header: salesRepHeader(t('status')),
+    cell: ({ table, row }) =>
+      h(
+        'div',
+        { class: getBasicCellStyle(table) },
+        row.original.draft
+          ? withTooltip(
+              h(
+                'span',
+                { tabindex: 0, class: 'inline-flex' },
+                h(StatusBadge, { status: 'draft', label: t('draft') }),
+              ),
+              t('sales_organisations.rep_draft_tooltip'),
+            )
+          : h(StatusBadge, { status: row.original.active }),
+      ),
+  },
+  {
+    id: 'actions',
+    ...fixedSalesRepColumnSize(49),
+    enableHiding: false,
+    enableSorting: false,
+    header: ({ table }) => h('div', { class: getBasicHeaderStyle(table) }),
+    cell: ({ table, row }) =>
+      h(
+        'div',
+        { class: cn(getBasicCellStyle(table), 'justify-center px-2.5') },
+        h(DropdownMenu, null, () => [
+          h(DropdownMenuTrigger, { asChild: true }, () =>
+            h(
+              Button,
+              {
+                class: 'size-6 p-1 sm:size-7',
+                size: 'xs',
+                variant: 'outline',
+                'aria-label': t('actions'),
+              },
+              () => h(LucideMoreHorizontal, { class: 'size-3.5' }),
+            ),
+          ),
+          h(DropdownMenuContent, { align: 'end' }, () => [
+            h(
+              DropdownMenuItem,
+              { onClick: () => removeSalesRep(row.original) },
+              () => [
+                h(LucideTrash, { class: 'mr-2 size-4' }),
+                h('span', t('remove_entity', { entityKey: 'sales_rep' })),
+              ],
+            ),
+          ]),
+        ]),
+      ),
+  },
+]);
+
+const salesRepsDescription = computed(() =>
+  organization.value?.type === 'internal'
+    ? t('sales_organisations.sales_reps_description_internal')
+    : t('sales_organisations.sales_reps_description_external', {
+        name: organization.value?.name ?? '',
+      }),
+);
+const salesRepsEmptyDescription = computed(() =>
+  organization.value?.type === 'internal'
+    ? t('sales_organisations.sales_reps_empty_internal')
+    : t('sales_organisations.sales_reps_empty_external'),
+);
+
+// A draft goes at once. A saved rep asks first and is hidden until Save
+// deletes it, so leaving without saving brings it back.
+const removingSalesRep = ref<SalesRepRow>();
+const removeSalesRepDialogOpen = ref(false);
+const removeSalesRep = (row: SalesRepRow) => {
+  if (row.draft) return salesReps.removeDraft(row.key);
+  removingSalesRep.value = row;
+  removeSalesRepDialogOpen.value = true;
+};
+const confirmRemoveSalesRep = () => {
+  if (removingSalesRep.value) {
+    salesReps.markForDeletion(removingSalesRep.value.key);
+  }
+  removeSalesRepDialogOpen.value = false;
 };
 
 // CHANGELOG
@@ -502,7 +738,7 @@ if (!createMode.value) {
       data.value,
     );
     await parseAndSaveData(entity);
-    await fetchCounts();
+    await Promise.all([fetchCounts(), salesReps.load()]);
   });
 }
 </script>
@@ -522,6 +758,11 @@ if (!createMode.value) {
     :loading="deleting"
     @confirm="confirmDelete"
     @deactivate="deactivateInstead"
+  />
+  <SalesOrganizationRepDialogRemove
+    v-model:open="removeSalesRepDialogOpen"
+    :name="removingSalesRep?.name ?? ''"
+    @confirm="confirmRemoveSalesRep"
   />
   <SalesOrganizationDialogDeactivate
     v-model:open="deactivateDialogOpen"
@@ -723,6 +964,32 @@ if (!createMode.value) {
                 {{ $t('create_entity', { entityKey }) }}
               </Button>
             </div>
+          </ContentEditMainContent>
+        </KeepAlive>
+        <KeepAlive>
+          <ContentEditMainContent
+            v-if="currentTab === salesRepsTab && !createMode"
+            :key="`tab-${currentTab}`"
+          >
+            <ContentEditCard
+              :create-mode="false"
+              :title="$t('sales_rep', 2)"
+              :description="salesRepsDescription"
+            >
+              <TableView
+                :mode="TableMode.Simple"
+                entity-key="sales_rep"
+                id-column="key"
+                :columns="salesRepColumns"
+                :data="salesRepRows"
+                :loading="salesReps.loading.value"
+                :error="salesReps.error.value"
+                :on-retry="salesReps.load"
+                :empty-icon="LucideUserRound"
+                :empty-description="salesRepsEmptyDescription"
+                :pinned-state="null"
+              />
+            </ContentEditCard>
           </ContentEditMainContent>
         </KeepAlive>
         <KeepAlive>
