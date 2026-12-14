@@ -816,7 +816,17 @@
     "delete_last_internal_description": "{name} is your last internal sales team. Once it's deleted, you have none until you create another.",
     "deactivate_title": "Deactivate {name}?",
     "deactivate_description": "Its sales reps can't sign in as sales reps until you activate it again. Its districts and companies are kept, and past orders and quotations keep it as their sales organisation.",
-    "deactivate_default_description": "It's your default team, so your next oldest active internal team becomes the default."
+    "deactivate_default_description": "It's your default team, so your next oldest active internal team becomes the default.",
+    "sales_reps_description_internal": "People in your own organisation who sell to your customers.",
+    "sales_reps_description_external": "People at {name} who sell to your customers.",
+    "sales_reps_empty_internal": "Add the people in your organisation who sell to your customers.",
+    "sales_reps_empty_external": "Add the people who sell for this organisation.",
+    "district_from_organisation": "From the organisation",
+    "rep_draft_tooltip": "Not saved yet. Save the sales organisation to add this rep.",
+    "remove_rep_title": "Remove {name}?",
+    "remove_rep_description": "{name} loses access to their customers. Past orders and quotations still show {name} as their sales rep.",
+    "remove_rep_login": "If they're also an active buyer, they keep their storefront login, but no longer as a sales rep. Otherwise their storefront login is removed.",
+    "remove_rep_on_save": "The rep is removed when you save the sales organisation."
   },
   "districts": {
     "list_description": "Group your companies the way you sell. A company is in at most one district, and a sales rep with a district can act for every company in it.",

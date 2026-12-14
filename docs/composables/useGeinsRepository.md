@@ -239,9 +239,13 @@ function assign(id: string): Promise<void>;
 
 #### `salesRep`
 
-`customerApi.salesRep`
+`customerApi.salesRep` — `ENTITIES.sales_rep`, so create, update and delete carry `errorContext` for the global error toast. DELETE also removes the rep's grants, and its storefront login unless the person is an active buyer too.
 
 ```ts
+function create(data: SalesRepCreate): Promise<SalesRep>;
+// PATCH: send `active` only when it changes; `apiUsername: ''` removes the Studio user
+function update(id: string, data: SalesRepUpdate): Promise<SalesRep>;
+function delete(id: string): Promise<void>;
 // POST /wholesale/sales-reps/query — one page (pageSize at most 1000)
 function query(
   body?: SalesRepQuery,

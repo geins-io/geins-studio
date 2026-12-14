@@ -816,7 +816,17 @@
     "delete_last_internal_description": "{name} är ditt sista interna säljteam. När det är borttaget har du inget förrän du skapar ett nytt.",
     "deactivate_title": "Inaktivera {name}?",
     "deactivate_description": "Dess säljare kan inte logga in som säljare förrän du aktiverar den igen. Dess distrikt och företag finns kvar, och tidigare ordrar och offerter behåller den som säljorganisation.",
-    "deactivate_default_description": "Det är ditt standardteam, så ditt näst äldsta aktiva interna team blir standard."
+    "deactivate_default_description": "Det är ditt standardteam, så ditt näst äldsta aktiva interna team blir standard.",
+    "sales_reps_description_internal": "Personer i din egen organisation som säljer till dina kunder.",
+    "sales_reps_description_external": "Personer på {name} som säljer till dina kunder.",
+    "sales_reps_empty_internal": "Lägg till personerna i din organisation som säljer till dina kunder.",
+    "sales_reps_empty_external": "Lägg till personerna som säljer åt den här organisationen.",
+    "district_from_organisation": "Från organisationen",
+    "rep_draft_tooltip": "Inte sparad än. Spara säljorganisationen för att lägga till säljaren.",
+    "remove_rep_title": "Ta bort {name}?",
+    "remove_rep_description": "{name} förlorar åtkomsten till sina kunder. Tidigare ordrar och offerter visar fortfarande {name} som säljare.",
+    "remove_rep_login": "Om personen också är en aktiv köpare behåller hen sin inloggning till butiken, men inte längre som säljare. Annars tas inloggningen till butiken bort.",
+    "remove_rep_on_save": "Säljaren tas bort när du sparar säljorganisationen."
   },
   "districts": {
     "list_description": "Gruppera dina företag så som ni säljer. Ett företag ligger i högst ett distrikt, och en säljare med ett distrikt kan agera för alla företag i det.",

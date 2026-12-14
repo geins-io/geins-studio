@@ -70,6 +70,8 @@ export const ENTITIES = defineEntities({
     route: 'customers/districts',
   },
   buyer: { endpoint: '/wholesale/buyer' },
+  // Edited inside the sales organisation page, so no route of its own.
+  sales_rep: { endpoint: '/wholesale/sales-reps' },
   user: { endpoint: '/user', route: 'account/user' },
   profile: { route: 'account/profile' },
   workflow: {
