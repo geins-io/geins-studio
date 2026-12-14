@@ -234,7 +234,7 @@ Components in `app/components/` are classified as **domain** or **infrastructure
 - **Filter kit**: definitions (`ListFilterDefinition`) → `useListFilters` over `useListQuery().filters` (URL via `listFilterRouteParams`) or a local ref (client mode, `matchesListFilters`). Render `ListFilterBar` in `TableView`'s `#toolbar` slot plus `ListFilterSheet`; wire `@clear-filters="listFilters.clearAll"`. Pinned popovers apply live, the sheet stages until "Apply filters". Map the list's filter shape to the adapter in the fetcher (`resolveListDateRange` at send time). See [Adding filters to a list](docs/concepts/list-queries.md#adding-filters-to-a-list).
 - **Column type inference**: `useColumns.getColumns()` infers from field names (date → formatter, price → currency, image → thumbnail, product → product cell). Override via `columnTypes`.
 - **Editable columns**: Use `columnTypes` with `'editable-number'`, `'editable-string'`, `'editable-currency'`, `'editable-percentage'`.
-- **Custom columns**: Use `useColumns` (`getColumns` + `orderAndFilterColumns` + `extendColumns`), not manual column defs. Use `excludeColumns` + `extendColumns` for custom cell rendering.
+- **Custom columns**: Use `useColumns` (`getColumns` + `orderAndFilterColumns` + `extendColumns`), not manual column defs. Use `excludeColumns` + `extendColumns` for custom cell rendering. List pages that spread API objects into rows set `defaultColumns` so fields the API ships before Studio builds them start hidden.
 - **`TableCellActions`**: Default `availableActions`: `['edit', 'copy', 'delete']`. `disabledActions` accepts static array or per-row callback.
 - **useSkeleton**: Use `:loading="loading && rows.length === 0"` to avoid duplicate key warnings when re-fetching.
 

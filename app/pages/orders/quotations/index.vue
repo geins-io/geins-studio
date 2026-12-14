@@ -5,7 +5,6 @@ import type {
   QuotationBatchQueryResult,
   ColumnOptions,
   ListFilterDefinition,
-  StringKeyOf,
 } from '#shared/types';
 import { ENTITIES, entityNewUrl, entityEditUrl } from '#shared/utils/entities';
 import { matchesListFilters } from '#shared/utils/list-filter';
@@ -20,7 +19,7 @@ import {
   withoutLinkedRevisionDrafts,
 } from '#shared/utils/quotation';
 import { useToast } from '@/components/ui/toast/use-toast';
-import type { ColumnDef, VisibilityState } from '@tanstack/vue-table';
+import type { ColumnDef } from '@tanstack/vue-table';
 import { NuxtLink } from '#components';
 
 type Entity = Quotation;
@@ -42,7 +41,6 @@ const entityKey = ENTITIES.quotation.key;
 const newEntityUrl = entityNewUrl(entityKey);
 const loading = ref(true);
 const columns = ref<ColumnDef<EntityList>[]>([]);
-const visibilityState = ref<VisibilityState>({});
 
 const fetchError = ref(false);
 
@@ -213,6 +211,21 @@ onMounted(() => {
       'revisionDraft',
       'sales',
     ],
+    defaultColumns: [
+      'name',
+      'quotationNumber',
+      'status',
+      'company',
+      'owner',
+      'buyer',
+      'products',
+      'sum',
+      'version',
+      'dateModified',
+      'dateSent',
+      'expirationDate',
+      'dateCreated',
+    ],
   };
   // GET AND SET COLUMNS
   columns.value = getColumns(dataList.value, columnOptions);
@@ -277,18 +290,6 @@ onMounted(() => {
   );
   loading.value = false;
 });
-
-// SET COLUMN VISIBILITY STATE
-const { getVisibilityState } = useTable<EntityList>();
-const hiddenColumns: StringKeyOf<EntityList>[] = [
-  '_id',
-  'currency',
-  'channel',
-  'orderId',
-  'terms',
-  'requireConfirmation',
-];
-visibilityState.value = getVisibilityState(hiddenColumns);
 
 const { toast } = useToast();
 const deleteQuotation = async (
@@ -360,8 +361,7 @@ const searchableFields: Array<keyof EntityList> = [
       :entity-key="entityKey"
       :columns="columns"
       :data="filteredList"
-      :init-visibility-state="visibilityState"
-      :columns-version="2"
+      :columns-version="3"
       :searchable-fields="searchableFields"
       :filtered="hasSalesFilters"
       :error="fetchError"

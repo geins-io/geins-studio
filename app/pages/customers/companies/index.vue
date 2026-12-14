@@ -3,7 +3,6 @@ import type {
   BulkAction,
   BulkRunResult,
   ColumnOptions,
-  StringKeyOf,
   CustomerCompanyList,
   CustomerCompanyListFilters,
   ListFilterDefinition,
@@ -18,7 +17,7 @@ import {
   districtPlacementCall,
   toItems,
 } from '#shared/utils/sales-district';
-import type { ColumnDef, VisibilityState } from '@tanstack/vue-table';
+import type { ColumnDef } from '@tanstack/vue-table';
 type Entity = CustomerCompany;
 type EntityList = CustomerCompanyList;
 
@@ -36,7 +35,6 @@ const entityKey = ENTITIES.company.key;
 const newEntityUrl = entityNewUrl(entityKey);
 const loading = ref(true);
 const columns = ref<ColumnDef<EntityList>[]>([]);
-const visibilityState = ref<VisibilityState>({});
 
 const fetchError = ref(false);
 const route = useRoute();
@@ -160,7 +158,28 @@ onMounted(() => {
       limitedProductAccess: t('customers.product_access_restricted_label'),
       salesDistrict: t('district'),
     },
-    excludeColumns: ['meta', 'addresses', 'tags', 'salesDistrictId'],
+    excludeColumns: [
+      'meta',
+      'addresses',
+      'tags',
+      'creditLimit',
+      'creditLimitCurrency',
+      // Raw IDs: the list shows names instead
+      'salesDistrictId',
+      'salesOrganizationId',
+    ],
+    defaultColumns: [
+      '_id',
+      'name',
+      'salesDistrict',
+      'active',
+      'vatNumber',
+      'channels',
+      'companyGroups',
+      'salesReps',
+      'buyers',
+      'priceLists',
+    ],
   };
   // GET AND SET COLUMNS
 
@@ -179,17 +198,8 @@ onMounted(() => {
     ['edit', 'delete'],
   );
 
-  // SET COLUMN VISIBILITY STATE
   loading.value = false;
 });
-
-const { getVisibilityState } = useTable<EntityList>();
-const hiddenColumns: StringKeyOf<EntityList>[] = [
-  'externalId',
-  'exVat',
-  'limitedProductAccess',
-];
-visibilityState.value = getVisibilityState(hiddenColumns);
 
 const deleteDialogOpen = ref(false);
 const deleting = ref(false);
@@ -354,11 +364,10 @@ async function onBulkDone(result: BulkRunResult) {
       :loading="loading"
       :entity-key="entityKey"
       :columns="columns"
-      :columns-version="1"
+      :columns-version="2"
       :data="filteredList"
       :selected-ids="selectedIds"
       :filtered="listFilters.totalActive.value > 0"
-      :init-visibility-state="visibilityState"
       :searchable-fields="searchableFields"
       :error="fetchError"
       :on-retry="refresh"
