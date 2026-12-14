@@ -52,6 +52,8 @@ export interface CustomerCompany extends ResponseEntity<CustomerCompanyBase> {
   salesReps: CustomerSalesRep[];
   addresses: Address[];
   priceLists: CustomerPriceList[];
+  creditLimit?: number | null;
+  creditLimitCurrency?: string;
   /** The district the company is placed in. Empty for none. */
   salesDistrictId?: string;
   /** The sales organisation this company is (its `accountId`), not who sells to it. Empty for none. */

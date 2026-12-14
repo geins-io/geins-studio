@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.9.1 - 2026-12-14
+
+### 🐛 Bug Fixes
+
+- Companies — the list no longer shows credit limit, sales district ID and sales organization ID columns ([#565](https://github.com/geins-io/geins-studio/pull/565))
+- Lists — other fields the API adds before Studio supports them start hidden on the companies, quotations, price lists and channels lists, and can be turned on from Column options. Saved column options on these four lists reset once to the new defaults ([#565](https://github.com/geins-io/geins-studio/pull/565))
+
+### ❤️ Contributors
+
+- Olivia Axelsson ([@olivia-geins](https://github.com/olivia-geins))
+
 ## v0.9.0 - 2026-11-20
 
 ### 🚀 Enhancements
