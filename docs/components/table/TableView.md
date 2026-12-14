@@ -358,6 +358,10 @@ initVisibilityState?: VisibilityState
 
 Initial column visibility map. In `Advanced` mode the per-user cookie replaces it once saved — and it is saved on the first visit, so changing a default here only reaches users who haven't opened the list yet. Bump [`columnsVersion`](#columnsversion) along with it.
 
+#### Default-hidden columns
+
+A column with `meta.defaultHidden` (one left out of `getColumns`' [`defaultColumns`](/composables/useColumns#defaultcolumns)) starts hidden when the visibility state has no entry for it. That covers a saved cookie from before the field existed, where TanStack would otherwise show the missing column. A saved choice wins: a user who turned the column on keeps it.
+
 ### `columnsVersion`
 
 ```ts

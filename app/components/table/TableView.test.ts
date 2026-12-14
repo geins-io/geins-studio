@@ -214,6 +214,23 @@ describe('TableView — saved columns', () => {
     expect(names(wrapper)).toEqual(['b', 'a', 'c']);
     expect(tableOf(wrapper).getState().columnOrder).toEqual([]);
   });
+
+  const defaultHiddenColumns: ColumnDef<Row>[] = columns.map((column) => ({
+    ...column,
+    meta: { type: 'default', defaultHidden: true },
+  }));
+
+  it('hides a defaultHidden column that saved columns from before it lack', async () => {
+    setCookie('geins-cols', { _id: false });
+    const wrapper = await mountAdvanced({ columns: defaultHiddenColumns });
+    expect(names(wrapper)).toEqual([]);
+  });
+
+  it('shows a defaultHidden column the user turned on', async () => {
+    setCookie('geins-cols', { name: true });
+    const wrapper = await mountAdvanced({ columns: defaultHiddenColumns });
+    expect(names(wrapper)).toEqual(['b', 'a', 'c']);
+  });
 });
 
 describe('TableView — server mode selection', () => {

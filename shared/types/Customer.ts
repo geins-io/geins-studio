@@ -45,6 +45,10 @@ export interface CustomerCompany extends ResponseEntity<CustomerCompanyBase> {
   salesReps: CustomerSalesRep[];
   addresses: Address[];
   priceLists: CustomerPriceList[];
+  creditLimit?: number | null;
+  creditLimitCurrency?: string;
+  salesDistrictId?: string;
+  salesOrganizationId?: string;
 }
 
 export type CustomerCompanyFieldsFilter =

@@ -443,6 +443,8 @@ export interface QuotationList extends Omit<
   sum: Price;
   expirationDate: string;
   dateCreated: string;
+  dateModified: string;
+  dateSent: string;
   channel: string;
   owner: string;
   buyer: string;
