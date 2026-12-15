@@ -29,6 +29,7 @@ import {
   ENTITIES,
   NEW_ENTITY_URL_SEGMENT,
   entityEditUrl,
+  entityNewUrl,
 } from '#shared/utils/entities';
 import {
   getFreeCompanyPriceListSlots,
@@ -236,6 +237,9 @@ const {
 });
 // Set by a watch in the sales section, once the entity edit refs exist.
 const salesRepsHaveChanges = ref(false);
+// A company can be linked to one organisation only, so one that already is an
+// organisation can't start another. Off until the company has loaded.
+const canStartSalesOrganization = ref(false);
 
 // =====================================================================================
 // ENTITY EDIT COMPOSABLE
@@ -336,6 +340,7 @@ const {
     savedAddresses = JSON.stringify(entityDataUpdate.value.addresses);
 
     savedDistrictId.value = company.salesDistrictId || '';
+    canStartSalesOrganization.value = !company.salesOrganizationId;
     // Before the snapshot, so the reps read from their grants are the baseline.
     await Promise.all([
       validateVatNumber(company.vatNumber),
@@ -1472,6 +1477,17 @@ if (!createMode.value) {
                 <NuxtLink :to="newEntityUrl">
                   <LucidePlus class="mr-2 size-4" />
                   <span>{{ $t('new_entity', { entityKey }) }}</span>
+                </NuxtLink>
+              </DropdownMenuItem>
+              <DropdownMenuItem v-if="canStartSalesOrganization" as-child>
+                <NuxtLink
+                  :to="{
+                    path: entityNewUrl('sales_organisation'),
+                    query: { company: entityId },
+                  }"
+                >
+                  <LucidePlus class="mr-2 size-4" />
+                  <span>{{ $t('sales_organisations.new_for_company') }}</span>
                 </NuxtLink>
               </DropdownMenuItem>
               <DropdownMenuSeparator />
