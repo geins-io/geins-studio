@@ -1,4 +1,5 @@
 import type {
+  CustomerCompany,
   SalesOrganizationBase,
   SalesOrganizationDeleteCheck,
   SalesOrganizationUpdate,
@@ -36,6 +37,21 @@ export function salesOrganizationAccountId(
   return values.type === 'external' && values.linkCompany
     ? (values.accountId ?? '')
     : '';
+}
+
+/**
+ * The create form's start for "New sales organisation for this company": named
+ * after the company, External and linked to it. A company that's missing or
+ * already is an organisation (it can be linked to one only) starts a plain one.
+ */
+export function salesOrganizationFromCompany(
+  company?: Pick<
+    CustomerCompany,
+    '_id' | 'name' | 'salesOrganizationId'
+  > | null,
+): Pick<SalesOrganizationBase, 'name' | 'type' | 'accountId'> | undefined {
+  if (!company?._id || company.salesOrganizationId) return undefined;
+  return { name: company.name, type: 'external', accountId: company._id };
 }
 
 /**
