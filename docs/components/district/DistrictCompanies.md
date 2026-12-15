@@ -4,7 +4,7 @@
 
 ## Features
 
-- [`SelectorQuickAdd`](/components/selector/SelectorQuickAdd.md) over every company; each result shows its customer number and current district (or "No district"), and both are searchable
+- [`CompanyQuickAdd`](/components/company/CompanyQuickAdd.md) over every company — the shared company picker: each result shows its customer number and current district (or "No district"), marks a company that is a sales organisation with that organisation's name, and finds a company by name or customer number
 - The picked companies as rows, newest pick first: link to the company page, customer number, an Inactive badge, and × to remove
 - A company is in at most one district, so a warning names the companies that saving moves here from another district ("Moves from …" on their rows), and another names the ones left with no district
 - Read-only placements (maintained in e.g. Monitor) show a lock with the source instead of ×; a read-only district hides the quick add and every ×
@@ -45,10 +45,10 @@ The district being edited. Changing it clears the search.
 ### `companies`
 
 ```ts
-companies: CustomerCompanySummary[];
+companies: CustomerCompanyOption[];
 ```
 
-Every company with its current district — the quick add's pool ([`useSalesDistricts`](/composables/useSalesDistricts.md) `fetchCompanies`).
+Every company with its current district — the quick add's pool ([`useCompanyOptions`](/composables/useCompanyOptions.md)).
 
 ### `placed`
 

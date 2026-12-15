@@ -90,9 +90,23 @@ export interface CustomerCompanySummaryBase {
   /** Empty when the company is in no district. */
   salesDistrictId: string;
   salesDistrictName: string;
+  /** Set when the company is a sales organisation itself. */
+  salesOrganizationId?: string;
 }
 /** A row of `POST /wholesale/account/query`. */
 export type CustomerCompanySummary = ResponseEntity<CustomerCompanySummaryBase>;
+
+/** A company in a picker that places or grants companies. */
+export interface CustomerCompanyOption extends CustomerCompanySummary {
+  /** The name of the sales organisation the company is, when it's known. */
+  salesOrganizationName?: string;
+}
+
+/** What a company picker narrows on: the API's own filters, or the same applied to loaded rows. */
+export type CustomerCompanyOptionsFilter = Pick<
+  CustomerCompanyQuery,
+  'search' | 'inNoSalesDistrict'
+>;
 
 /** Body of `POST /wholesale/account/query`. */
 export interface CustomerCompanyQuery {
