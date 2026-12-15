@@ -8,6 +8,7 @@ import {
   getApiErrorTitle,
   getApiErrorDetail,
   composeErrorMessage,
+  isGeinsApiError,
 } from '../errors';
 
 describe('getErrorMessage', () => {
@@ -347,5 +348,19 @@ describe('composeErrorMessage', () => {
   it('returns undefined when both parts are empty or missing', () => {
     expect(composeErrorMessage()).toBeUndefined();
     expect(composeErrorMessage('', '   ')).toBeUndefined();
+  });
+});
+
+describe('isGeinsApiError', () => {
+  it('recognises what $geinsApi throws', () => {
+    expect(
+      isGeinsApiError({ status: 500, type: 'SERVER_ERROR', url: '/x' }),
+    ).toBe(true);
+  });
+
+  it('rejects other errors', () => {
+    expect(isGeinsApiError(new Error('boom'))).toBe(false);
+    expect(isGeinsApiError({ status: 500 })).toBe(false);
+    expect(isGeinsApiError(undefined)).toBe(false);
   });
 });

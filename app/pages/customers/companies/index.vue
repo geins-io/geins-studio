@@ -8,12 +8,17 @@ import type {
   ListFilterDefinition,
   SalesDistrict,
 } from '#shared/types';
+import {
+  SELLS_FOR_US,
+  companyListFilterQuery,
+  companyListFiltersFromQuery,
+  reachingSalesFilterValues,
+  sellsForUsValue,
+} from '#shared/utils/company-sales';
 import { ENTITIES, entityNewUrl, entityEditUrl } from '#shared/utils/entities';
 import { matchesListFilters } from '#shared/utils/list-filter';
 import {
   NO_DISTRICT,
-  districtFilterFromQuery,
-  districtFilterToQuery,
   districtPlacementCall,
   toItems,
 } from '#shared/utils/sales-district';
@@ -224,10 +229,15 @@ const searchableFields: Array<keyof EntityList> = ['_id', 'name', 'vatNumber'];
 
 const selectedIds = ref<string[]>([]);
 
-// FILTERS — client-side over the loaded list; `?district=` opens it filtered.
-const filters = ref<CustomerCompanyListFilters>({
-  district: districtFilterFromQuery(route.query.district),
-});
+// FILTERS — client-side over the loaded list. The URL holds them, so a link
+// (`?district=`, `?salesRep=`, …) opens the list filtered.
+const filters = ref<CustomerCompanyListFilters>(
+  companyListFiltersFromQuery(route.query),
+);
+// The API answers the companies of one rep or organisation at a time, so these
+// filters are single.
+const salesFilters = useCompanySalesFilters();
+const SALES_FILTER_KINDS = ['salesRep', 'salesOrganization'] as const;
 const filterDefinitions = computed<
   ListFilterDefinition<CustomerCompanyListFilters>[]
 >(() => [
@@ -244,43 +254,113 @@ const filterDefinitions = computed<
       { value: NO_DISTRICT, label: t('no_entity', { entityKey: 'district' }) },
     ],
   },
+  {
+    name: 'salesRep',
+    label: 'sales_rep',
+    kind: 'multiselect',
+    single: true,
+    icon: 'UserRound',
+    options: salesFilters.loadSalesRepOptions,
+  },
+  {
+    name: 'salesOrganization',
+    label: 'sales_organisation',
+    kind: 'multiselect',
+    single: true,
+    icon: 'Building2',
+    options: salesFilters.loadSalesOrganizationOptions,
+  },
+  {
+    name: 'sellsForUs',
+    label: 'customers.sells_for_us',
+    kind: 'multiselect',
+    single: true,
+    icon: 'Handshake',
+    options: [
+      { value: SELLS_FOR_US.yes, label: t('customers.sells_for_us_yes') },
+      { value: SELLS_FOR_US.no, label: t('no') },
+    ],
+  },
 ]);
 const listFilters = useListFilters<CustomerCompanyListFilters>({
   definitions: filterDefinitions,
   filters,
-  defaultPinned: ['district'],
+  defaultPinned: ['district', 'salesRep'],
 });
 const filterSheetOpen = ref(false);
 const filteredList = computed(() =>
   dataList.value.filter((company) =>
     matchesListFilters(company, filterDefinitions.value, filters.value, {
       district: (row) => row.salesDistrictId || NO_DISTRICT,
+      salesRep: (row) =>
+        reachingSalesFilterValues(row._id, filters.value.salesRep, (id) =>
+          salesFilters.accountIds('salesRep', id),
+        ),
+      salesOrganization: (row) =>
+        reachingSalesFilterValues(
+          row._id,
+          filters.value.salesOrganization,
+          (id) => salesFilters.accountIds('salesOrganization', id),
+        ),
+      sellsForUs: sellsForUsValue,
     }),
   ),
 );
 
+// A picked rep or organisation whose companies are still loading.
+const salesFilterPending = computed(() =>
+  SALES_FILTER_KINDS.some((kind) =>
+    (filters.value[kind] ?? []).some(
+      (id) => !salesFilters.accountIds(kind, id),
+    ),
+  ),
+);
+function loadSalesFilters() {
+  for (const kind of SALES_FILTER_KINDS) {
+    for (const id of filters.value[kind] ?? []) {
+      void salesFilters.load(kind, id).then((loaded) => {
+        // Unloaded (an unknown id from the URL, or a failed call), the filter
+        // would match nothing and keep the list loading.
+        if (!loaded && filters.value[kind]?.includes(id))
+          listFilters.clear(kind);
+      });
+    }
+  }
+}
+// Immediate, so picks from the URL load their companies.
 watch(
-  () => filters.value.district,
-  (values) => {
+  [
+    () => filters.value.district,
+    () => filters.value.salesRep,
+    () => filters.value.salesOrganization,
+    () => filters.value.sellsForUs,
+  ],
+  () => {
     // Rows hidden by a filter would otherwise stay in the selection unseen.
     selectedIds.value = [];
-    const district = districtFilterToQuery(values);
-    if (district === route.query.district) return;
-    const { district: _, ...query } = route.query;
-    router.replace({ query: district ? { ...query, district } : query });
+    loadSalesFilters();
   },
+  { immediate: true },
+);
+
+// Immediate, so values the list drops (an invalid `?sellsForUs=`) leave the URL.
+watch(
+  filters,
+  (value) => {
+    // A late filter load can clear a filter while the next page loads; a
+    // path-less replace would then land on that page.
+    if (router.currentRoute.value.path !== route.path) return;
+    const query = companyListFilterQuery(route.query, value);
+    if (query) router.replace({ query });
+  },
+  { immediate: true },
 );
 // Back/forward and links into the open list.
 watch(
-  () => route.query.district,
-  (raw) => {
-    const values = districtFilterFromQuery(raw);
-    if (
-      districtFilterToQuery(values) ===
-      districtFilterToQuery(filters.value.district)
-    )
-      return;
-    filters.value = { ...filters.value, district: values };
+  () => route.query,
+  (query) => {
+    if (!companyListFilterQuery(query, filters.value)) return;
+    filters.value = companyListFiltersFromQuery(query);
   },
 );
 
@@ -334,6 +414,9 @@ const bulkActions = computed<BulkAction[]>(() => [setDistrictAction.value]);
 // Failed companies stay selected so the user can retry just those.
 async function onBulkDone(result: BulkRunResult) {
   selectedIds.value = result.failed;
+  // Placements change which companies reps reach through their districts.
+  salesFilters.reset();
+  loadSalesFilters();
   await refresh();
 }
 </script>
@@ -362,7 +445,7 @@ async function onBulkDone(result: BulkRunResult) {
   </ContentHeader>
   <NuxtErrorBoundary>
     <TableView
-      :loading="loading"
+      :loading="loading || salesFilterPending"
       :entity-key="entityKey"
       :columns="columns"
       :columns-version="2"

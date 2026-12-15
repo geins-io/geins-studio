@@ -121,6 +121,30 @@ describe('useListFilters values', () => {
     expect(filters.value).toEqual({});
   });
 
+  it('keeps one value at most on a single filter', () => {
+    const filters = ref<Filters>({});
+    scope = effectScope();
+    const list = scope.run(() =>
+      useListFilters<Filters>({
+        definitions: [
+          {
+            name: 'owners',
+            label: 'owner',
+            kind: 'multiselect',
+            options: [],
+            single: true,
+          },
+        ],
+        filters,
+      }),
+    )!;
+    list.toggleValue('owners', 'a');
+    list.toggleValue('owners', 'b');
+    expect(filters.value).toEqual({ owners: ['b'] });
+    list.toggleValue('owners', 'b');
+    expect(filters.value).toEqual({});
+  });
+
   it('replaces the state rather than mutating it', () => {
     const { list, filters } = setup();
     const before = filters.value;

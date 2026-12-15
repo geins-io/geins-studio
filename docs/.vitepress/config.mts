@@ -202,6 +202,10 @@ export default defineConfig({
                 link: '/composables/useCompanySales.md',
               },
               {
+                text: 'useCompanySalesFilters',
+                link: '/composables/useCompanySalesFilters.md',
+              },
+              {
                 text: 'useSalesOrganizationReps',
                 link: '/composables/useSalesOrganizationReps.md',
               },

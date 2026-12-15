@@ -46,4 +46,31 @@ describe('customerRepo', () => {
       });
     });
   });
+
+  describe('salesRep.id().accounts.queryAll', () => {
+    it("reads every page of the rep's companies, without the error toast", async () => {
+      const page = (ids: string[], hasNextPage: boolean) => ({
+        items: ids.map((_id) => ({ _id })),
+        hasNextPage,
+      });
+      mockFetch
+        .mockResolvedValueOnce(page(['c1'], true))
+        .mockResolvedValueOnce(page(['c2'], false));
+      await expect(
+        api.salesRep.id('rep-1').accounts.queryAll(),
+      ).resolves.toEqual([{ _id: 'c1' }, { _id: 'c2' }]);
+      expect(mockFetch.mock.calls[0]).toEqual([
+        '/wholesale/sales-reps/rep-1/accounts/query',
+        {
+          method: 'POST',
+          body: { page: 1, pageSize: 1000 },
+          suppressErrorToast: true,
+        },
+      ]);
+      expect(mockFetch.mock.calls[1][1].body).toEqual({
+        page: 2,
+        pageSize: 1000,
+      });
+    });
+  });
 });

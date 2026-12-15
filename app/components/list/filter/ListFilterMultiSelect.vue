@@ -42,7 +42,11 @@ const toggle = (event: Event, value: string) => {
 </script>
 
 <template>
-  <Command multiple :model-value="selected" class="bg-transparent">
+  <Command
+    :multiple="!definition.single"
+    :model-value="definition.single ? (selected[0] ?? '') : selected"
+    class="bg-transparent"
+  >
     <div v-if="searchable" class="border-b px-3 pt-3 pb-2">
       <!-- Same look as an `Input size="md"` search; `ListboxFilter` keeps the
            arrow keys moving into the options. -->
@@ -98,6 +102,7 @@ const toggle = (event: Event, value: string) => {
           @select="(event) => toggle(event, option.value)"
         >
           <Checkbox
+            v-if="!definition.single"
             :model-value="selected.includes(option.value)"
             tabindex="-1"
             aria-hidden="true"
@@ -108,6 +113,11 @@ const toggle = (event: Event, value: string) => {
             v-if="option.icon && resolveIcon(option.icon)"
           />
           <span class="truncate">{{ option.label }}</span>
+          <LucideCheck
+            v-if="definition.single && selected.includes(option.value)"
+            class="ml-auto size-4 shrink-0"
+            aria-hidden="true"
+          />
         </CommandItem>
       </CommandGroup>
     </CommandList>

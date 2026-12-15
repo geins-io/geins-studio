@@ -109,6 +109,12 @@ export interface CustomerCompanyQuery {
 export interface CustomerCompanyListFilters {
   /** District ids, and/or `NO_DISTRICT` for companies in none. */
   district?: string[];
+  /** One rep id: the companies it can act for. */
+  salesRep?: string[];
+  /** One organisation id: the companies its active reps can act for. */
+  salesOrganization?: string[];
+  /** `SELLS_FOR_US.yes` or `.no`: whether the company is a sales organisation itself. */
+  sellsForUs?: string[];
 }
 
 export interface CustomerSalesRepBase {
