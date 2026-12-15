@@ -1,10 +1,12 @@
 import * as z from 'zod';
 import type {
+  CompanyBuyer,
   PlainDataItem,
   SalesRep,
   SalesRepCreate,
   SalesRepDraft,
   SalesRepEntry,
+  SalesRepPerson,
   SalesRepUpdate,
   User,
 } from '#shared/types';
@@ -211,4 +213,76 @@ export function salesRepStudioOptions(
     options.push({ label: own, value: own });
   }
   return options;
+}
+
+/**
+ * The storefront logins the page's reps and drafts already use, lowercase. A
+ * rep marked for deletion frees its own: Save deletes it before it creates.
+ */
+export function salesRepTakenEmails(entries: SalesRepEntry[]): Set<string> {
+  const taken = new Set<string>();
+  for (const entry of entries) {
+    if (entry.markedForDeletion || !entry.draft.storefront) continue;
+    const email = entry.draft.email.trim().toLowerCase();
+    if (email) taken.add(email);
+  }
+  return taken;
+}
+
+/**
+ * The linked company's people that Add sales rep offers: each buyer with an
+ * email, once (a buyer's `_id` is their email), marked `taken` when a rep or a
+ * draft here already has it.
+ */
+export function salesRepPeople(
+  buyers: CompanyBuyer[],
+  taken: Set<string>,
+): SalesRepPerson[] {
+  const seen = new Set<string>();
+  const people: SalesRepPerson[] = [];
+  for (const buyer of buyers) {
+    const email = (buyer.email?.trim() || buyer._id || '').trim();
+    const key = email.toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    people.push({
+      email,
+      firstName: buyer.firstName?.trim() ?? '',
+      lastName: buyer.lastName?.trim() ?? '',
+      phone: buyer.phone?.trim() ?? '',
+      taken: taken.has(key),
+    });
+  }
+  return people;
+}
+
+/** The people whose name or email contains `search`, case ignored. */
+export function filterSalesRepPeople(
+  people: SalesRepPerson[],
+  search: string,
+): SalesRepPerson[] {
+  const term = search.trim().toLowerCase();
+  if (!term) return people;
+  return people.filter((person) =>
+    [fullName(person), person.email].some((value) =>
+      value.toLowerCase().includes(term),
+    ),
+  );
+}
+
+/**
+ * A person from the linked company as a new rep's draft. Create links their
+ * existing user, so they keep their login and password: storefront on, no
+ * Studio user. Their own details go along, so create sends nothing new.
+ */
+export function salesRepDraftFromPerson(
+  person: SalesRepPerson,
+): Partial<SalesRepDraft> {
+  return {
+    storefront: true,
+    email: person.email,
+    firstName: person.firstName,
+    lastName: person.lastName,
+    phone: person.phone,
+  };
 }

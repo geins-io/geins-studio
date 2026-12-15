@@ -97,6 +97,7 @@
   "create_entity": "Skapa @.lower:{entityKey}",
   "create_new_entity": "Skapa @.lower:{entityKey}",
   "add_entity": "Lägg till @.lower:{entityKey}",
+  "add_nr_of_entity": "Lägg till {count} @.lower:{entityKey}",
   "copy_entity": "Kopiera @.lower:{entityKey}",
   "select_entity": "Välj @.lower:{entityKey}",
   "search_entity": "Sök @.lower:{entityKey}",
@@ -847,7 +848,19 @@
     "rep_storefront_existing": "Om någon redan har en inloggning till butiken med den här e-postadressen blir hen säljaren och behåller sitt lösenord.",
     "rep_studio": "Studio",
     "rep_studio_description": "Arbetar i Studio med sin egen Studio-användare.",
-    "rep_studio_user_description": "Användare som redan är säljare visas inte."
+    "rep_studio_user_description": "Användare som redan är säljare visas inte.",
+    "add_rep_description": "{name} är kopplad till {company}, så du kan välja någon som redan arbetar där i stället för att lägga till en ny person.",
+    "add_rep_new": "Lägg till ny",
+    "add_rep_new_description": "Ange namn och e-postadress själv.",
+    "add_rep_existing": "Välj från {company}",
+    "add_rep_existing_description": "Hen behåller samma e-postadress och lösenord för båda rollerna.",
+    "add_rep_everyone": "Alla på {company}",
+    "add_rep_search": "Sök på namn eller e-postadress",
+    "add_rep_no_match": "Ingen matchar ”{query}”.",
+    "add_rep_taken": "Redan säljare",
+    "add_rep_nobody": "Det finns ingen att välja på {company} än.",
+    "add_rep_all_taken": "Alla på {company} är redan säljare här.",
+    "add_rep_people_error": "Det gick inte att hämta personerna på {company}."
   },
   "districts": {
     "list_description": "Gruppera dina företag så som ni säljer. Ett företag ligger i högst ett distrikt, och en säljare med ett distrikt kan agera för alla företag i det.",

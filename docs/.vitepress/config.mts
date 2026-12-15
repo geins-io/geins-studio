@@ -998,6 +998,10 @@ export default defineConfig({
                 link: '/components/sales-organization/SalesOrganizationDialogDeactivate.md',
               },
               {
+                text: 'SalesOrganizationRepDialogAdd',
+                link: '/components/sales-organization/SalesOrganizationRepDialogAdd.md',
+              },
+              {
                 text: 'SalesOrganizationRepDialogRemove',
                 link: '/components/sales-organization/SalesOrganizationRepDialogRemove.md',
               },

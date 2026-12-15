@@ -97,6 +97,7 @@
   "create_entity": "Create @.lower:{entityKey}",
   "create_new_entity": "Create new @.lower:{entityKey}",
   "add_entity": "Add @.lower:{entityKey}",
+  "add_nr_of_entity": "Add {count} @.lower:{entityKey}",
   "copy_entity": "Copy @.lower:{entityKey}",
   "select_entity": "Select @.lower:{entityKey}",
   "search_entity": "Search @.lower:{entityKey}",
@@ -847,7 +848,19 @@
     "rep_storefront_existing": "If someone already has a storefront login with this email, they become the rep and keep their password.",
     "rep_studio": "Studio",
     "rep_studio_description": "Works in Studio with their own Studio user.",
-    "rep_studio_user_description": "Users who are already sales reps aren't listed."
+    "rep_studio_user_description": "Users who are already sales reps aren't listed.",
+    "add_rep_description": "{name} is linked to {company}, so you can pick someone who already works there instead of entering a new person.",
+    "add_rep_new": "Add new",
+    "add_rep_new_description": "Enter their name and email yourself.",
+    "add_rep_existing": "Choose from {company}",
+    "add_rep_existing_description": "They keep one email and one password for both jobs.",
+    "add_rep_everyone": "Everyone at {company}",
+    "add_rep_search": "Search by name or email",
+    "add_rep_no_match": "Nobody matches \"{query}\".",
+    "add_rep_taken": "Already a sales rep",
+    "add_rep_nobody": "{company} has nobody to choose from yet.",
+    "add_rep_all_taken": "Everyone at {company} is already a sales rep here.",
+    "add_rep_people_error": "Couldn't load the people at {company}."
   },
   "districts": {
     "list_description": "Group your companies the way you sell. A company is in at most one district, and a sales rep with a district can act for every company in it.",
