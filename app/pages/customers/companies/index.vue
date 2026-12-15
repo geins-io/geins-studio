@@ -157,6 +157,7 @@ onMounted(() => {
       active: t('status'),
       limitedProductAccess: t('customers.product_access_restricted_label'),
       salesDistrict: t('district'),
+      exVat: t('customers.vat_not_charged'),
     },
     excludeColumns: [
       'meta',

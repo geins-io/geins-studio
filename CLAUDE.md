@@ -98,7 +98,7 @@ app/
 
 shared/types/           # All TypeScript interfaces (import via #shared/types)
 shared/utils/           # Shared utilities (log.ts, deployment.ts, api-query.ts)
-server/api/             # Nitro proxy + NextAuth.js handler
+server/api/             # Nitro proxy + auth routes
 i18n/locales/           # en.json, sv.json
 ```
 

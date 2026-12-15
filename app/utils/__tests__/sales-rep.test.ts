@@ -1,17 +1,26 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import type { SalesRep, SalesRepEntry, User } from '#shared/types';
+import type {
+  CompanyBuyer,
+  SalesRep,
+  SalesRepEntry,
+  User,
+} from '#shared/types';
 import {
   emptySalesRepDraft,
+  filterSalesRepPeople,
   isEmptySalesRepDraft,
   isSalesRepEntryDirty,
   salesRepCreateBody,
   salesRepDraftFrom,
+  salesRepDraftFromPerson,
   salesRepDraftIssues,
   salesRepHasLogin,
+  salesRepPeople,
   salesRepSavePlan,
   salesRepStudioOptions,
   salesRepStudioUsers,
+  salesRepTakenEmails,
   salesRepUpdateBody,
 } from '../sales-rep';
 
@@ -317,5 +326,163 @@ describe('salesRepStudioOptions', () => {
       saved: rep({ _id: 'rep-1', apiUsername: 'gone' }),
     });
     expect(values([mine], mine)).toEqual(['ada', 'bo', 'cy', 'gone']);
+  });
+});
+
+describe('salesRepTakenEmails', () => {
+  it("takes reps' and drafts' storefront emails, lowercase", () => {
+    const saved = rep({
+      user: { ...rep().user!, _id: 'Ada@Example.com' },
+    });
+    const taken = salesRepTakenEmails([
+      { key: saved._id, saved, draft: salesRepDraftFrom(saved) },
+      {
+        key: 'draft-1',
+        draft: emptySalesRepDraft({
+          storefront: true,
+          email: ' Bo@Example.com ',
+        }),
+      },
+    ]);
+    expect([...taken]).toEqual(['ada@example.com', 'bo@example.com']);
+  });
+
+  it('leaves out a rep marked for deletion and a draft without a storefront login', () => {
+    const saved = rep();
+    const taken = salesRepTakenEmails([
+      {
+        key: saved._id,
+        saved,
+        draft: salesRepDraftFrom(saved),
+        markedForDeletion: true,
+      },
+      {
+        key: 'draft-1',
+        draft: emptySalesRepDraft({
+          email: 'cy@example.com',
+          apiUsername: 'cy',
+        }),
+      },
+    ]);
+    expect(taken.size).toBe(0);
+  });
+});
+
+describe('salesRepPeople', () => {
+  const buyer = (overrides: Partial<CompanyBuyer> = {}): CompanyBuyer => ({
+    _id: 'ada@example.com',
+    _type: 'geins.wholesale_buyer',
+    email: 'ada@example.com',
+    firstName: 'Ada',
+    lastName: 'Lovelace',
+    ...overrides,
+  });
+
+  it('offers every buyer, marking those whose email is taken', () => {
+    const people = salesRepPeople(
+      [
+        buyer(),
+        buyer({
+          _id: 'bo@example.com',
+          email: 'Bo@Example.com',
+          firstName: 'Bo',
+          phone: ' 070-123 ',
+        }),
+      ],
+      new Set(['bo@example.com']),
+    );
+    expect(people).toEqual([
+      {
+        email: 'ada@example.com',
+        firstName: 'Ada',
+        lastName: 'Lovelace',
+        phone: '',
+        taken: false,
+      },
+      {
+        email: 'Bo@Example.com',
+        firstName: 'Bo',
+        lastName: 'Lovelace',
+        phone: '070-123',
+        taken: true,
+      },
+    ]);
+  });
+
+  it('falls back to the id for the email, and offers each email once', () => {
+    const people = salesRepPeople(
+      [
+        buyer({ _id: 'cy@example.com', email: undefined }),
+        buyer({ _id: 'other-id', email: 'CY@example.com' }),
+      ],
+      new Set(),
+    );
+    expect(people.map((p) => p.email)).toEqual(['cy@example.com']);
+  });
+
+  it('leaves out a buyer with no email and no id', () => {
+    expect(salesRepPeople([buyer({ _id: '', email: ' ' })], new Set())).toEqual(
+      [],
+    );
+  });
+});
+
+describe('filterSalesRepPeople', () => {
+  const people = salesRepPeople(
+    [
+      {
+        _id: 'ada@example.com',
+        _type: 'geins.wholesale_buyer',
+        firstName: 'Ada',
+        lastName: 'Lovelace',
+      },
+      {
+        _id: 'bo@north.se',
+        _type: 'geins.wholesale_buyer',
+        firstName: 'Bo',
+        lastName: 'Ek',
+      },
+    ],
+    new Set(),
+  );
+
+  it('matches the full name or the email, case ignored', () => {
+    expect(
+      filterSalesRepPeople(people, 'ada love').map((p) => p.email),
+    ).toEqual(['ada@example.com']);
+    expect(filterSalesRepPeople(people, ' NORTH ').map((p) => p.email)).toEqual(
+      ['bo@north.se'],
+    );
+  });
+
+  it('keeps everyone for an empty search', () => {
+    expect(filterSalesRepPeople(people, '  ')).toHaveLength(2);
+  });
+});
+
+describe('salesRepDraftFromPerson', () => {
+  it('starts a draft with the storefront login and no Studio user', () => {
+    const draft = emptySalesRepDraft(
+      salesRepDraftFromPerson({
+        email: 'Ada@Example.com',
+        firstName: 'Ada',
+        lastName: 'Lovelace',
+        phone: '070-123',
+        taken: false,
+      }),
+    );
+    expect(draft).toEqual({
+      active: true,
+      storefront: true,
+      email: 'Ada@Example.com',
+      firstName: 'Ada',
+      lastName: 'Lovelace',
+      phone: '070-123',
+      apiUsername: '',
+    });
+    expect(salesRepDraftIssues(draft, { isNew: true })).toEqual([]);
+    expect(salesRepCreateBody(draft, 'org-1').user?._id).toBe(
+      'Ada@Example.com',
+    );
   });
 });
