@@ -41,7 +41,7 @@ const {
 
 ### `session`
 
-A `useState('geins-session')` ref holding the client session: whether Geins issued tokens, the account, the access token's expiry, the MFA step and the last refresh error. Never a token. `null` until the first read; the `auth-state` plugin reads it before the route middleware runs.
+A `useState('geins-session')` ref holding the client session: whether Geins issued tokens, the account, the access token's expiry, when the session ends for good (`sessionExpiresAt`, only for a DPoP-bound token), the MFA step and the last refresh error. Never a token. `null` until the first read; the `auth-state` plugin reads it before the route middleware runs.
 
 ### `isAuthenticated`
 
@@ -104,10 +104,16 @@ Picks the account through `POST /api/auth/account`, at login and from the sideba
 ### `logout`
 
 ```ts
-logout(): Promise<void>
+logout(options?: LogoutOptions): Promise<void>
 ```
 
 Drops the session cookies (`POST /api/auth/logout`), then does a full load of `/auth/logout`, where the auth middleware signals the other tabs (`signed-out`) to go to the login page. Throws if the logout request fails, so a caller can try again. The route also revokes the Geins refresh token, best-effort: a failed revoke never fails the logout.
+
+- **Parameters:**
+  - `options.redirect`: the in-app path to come back to after login. `/auth/logout` passes it on as the login page's `redirect`
+  - `options.reason`: why Studio signed the user out, passed on the same way. `session-ended` makes the login page say the session has ended; the `auth-state` plugin uses it close to the session cap (see [DPoP-bound refresh tokens](/concepts/authentication#dpop-bound-refresh-tokens))
+
+A full page load skips the unsaved-changes guard: edits left unsaved on the page are lost.
 
 ### `refresh`
 
@@ -198,7 +204,7 @@ interface UseGeinsAuthReturnType {
   login: (credentials: LoginCredentials) => Promise<SignInResponse>;
   verify: (mfaCode: string) => Promise<SignInResponse>;
   setAccount: (accountKey: string) => Promise<SignInResponse>;
-  logout: () => Promise<void>;
+  logout: (options?: LogoutOptions) => Promise<void>;
   refresh: () => Promise<Session>;
   forceRefresh: (rejectedTokenExpires: number | undefined) => Promise<Session>;
   syncSession: () => Promise<Session>;
@@ -211,9 +217,15 @@ interface Session {
   isAuthenticated: boolean;
   accountKey?: string;
   tokenExpires?: number;
+  sessionExpiresAt?: number;
   mfaActive?: boolean;
   mfaMethod?: string;
   error?: AuthSessionError;
+}
+
+interface LogoutOptions {
+  redirect?: string;
+  reason?: LogoutReason; // 'session-ended'
 }
 
 interface SignInResponse {

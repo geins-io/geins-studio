@@ -1,5 +1,9 @@
 <script lang="ts" setup>
-import type { LoginCredentials, AuthFormMode } from '#shared/types';
+import type {
+  LoginCredentials,
+  AuthFormMode,
+  LogoutReason,
+} from '#shared/types';
 import { safeRedirect } from '#shared/utils/login-redirect';
 import { useToast } from '@/components/ui/toast/use-toast';
 
@@ -24,6 +28,8 @@ const rateLimited = ref(false);
 const unavailable = ref(false);
 const accountNotAllowed = ref(false);
 const mode = ref<AuthFormMode>('login');
+const sessionEnded =
+  route.query.reason === ('session-ended' satisfies LogoutReason);
 
 // Initialize auth state
 onMounted(async () => {
@@ -197,6 +203,7 @@ const handleSetMode = (formMode: AuthFormMode) => {
     :show-invalid="showInvalid"
     :rate-limited="rateLimited"
     :unavailable="unavailable"
+    :session-ended="sessionEnded"
     :account-not-allowed="accountNotAllowed"
     :mfa-method="mfaMethod"
     :accounts="user?.basicAccounts"

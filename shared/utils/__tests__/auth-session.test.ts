@@ -3,8 +3,10 @@ import { describe, it, expect } from 'vitest';
 import type { TokenSession } from '#shared/types';
 import {
   AuthApiError,
+  SESSION_CAP_REAUTH_WINDOW_MS,
   isAccountNotAllowed,
   isPastSessionCap,
+  sessionEndsWithin,
   shouldForceRefresh,
   toEpochSeconds,
   tokenAfterRefresh,
@@ -225,6 +227,43 @@ describe('isPastSessionCap', () => {
 
   it('has no cap without sessionExpiresAt', () => {
     expect(isPastSessionCap({}, Number.MAX_SAFE_INTEGER)).toBe(false);
+  });
+});
+
+describe('sessionEndsWithin', () => {
+  const capMs = 1_000_000_000;
+  const session = { sessionExpiresAt: capMs / 1000 };
+  const windowMs = SESSION_CAP_REAUTH_WINDOW_MS;
+
+  it('uses an 8 hour window by default', () => {
+    expect(windowMs).toBe(8 * 60 * 60 * 1000);
+  });
+
+  it('ends within the window when the cap is closer than that', () => {
+    expect(sessionEndsWithin(session, windowMs, capMs - windowMs + 1)).toBe(
+      true,
+    );
+    expect(sessionEndsWithin(session, windowMs, capMs - 60_000)).toBe(true);
+  });
+
+  it('ends within the window exactly at its edge', () => {
+    expect(sessionEndsWithin(session, windowMs, capMs - windowMs)).toBe(true);
+  });
+
+  it("doesn't end within the window when the cap is further away", () => {
+    expect(sessionEndsWithin(session, windowMs, capMs - windowMs - 1)).toBe(
+      false,
+    );
+  });
+
+  it('ends within any window once past the cap', () => {
+    expect(sessionEndsWithin(session, windowMs, capMs + 1)).toBe(true);
+  });
+
+  it('never ends without sessionExpiresAt', () => {
+    expect(sessionEndsWithin({}, windowMs, Number.MAX_SAFE_INTEGER)).toBe(
+      false,
+    );
   });
 });
 

@@ -132,6 +132,7 @@ describe('toClientSession', () => {
   it('never carries a token', () => {
     const client = toClientSession({
       ...signedIn(accessToken(3600)),
+      sessionExpiresAt: nowSeconds() + 86_400,
       mfa: { method: 'email' },
       secure: { accessToken: 'a', refreshToken: 'r', loginToken: 'l' },
     });
@@ -142,9 +143,20 @@ describe('toClientSession', () => {
         'isAuthenticated',
         'mfaActive',
         'mfaMethod',
+        'sessionExpiresAt',
         'tokenExpires',
       ].sort(),
     );
+  });
+
+  it('carries the session cap, a date and not a secret', () => {
+    const sessionExpiresAt = nowSeconds() + 86_400;
+    expect(
+      toClientSession({ ...signedIn(accessToken(3600)), sessionExpiresAt }),
+    ).toMatchObject({ isAuthenticated: true, sessionExpiresAt });
+    expect(
+      toClientSession(signedIn(accessToken(3600))).sessionExpiresAt,
+    ).toBeUndefined();
   });
 
   it('is unauthenticated mid-MFA and after RefreshTokenInvalid', () => {
