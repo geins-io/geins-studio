@@ -80,6 +80,7 @@ const toAssetState = ({ filters, ...rest }: ListQueryState<LibraryFilters>) => {
 | `urlKey`     | all         | URL query key. Defaults to `name`.                                                       |
 | `options`    | multiselect | `ListFilterOption[]` or `() => Promise<ListFilterOption[]>`. Labels are display text.    |
 | `searchable` | multiselect | Default: more than 10 options (`isListFilterSearchable`).                                |
+| `single`     | multiselect | At most one value: picking another replaces it.                                          |
 
 `ListDateRange` is `{ preset?: 'today' | 'week' | 'month'; from?: string; to?: string }`. `from`/`to` are inclusive ISO date-times. Presets are calendar-based in local time: this week starts on Monday, this month on the 1st.
 
@@ -100,7 +101,7 @@ const toAssetState = ({ filters, ...rest }: ListQueryState<LibraryFilters>) => {
 - `values(name)`: a multiselect's selected values. `range(name)`: a date range's value.
 - `activeCount(name)`: selected values for a multiselect, 1 or 0 for a date range. `isActive(name)`.
 - `totalActive`: the number of filters with a value.
-- `toggleValue(name, value)`, `setRange(name, range)`, `clear(name)`, `clearAll()`.
+- `toggleValue(name, value)`, `setRange(name, range)`, `clear(name)`, `clearAll()`. On a `single` filter, `toggleValue` replaces the value instead of adding one.
 
 An emptied filter drops its key, so a cleared state equals the defaults. That keeps `hasActiveQuery` false and the key out of the URL.
 

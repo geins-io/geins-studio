@@ -794,6 +794,7 @@
     "sells_for_us_description": "Företaget är också en säljorganisation, så dess egna medarbetare kan sälja till dina andra kunder.",
     "sells_for_us_empty": "Inga säljare, distrikt eller företag än.",
     "sells_for_us_reps": "Inga säljare än. | {count} säljare. | {count} säljare.",
+    "sells_for_us_yes": "Ja, det är en säljorganisation",
     "sells_to": "Säljer till {grants}.",
     "sells_to_nothing": "Inga distrikt eller företag tilldelade än."
   },

@@ -29,6 +29,7 @@ import type {
   SalesOrganizationSummary,
   SalesOrganizationUpdate,
   SalesRep,
+  SalesRepAccount,
   SalesRepCreate,
   SalesRepQuery,
   SalesRepUpdate,
@@ -299,6 +300,26 @@ export function customerRepo(fetch: $Fetch<unknown, NitroFetchRequest>) {
               await fetch<null>(`${accountEndpoint}/${accountId}`, {
                 method: 'DELETE',
               });
+            },
+          },
+          accounts: {
+            /**
+             * Every company the rep can act for (every page), through its
+             * organisation's grants or its own. Leaves out inactive companies,
+             * and answers none for an inactive rep or organisation. A read, so
+             * no error toast.
+             */
+            async queryAll(): Promise<SalesRepAccount[]> {
+              return await fetchAllPages((page) =>
+                fetch<PagedResult<SalesRepAccount>>(
+                  `${accountEndpoint}/query`,
+                  {
+                    method: 'POST',
+                    body: { page, pageSize: MAX_PAGE_SIZE },
+                    suppressErrorToast: true,
+                  },
+                ),
+              );
             },
           },
         };

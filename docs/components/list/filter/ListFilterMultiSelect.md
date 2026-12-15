@@ -10,6 +10,7 @@
 - Async options through `resolvedOptions(name)`: skeleton rows while loading, and an inline error with **Retry**
 - Option icons (Lucide names) resolved with `useLucideIcon`
 - Scrolls past `max-h-52`
+- A `single` filter keeps one value: the options show a check on the picked one, like a select, instead of checkboxes, and picking another replaces it
 
 ## Usage
 

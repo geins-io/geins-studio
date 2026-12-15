@@ -82,6 +82,13 @@ export interface SalesRepPerson {
   taken: boolean;
 }
 
+/**
+ * A row of `POST /wholesale/sales-reps/{id}/accounts/query`: a company the rep
+ * can act for, through its organisation's grants or its own. Studio reads only
+ * the id.
+ */
+export type SalesRepAccount = Pick<EntityBase, '_id'>;
+
 /** Body of `POST /wholesale/sales-reps/query`. */
 export interface SalesRepQuery {
   search?: string;
