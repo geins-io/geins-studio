@@ -4,6 +4,7 @@ import { useForm } from 'vee-validate';
 import * as z from 'zod';
 import type {
   BulkAction,
+  ChangelogEntry,
   CustomerCompanySummary,
   SalesDistrictHolders,
   SalesDistrictPlacedAccount,
@@ -20,9 +21,10 @@ import { useToast } from '@/components/ui/toast/use-toast';
 
 /**
  * Add, rename and delete a district. In edit mode it also picks the companies
- * placed in it, saved one call per company, and lists who holds it
- * (organisations and reps) — that's changed on the organisation or rep. A
- * read-only district (maintained by e.g. Monitor) opens with everything disabled.
+ * placed in it, saved one call per company, lists who holds it
+ * (organisations and reps) — that's changed on the organisation or rep — and
+ * shows its changelog. A read-only district (maintained by e.g. Monitor) opens
+ * with everything disabled.
  */
 const props = defineProps<{
   /** The district to edit; leave out to add one. */
@@ -39,7 +41,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const { toast } = useToast();
-const { customerApi } = useGeinsRepository();
+const { customerApi, changelogApi } = useGeinsRepository();
 const { fetchHolders, fetchPlacedCompanies, fetchCompanies } =
   useSalesDistricts();
 const { run: runBulk } = useBulkRunner();
@@ -100,10 +102,21 @@ const holders = ref<SalesDistrictHolders>();
 const holdersLoading = ref(false);
 const holdersError = ref(false);
 
+// The changelog's name for a district, like `salesorganization` and `salesrep`.
+// A wrong name answers an empty list, not an error.
+const CHANGELOG_ENTITY = 'salesdistrict';
+const changelogEntries = ref<ChangelogEntry[]>([]);
+const changelogLoading = ref(false);
+const changelogError = ref(false);
+
 // Drop answers to a district the panel has since moved on from.
 let holdersRequestId = 0;
 let companiesRequestId = 0;
 let candidatesRequestId = 0;
+let changelogRequestId = 0;
+
+// The prop keeps the name the panel opened with, even after a rename here.
+let savedName = '';
 
 /** `retry` keeps the changes a partial save failed on picked. */
 async function loadCompanies(
@@ -164,6 +177,27 @@ async function loadHolders(districtId: string) {
   }
 }
 
+async function loadChangelog(districtId: string) {
+  const id = ++changelogRequestId;
+  changelogLoading.value = true;
+  changelogError.value = false;
+  try {
+    const entries = await changelogApi.getForEntity(
+      CHANGELOG_ENTITY,
+      districtId,
+    );
+    if (id === changelogRequestId) {
+      changelogEntries.value = Array.isArray(entries) ? entries : [];
+    }
+  } catch (error) {
+    if (id !== changelogRequestId) return;
+    geinsLogError('fetching district changelog failed', error);
+    changelogError.value = true;
+  } finally {
+    if (id === changelogRequestId) changelogLoading.value = false;
+  }
+}
+
 watch(
   open,
   (value) => {
@@ -175,13 +209,16 @@ watch(
       { force: true },
     );
     captureBaseline();
+    savedName = props.district?.name ?? '';
     holders.value = undefined;
     placed.value = [];
     companies.value = [];
     pickedIds.value = [];
+    changelogEntries.value = [];
     if (props.district) {
       loadHolders(props.district._id);
       loadCompanies(props.district._id);
+      loadChangelog(props.district._id);
       if (!props.district.readOnly) loadCandidates();
     }
   },
@@ -236,10 +273,12 @@ async function handleSave() {
     if (props.district) {
       const districtId = props.district._id;
       const diff = companiesDiff.value;
-      if (values.name !== props.district.name) {
+      const renamed = values.name !== savedName;
+      if (renamed) {
         await customerApi.salesDistrict.update(districtId, {
           name: values.name,
         });
+        savedName = values.name;
       }
       if (!diff.add.length && !diff.remove.length) {
         toast({
@@ -254,6 +293,9 @@ async function handleSave() {
           emit('saved');
           captureBaseline();
           loadCandidates();
+          // The only save that leaves the panel open; refetch only if it
+          // changed the district (skipped and failed companies didn't).
+          if (renamed || result.succeeded.length) loadChangelog(districtId);
           await loadCompanies(districtId, { diff, failed: result.failed });
           return;
         }
@@ -421,6 +463,23 @@ const holderRows = computed(() => [
             <StatusBadge v-if="!row.active" :status="false" />
           </li>
         </ul>
+      </section>
+
+      <section class="mt-8 border-t pt-8">
+        <ContentCardHeader
+          size="md"
+          heading-level="h3"
+          :title="$t('changelog.tab_title')"
+          :description="$t('districts.changelog_description')"
+        />
+        <div class="mt-4">
+          <ContentChangelog
+            :entries="changelogEntries"
+            :loading="changelogLoading"
+            :error="changelogError"
+            @retry="loadChangelog(district._id)"
+          />
+        </div>
       </section>
 
       <div
