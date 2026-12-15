@@ -1,10 +1,15 @@
 <script setup lang="ts">
 import type { SchemaFormFieldOption } from '#shared/types';
 
-const props = defineProps<{
-  options: SchemaFormFieldOption[];
-  modelValue?: string;
-}>();
+const props = withDefaults(
+  defineProps<{
+    options: SchemaFormFieldOption[];
+    modelValue?: string;
+    /** Cards per row. */
+    columns?: 1 | 2;
+  }>(),
+  { modelValue: undefined, columns: 2 },
+);
 
 const emit = defineEmits<{
   'update:modelValue': [value: string];
@@ -12,7 +17,11 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <div class="grid grid-cols-2 gap-6">
+  <div
+    :class="
+      cn('grid gap-6', props.columns === 1 ? 'grid-cols-1' : 'grid-cols-2')
+    "
+  >
     <button
       v-for="option in props.options"
       :key="option.value"
