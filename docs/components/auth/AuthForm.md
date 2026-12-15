@@ -101,6 +101,16 @@ With `showInvalid`, the banner says something went wrong instead of blaming the 
 
 - **Default:** `false`
 
+### `accountNotAllowed`
+
+```ts
+accountNotAllowed?: boolean
+```
+
+With `showInvalid`, in the account step, the banner says the user has no access to the account they picked: `POST /api/auth/account` answered `403`, since they are no longer in it. The login page reloads the account list alongside.
+
+- **Default:** `false`
+
 ### `mfaMethod`
 
 ```ts
