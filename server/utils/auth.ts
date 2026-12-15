@@ -157,18 +157,23 @@ export const auth = () => {
    * this deployment's key isn't rotated: the response has no `refreshToken`.
    *
    * @param {string} [refreshToken] - The refresh token.
+   * @param {string} [accountKey] - Scopes the access token to this account, so its size doesn't grow with the user's accounts. Without it, a user in more than 8 accounts gets a token with no account claims.
    * @returns {Promise<AuthResponse>} The new tokens.
-   * @throws {AuthApiError} 401 when there is no refresh token, else as `callAPI`.
+   * @throws {AuthApiError} 401 when there is no refresh token, else as `callAPI`: `403` `account_not_allowed` for an account the user isn't in.
    */
-  const refresh = async (refreshToken?: string): Promise<AuthResponse> => {
+  const refresh = async (
+    refreshToken?: string,
+    accountKey?: string,
+  ): Promise<AuthResponse> => {
     geinsLog('refreshing token');
     if (!refreshToken) {
       throw new AuthApiError(401, 'Missing refresh token');
     }
+    // The proof's `rth` covers the refresh token only, not the account.
     return callAPI<AuthResponse>(
       ENDPOINTS.REFRESH,
       'POST',
-      { refreshToken },
+      accountKey ? { refreshToken, accountKey } : { refreshToken },
       { dpop: { refreshToken } },
     );
   };

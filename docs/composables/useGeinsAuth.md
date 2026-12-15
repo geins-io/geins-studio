@@ -97,9 +97,9 @@ Posts the MFA code to `POST /api/auth/verify`. The login token stays in the seal
 setAccount(accountKey: string): Promise<SignInResponse>
 ```
 
-Picks the account through `POST /api/auth/account`, at login and from the sidebar switcher. The server checks the key against the token's own account claims and answers `403` for an account the user isn't a member of (a Super Admin may use any account). It runs under the same Web Lock as `refresh`: the route rewrites the session cookie it read, and must not overwrite a token another tab rotates in between.
+Picks the account through `POST /api/auth/account`, at login and from the sidebar switcher. The server refreshes the tokens with Geins for that account, so the access token carries that account only, and stores both. It runs under the same Web Lock as `refresh`, since the refresh may rotate the refresh token.
 
-- **Returns:** `{ ok, status }`
+- **Returns:** `{ ok, status }`. `403`: the user isn't in the account (a Super Admin may use any); the session is kept. `401`: the refresh token was dead, and the server ended the session; `setAccount` re-reads it, so the tab logs out as after any failed refresh. `502`: Geins failed; the session is kept.
 
 ### `logout`
 

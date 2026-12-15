@@ -4,6 +4,7 @@ import type { TokenSession } from '#shared/types';
 import {
   AuthApiError,
   SESSION_CAP_REAUTH_WINDOW_MS,
+  isAccountNotAllowed,
   isPastSessionCap,
   sessionEndsWithin,
   shouldForceRefresh,
@@ -191,6 +192,30 @@ describe('a refused DPoP proof', () => {
     );
 
     expect(next.error).toBe('RefreshTokenInvalid');
+  });
+});
+
+describe('an account the user is not in', () => {
+  const notAllowed = new AuthApiError(403, 'Rejected', {
+    code: 'account_not_allowed',
+  });
+
+  it('keeps the tokens and drops the account, so the user picks again', () => {
+    expect(tokenAfterRefreshError(authenticatedToken, notAllowed)).toEqual({
+      ...authenticatedToken,
+      accountKey: undefined,
+      error: 'RefreshFailed',
+    });
+  });
+
+  it('is told apart from a dead token by its code, not its status', () => {
+    expect(isAccountNotAllowed(notAllowed)).toBe(true);
+    expect(
+      isAccountNotAllowed(
+        new AuthApiError(403, 'Rejected', { code: 'refresh_token_invalid' }),
+      ),
+    ).toBe(false);
+    expect(isAccountNotAllowed(new AuthApiError(403, 'Rejected'))).toBe(false);
   });
 });
 

@@ -20,6 +20,8 @@ const props = withDefaults(
     unavailable?: boolean;
     /** Studio signed the user out close to the session cap. */
     sessionEnded?: boolean;
+    /** With `showInvalid`: the user isn't in the account they picked (403). */
+    accountNotAllowed?: boolean;
     mode: AuthFormMode;
     mfaMethod?: string;
     accounts?: AuthAccounts[];
@@ -31,6 +33,7 @@ const props = withDefaults(
     rateLimited: false,
     unavailable: false,
     sessionEnded: false,
+    accountNotAllowed: false,
     mfaMethod: '',
   },
 );
@@ -169,6 +172,9 @@ const feedbackTitle = computed(() => {
   if (props.showInvalid && props.unavailable) {
     return t('auth.general_error_title');
   }
+  if (props.showInvalid && props.accountNotAllowed) {
+    return t('auth.account_not_allowed_title');
+  }
   if (props.showInvalid) {
     switch (props.mode) {
       case 'login':
@@ -196,6 +202,9 @@ const feedbackDescription = computed(() => {
   }
   if (props.showInvalid && props.unavailable) {
     return t('auth.general_error_description');
+  }
+  if (props.showInvalid && props.accountNotAllowed) {
+    return t('auth.account_not_allowed_description');
   }
   if (props.showInvalid) {
     switch (props.mode) {

@@ -30,6 +30,7 @@ import {
   SESSION_MAX_AGE_S,
   forceRefreshSession,
   refreshSessionIfDue,
+  selectAccount,
   sessionMaxAge,
   toClientSession,
 } from '../utils/geins-session';
@@ -78,6 +79,11 @@ const server = () =>
     }),
     '/refresh': defineEventHandler(async (event) =>
       toClientSession(await forceRefreshSession(event, await readBody(event))),
+    ),
+    '/account': defineEventHandler(async (event) =>
+      toClientSession(
+        await selectAccount(event, (await readBody(event)).accountKey),
+      ),
     ),
   });
 
@@ -199,7 +205,7 @@ describe('refreshSessionIfDue', () => {
     const responses = await Promise.all(calls);
 
     expect(geinsAuth.refresh).toHaveBeenCalledTimes(1);
-    expect(geinsAuth.refresh).toHaveBeenCalledWith('refresh-1');
+    expect(geinsAuth.refresh).toHaveBeenCalledWith('refresh-1', 'account-1');
     for (const response of responses) {
       expect(response.body.tokenExpires).toBe(expiryOf(fresh));
       expect(
@@ -212,6 +218,94 @@ describe('refreshSessionIfDue', () => {
     geinsAuth.refresh.mockResolvedValue({ accessToken: accessToken(3600) });
     const { request } = await seeded(signedIn(accessToken(60)));
     expect((await request('/session')).body.accountKey).toBe('account-1');
+  });
+
+  it('refreshes without an account until one is picked', async () => {
+    geinsAuth.refresh.mockResolvedValue({ accessToken: accessToken(3600) });
+    const { request } = await seeded({
+      ...signedIn(accessToken(60)),
+      accountKey: undefined,
+    });
+    await request('/session');
+    expect(geinsAuth.refresh).toHaveBeenCalledWith('refresh-1', undefined);
+  });
+
+  it("doesn't share a refresh in flight with one for another account", async () => {
+    let resolve!: (value: unknown) => void;
+    geinsAuth.refresh.mockReturnValue(
+      new Promise((r) => {
+        resolve = r;
+      }),
+    );
+    const { request } = await seeded(signedIn(accessToken(60)));
+    const calls = [
+      request('/session'),
+      request('/account', {
+        method: 'POST',
+        body: { accountKey: 'account-2' },
+      }),
+    ];
+    await vi.waitFor(() => expect(geinsAuth.refresh).toHaveBeenCalledTimes(2));
+    resolve({ accessToken: accessToken(3600, ['account-1', 'account-2']) });
+    await Promise.all(calls);
+    expect(geinsAuth.refresh.mock.calls).toEqual(
+      expect.arrayContaining([
+        ['refresh-1', 'account-1'],
+        ['refresh-1', 'account-2'],
+      ]),
+    );
+  });
+
+  describe('when the user was removed from the account', () => {
+    const notAllowed = () =>
+      new AuthApiError(403, 'Insufficient permissions', {
+        code: 'account_not_allowed',
+      });
+
+    it('refreshes again without it and asks for an account, not a login', async () => {
+      const unscoped = accessToken(3600, []);
+      geinsAuth.refresh
+        .mockRejectedValueOnce(notAllowed())
+        .mockResolvedValueOnce({ accessToken: unscoped });
+      const { request } = await seeded(signedIn(accessToken(60)));
+      const { body } = await request('/session');
+      expect(body).toMatchObject({ isAuthenticated: true });
+      expect(body.accountKey).toBeUndefined();
+      expect(body.error).toBeUndefined();
+      expect(geinsAuth.refresh.mock.calls).toEqual([
+        ['refresh-1', 'account-1'],
+        ['refresh-1', undefined],
+      ]);
+      expect((await request('/proxy')).body).toEqual({ accessToken: unscoped });
+    });
+
+    it('drops the account even when the refresh without it fails', async () => {
+      geinsAuth.refresh
+        .mockRejectedValueOnce(notAllowed())
+        .mockRejectedValueOnce(new AuthApiError(503, 'Down'));
+      const due = accessToken(60);
+      const { request } = await seeded(signedIn(due));
+      const { body } = await request('/session');
+      expect(body).toMatchObject({
+        isAuthenticated: true,
+        error: 'RefreshFailed',
+      });
+      expect(body.accountKey).toBeUndefined();
+      expect((await request('/proxy')).body).toEqual({ accessToken: due });
+    });
+
+    it('still signs out when the refresh token is dead too', async () => {
+      geinsAuth.refresh
+        .mockRejectedValueOnce(notAllowed())
+        .mockRejectedValueOnce(
+          new AuthApiError(403, 'Rejected', { code: 'refresh_token_invalid' }),
+        );
+      const { request } = await seeded(signedIn(accessToken(60)));
+      expect((await request('/session')).body).toMatchObject({
+        isAuthenticated: false,
+        error: 'RefreshTokenInvalid',
+      });
+    });
   });
 
   it('drops an account the refreshed token no longer allows', async () => {
@@ -292,8 +386,8 @@ describe('refreshSessionIfDue', () => {
       });
       expect((await request('/session')).body.isAuthenticated).toBe(true);
       expect(geinsAuth.refresh.mock.calls).toEqual([
-        ['refresh-1'],
-        ['refresh-1'],
+        ['refresh-1', 'account-1'],
+        ['refresh-1', 'account-1'],
       ]);
     });
 
