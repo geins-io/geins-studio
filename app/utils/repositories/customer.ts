@@ -30,6 +30,7 @@ import type {
   SalesOrganizationUpdate,
   SalesRep,
   SalesRepCreate,
+  SalesRepInvite,
   SalesRepQuery,
   SalesRepUpdate,
   SalesCoverage,
@@ -287,6 +288,16 @@ export function customerRepo(fetch: $Fetch<unknown, NitroFetchRequest>) {
       id: (salesRepId: string) => {
         const accountEndpoint = `${SALES_REP_ENDPOINT}/${salesRepId}/accounts`;
         return {
+          /**
+           * Sends the channel's password reset email. 422 when the rep or its
+           * organisation is inactive, or the rep has no storefront user.
+           */
+          async invite(body: SalesRepInvite): Promise<void> {
+            await fetch<null>(`${SALES_REP_ENDPOINT}/${salesRepId}/invite`, {
+              method: 'POST',
+              body,
+            });
+          },
           /** Grants the rep one company directly; its other grants stay. */
           account: {
             async add(accountId: string): Promise<void> {

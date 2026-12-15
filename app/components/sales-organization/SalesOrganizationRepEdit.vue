@@ -15,8 +15,15 @@ const props = withDefaults(
     studioUserName?: string;
     /** A new rep starts with its Studio login switched on. */
     studioByDefault?: boolean;
+    /** The organisation is active, saved and on screen: its reps can get an invite. */
+    organizationActive?: boolean;
   }>(),
-  { saved: undefined, studioUserName: '', studioByDefault: false },
+  {
+    saved: undefined,
+    studioUserName: '',
+    studioByDefault: false,
+    organizationActive: true,
+  },
 );
 
 const draft = defineModel<SalesRepDraft>('draft', { required: true });
@@ -135,6 +142,33 @@ const storefrontDescription = computed(() => {
         email: draft.value.email,
       })
     : t('sales_organisations.rep_storefront_saved_off');
+});
+
+// INVITE
+// The API keeps no invite state, so "sent" only lasts this session.
+const inviteOpen = ref(false);
+const inviteSent = ref(false);
+const inviteBlock = computed(() =>
+  props.saved
+    ? salesRepInviteBlock(props.saved, draft.value, props.organizationActive)
+    : null,
+);
+const inviteText = computed(() => {
+  if (isNew.value) return t('sales_organisations.invite_save_first');
+  if (inviteBlock.value === 'inactive') {
+    return t('sales_organisations.invite_rep_inactive');
+  }
+  if (inviteBlock.value === 'activation_unsaved') {
+    return t('sales_organisations.invite_rep_activation_unsaved');
+  }
+  if (inviteBlock.value === 'organization_inactive') {
+    return t('sales_organisations.invite_organization_inactive', {
+      name: props.organizationName,
+    });
+  }
+  return inviteSent.value
+    ? t('sales_organisations.invite_sent')
+    : t('sales_organisations.invite_row_description');
 });
 
 /** Validates every field and shows what's wrong. */
@@ -287,11 +321,36 @@ defineExpose({ validate });
               }
             "
           >
-            <template v-if="isNew" #default>
-              <p class="text-muted-foreground text-sm">
+            <div class="flex flex-col gap-4">
+              <p v-if="isNew" class="text-muted-foreground text-sm">
                 {{ $t('sales_organisations.rep_storefront_existing') }}
               </p>
-            </template>
+              <div
+                class="bg-background flex items-center gap-4 rounded-lg border px-3 py-2.5"
+              >
+                <p class="text-muted-foreground min-w-0 flex-1 text-sm">
+                  <span class="text-foreground font-medium">
+                    {{ $t('invite') }}
+                  </span>
+                  · {{ inviteText }}
+                </p>
+                <ButtonIcon
+                  v-if="saved"
+                  icon="send"
+                  variant="outline"
+                  size="sm"
+                  class="shrink-0"
+                  :disabled="!!inviteBlock"
+                  @click="inviteOpen = true"
+                >
+                  {{
+                    inviteSent
+                      ? $t('sales_organisations.invite_send_again')
+                      : $t('send_entity', { entityKey: 'invite' })
+                  }}
+                </ButtonIcon>
+              </div>
+            </div>
           </ContentSwitch>
         </FormField>
         <ContentSwitch
@@ -327,5 +386,13 @@ defineExpose({ validate });
         </p>
       </div>
     </ContentEditCard>
+    <SalesOrganizationRepDialogInvite
+      v-if="saved?.user"
+      v-model:open="inviteOpen"
+      :sales-rep-id="saved._id"
+      :email="saved.user._id"
+      :again="inviteSent"
+      @sent="inviteSent = true"
+    />
   </div>
 </template>

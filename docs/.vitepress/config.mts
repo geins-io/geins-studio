@@ -1002,6 +1002,10 @@ export default defineConfig({
                 link: '/components/sales-organization/SalesOrganizationRepDialogAdd.md',
               },
               {
+                text: 'SalesOrganizationRepDialogInvite',
+                link: '/components/sales-organization/SalesOrganizationRepDialogInvite.md',
+              },
+              {
                 text: 'SalesOrganizationRepDialogRemove',
                 link: '/components/sales-organization/SalesOrganizationRepDialogRemove.md',
               },

@@ -18,6 +18,8 @@ import {
   type SchemaFormFieldOption,
 } from '#shared/types';
 import { ENTITIES, entityEditUrl } from '#shared/utils/entities';
+import { ToastAction } from '@/components/ui/toast';
+import { useToast } from '@/components/ui/toast/use-toast';
 import type { ColumnDef, Table } from '@tanstack/vue-table';
 import type { VNode } from 'vue';
 import {
@@ -45,6 +47,7 @@ const { t } = useI18n();
 const route = useRoute();
 const { geinsLogError } = useGeinsLog(scope);
 const { formatDate } = useDate();
+const { toast } = useToast();
 const breadcrumbsStore = useBreadcrumbsStore();
 const { customerApi, changelogApi } = useGeinsRepository();
 
@@ -172,6 +175,8 @@ const {
   initialEntityData: entityBase,
   initialUpdateData: toDraft(entityBase),
   externalChanges: salesReps.hasChanges,
+  // With rep changes, handleSave toasts once the reps are saved too.
+  updateToast: () => !salesReps.hasChanges.value,
   getInitialFormValues: (data) => formValuesFrom(data),
   reshapeEntityData: (entity) => toDraft(entity),
   parseEntityData: (entity) => {
@@ -229,6 +234,12 @@ const { handleFetchResult } = usePageError({
 });
 
 const isDefault = computed(() => !!organization.value?.isDefault);
+// Saved and on screen alike: the invite route refuses a rep of an inactive one.
+const organizationActive = computed(
+  () =>
+    organization.value?.active !== false &&
+    entityDataUpdate.value.active !== false,
+);
 // The form's type, not the draft's: the draft follows only after a debounce.
 const currentType = computed<SalesOrganizationType | undefined>(
   () => form.values.default?.type ?? entityData.value?.type,
@@ -339,12 +350,38 @@ const handleSave = async () => {
     return;
   }
   if (!salesReps.hasChanges.value) return;
+  const draftKeys = new Set(
+    salesReps.entries.value.filter((e) => !e.saved).map((e) => e.key),
+  );
   loading.value = true;
   try {
     await salesReps.save();
   } finally {
     loading.value = false;
   }
+  // The organisation saved, so the toast is positive whatever the reps did:
+  // a failed rep call has its own error toast.
+  const toInvite = salesRepsToInvite(salesReps.entries.value, draftKeys);
+  toast({
+    title: t('entity_updated', { entityKey }),
+    variant: 'positive',
+    ...(toInvite.length > 0 && {
+      description: t(
+        'sales_organisations.invite_needed',
+        { count: toInvite.length },
+        toInvite.length,
+      ),
+      action: () =>
+        h(
+          ToastAction,
+          {
+            altText: t('sales_organisations.invite_show_them'),
+            onClick: showSalesReps,
+          },
+          () => t('sales_organisations.invite_show_them'),
+        ),
+    }),
+  });
   await Promise.all([salesReps.load(), fetchCounts()]);
 };
 
@@ -625,7 +662,9 @@ const confirmAddNewSalesRep = () => {
 // They stay drafts on the list until Save, like any new rep.
 const addSalesRepsFromCompany = (people: SalesRepPerson[]) => {
   for (const person of people) {
-    salesReps.addDraft(salesRepDraftFromPerson(person));
+    salesReps.addDraft(salesRepDraftFromPerson(person), {
+      personEmail: person.email,
+    });
   }
   addSalesRepDialogOpen.value = false;
 };
@@ -667,6 +706,11 @@ watch(salesReps.visibleEntries, (entries) => {
     activeSalesRepKey.value = undefined;
   }
 });
+// The after-Save toast's "Show them": the list, since there's no invite state to filter on.
+const showSalesReps = () => {
+  if (activeSalesRepKey.value) leaveSalesRep();
+  currentTab.value = salesRepsTab;
+};
 // Leaving the tab closes the rep page, so coming back lands on the list.
 watch(currentTab, (tab) => {
   if (tab !== salesRepsTab && activeSalesRepKey.value) leaveSalesRep();
@@ -1185,6 +1229,7 @@ if (!createMode.value) {
                 "
                 :studio-user-name="studioUsers.nameOf(entry.draft.apiUsername)"
                 :studio-by-default="organization?.type === 'internal'"
+                :organization-active="organizationActive"
               />
             </div>
           </ContentEditMainContent>
