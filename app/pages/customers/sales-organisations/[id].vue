@@ -13,6 +13,7 @@ import {
   type SalesOrganizationType,
   type SalesOrganizationUpdate,
   type SalesRepEntry,
+  type SalesRepPerson,
   type SalesRepRow,
   type SchemaFormFieldOption,
 } from '#shared/types';
@@ -597,9 +598,35 @@ const salesRepsEmptyDescription = computed(() =>
 
 // A new rep starts with the login it usually has: a partner's rep the
 // storefront, an internal rep a Studio user.
-const addSalesRep = () => {
+const addNewSalesRep = () => {
   const external = organization.value?.type !== 'internal';
   openSalesRep(salesReps.addDraft(external ? { storefront: true } : {}));
+};
+
+// A partner linked to a company can also take that company's people as reps,
+// so Add asks which. The form's link, not the saved one: Save stores the link
+// before it creates the reps (the API refuses another company's people).
+const linkedCompanyId = computed(() =>
+  isExternal.value ? (entityData.value?.accountId ?? '') : '',
+);
+const takenSalesRepEmails = computed(() =>
+  salesRepTakenEmails(salesReps.entries.value),
+);
+const addSalesRepDialogOpen = ref(false);
+const addSalesRep = () => {
+  if (linkedCompanyId.value) addSalesRepDialogOpen.value = true;
+  else addNewSalesRep();
+};
+const confirmAddNewSalesRep = () => {
+  addSalesRepDialogOpen.value = false;
+  addNewSalesRep();
+};
+// They stay drafts on the list until Save, like any new rep.
+const addSalesRepsFromCompany = (people: SalesRepPerson[]) => {
+  for (const person of people) {
+    salesReps.addDraft(salesRepDraftFromPerson(person));
+  }
+  addSalesRepDialogOpen.value = false;
 };
 
 // The rep page replaces the table. Opened pages stay mounted (hidden behind
@@ -863,6 +890,15 @@ if (!createMode.value) {
     :name="removingSalesRep?.name ?? ''"
     :storefront="removingSalesRep?.storefront ?? true"
     @confirm="confirmRemoveSalesRep"
+  />
+  <SalesOrganizationRepDialogAdd
+    v-model:open="addSalesRepDialogOpen"
+    :organization-name="organization?.name ?? ''"
+    :company-id="linkedCompanyId"
+    :company-name="companyNames.get(linkedCompanyId) ?? linkedCompanyId"
+    :taken-emails="takenSalesRepEmails"
+    @add-new="confirmAddNewSalesRep"
+    @add-people="addSalesRepsFromCompany"
   />
   <SalesOrganizationDialogDeactivate
     v-model:open="deactivateDialogOpen"

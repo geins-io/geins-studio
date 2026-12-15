@@ -71,6 +71,17 @@ export interface SalesRepEntry {
   markedForDeletion?: boolean;
 }
 
+/** A person at the organisation's linked company, offered as a new rep. */
+export interface SalesRepPerson {
+  /** As the company has it; their storefront login. */
+  email: string;
+  firstName: string;
+  lastName: string;
+  phone: string;
+  /** Their email is already a rep or a draft on the page. */
+  taken: boolean;
+}
+
 /** Body of `POST /wholesale/sales-reps/query`. */
 export interface SalesRepQuery {
   search?: string;
