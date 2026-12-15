@@ -16,8 +16,10 @@ import {
   salesRepDraftFromPerson,
   salesRepDraftIssues,
   salesRepHasLogin,
+  salesRepInviteBlock,
   salesRepPeople,
   salesRepSavePlan,
+  salesRepsToInvite,
   salesRepStudioOptions,
   salesRepStudioUsers,
   salesRepTakenEmails,
@@ -484,5 +486,89 @@ describe('salesRepDraftFromPerson', () => {
     expect(salesRepCreateBody(draft, 'org-1').user?._id).toBe(
       'Ada@Example.com',
     );
+  });
+});
+
+describe('salesRepInviteBlock', () => {
+  const draft = salesRepDraftFrom(rep());
+
+  it('lets an active rep in an active organisation get an invite', () => {
+    expect(salesRepInviteBlock(rep(), draft, true)).toBeNull();
+  });
+
+  it('blocks a rep switched off, saved or only on screen', () => {
+    expect(salesRepInviteBlock(rep(), { ...draft, active: false }, true)).toBe(
+      'inactive',
+    );
+    expect(
+      salesRepInviteBlock(
+        rep({ active: false }),
+        { ...draft, active: false },
+        true,
+      ),
+    ).toBe('inactive');
+  });
+
+  it('waits for Save when an inactive rep is switched on', () => {
+    expect(salesRepInviteBlock(rep({ active: false }), draft, true)).toBe(
+      'activation_unsaved',
+    );
+  });
+
+  it('blocks a rep of an inactive organisation', () => {
+    expect(salesRepInviteBlock(rep(), draft, false)).toBe(
+      'organization_inactive',
+    );
+  });
+});
+
+describe('salesRepsToInvite', () => {
+  const entry = (
+    overrides: Partial<SalesRep> = {},
+    personEmail?: string,
+  ): SalesRepEntry => {
+    const saved = rep(overrides);
+    return {
+      key: `draft-${saved._id}`,
+      saved,
+      draft: salesRepDraftFrom(saved),
+      ...(personEmail !== undefined && { personEmail }),
+    };
+  };
+  const keysOf = (entries: SalesRepEntry[]) =>
+    new Set(entries.map((e) => e.key));
+
+  it('counts active reps created with a storefront login', () => {
+    const entries = [
+      entry({ _id: 'a' }),
+      entry({ _id: 'b', active: false }),
+      entry({ _id: 'c', user: null, apiUsername: 'c.studio' }),
+    ];
+    expect(
+      salesRepsToInvite(entries, keysOf(entries)).map((e) => e.saved?._id),
+    ).toEqual(['a']);
+  });
+
+  it('leaves out reps that were saved before: switched back on, they keep their password', () => {
+    const created = entry({ _id: 'a' });
+    const reactivated = { ...entry({ _id: 'b' }), key: 'b' };
+    expect(
+      salesRepsToInvite([reactivated, created], keysOf([created])),
+    ).toEqual([created]);
+  });
+
+  it("leaves out the linked company's people: they keep their password", () => {
+    const person = entry({}, 'ADA@example.com ');
+    expect(salesRepsToInvite([person], keysOf([person]))).toEqual([]);
+  });
+
+  it("counts a person's draft whose email was changed to someone else's", () => {
+    const changed = entry({}, 'grace@example.com');
+    expect(salesRepsToInvite([changed], keysOf([changed]))).toHaveLength(1);
+  });
+
+  it('leaves out a draft the create never confirmed', () => {
+    const draft = { key: 'draft-x', draft: emptySalesRepDraft() };
+    expect(salesRepsToInvite([draft], keysOf([draft]))).toEqual([]);
   });
 });

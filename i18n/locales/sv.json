@@ -66,6 +66,7 @@
   "billing_address": "Fakturaadress | Fakturaadresser",
   "shipping_address": "Leveransadress | Leveransadresser",
   "address_entity": "Adress | Adresser",
+  "invite": "Inbjudan | Inbjudningar",
   "sales_rep": "Säljare | Säljare",
   "name": "Namn | Namn",
   "number": "Nummer | Nummer",
@@ -860,7 +861,19 @@
     "add_rep_taken": "Redan säljare",
     "add_rep_nobody": "Det finns ingen att välja på {company} än.",
     "add_rep_all_taken": "Alla på {company} är redan säljare här.",
-    "add_rep_people_error": "Det gick inte att hämta personerna på {company}."
+    "add_rep_people_error": "Det gick inte att hämta personerna på {company}.",
+    "invite_save_first": "Spara säljorganisationen och skicka sedan inbjudan härifrån.",
+    "invite_row_description": "Mejlar en länk där hen väljer ett lösenord till butiken.",
+    "invite_sent": "Skickad.",
+    "invite_send_again": "Skicka igen",
+    "invite_again_title": "Skicka inbjudan igen",
+    "invite_description": "{email} får försäljningskanalens mejl för att återställa lösenordet och väljer ett lösenord via länken.",
+    "invite_sent_description": "{email} får mejlet för att återställa lösenordet från {channel}.",
+    "invite_rep_inactive": "Bara en aktiv säljare kan få en.",
+    "invite_rep_activation_unsaved": "Bara en aktiv säljare kan få en. Spara först för att slå på säljaren.",
+    "invite_organization_inactive": "{name} är inaktiv, så dess säljare kan inte få en.",
+    "invite_needed": "1 ny säljare behöver en inbjudan för att välja ett lösenord till butiken. | {count} nya säljare behöver en inbjudan för att välja ett lösenord till butiken.",
+    "invite_show_them": "Visa dem"
   },
   "districts": {
     "list_description": "Gruppera dina företag så som ni säljer. Ett företag ligger i högst ett distrikt, och en säljare med ett distrikt kan agera för alla företag i det.",

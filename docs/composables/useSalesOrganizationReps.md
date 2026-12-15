@@ -6,7 +6,7 @@ The sales organisation's reps on its **Sales reps** tab — saved reps and unsav
 
 - `load()` reads the organisation's reps (`customerApi.salesRep.queryAll`, every page of `POST /wholesale/sales-reps/query`) and merges them in: unsaved edits, removals and drafts survive a reload. A failure sets `error` and keeps the entries, so the table shows its retry state.
 - Each entry (`SalesRepEntry`) has a stable `key` (the rep's id, or `draft-…` until Save creates it, and still after), the `saved` rep and the `draft` the page edits (`SalesRepDraft`: `active`, `storefront`, `email`, names, `phone`, `apiUsername`).
-- `addDraft(start?)` adds a new rep and returns its key; `removeDraft(key)` drops a draft; `markForDeletion(key)` hides a saved rep until Save deletes it (`visibleEntries` leaves it out).
+- `addDraft(start?, from?)` adds a new rep and returns its key — `from.personEmail` marks a draft made from the linked company's person, who keeps their own password (`salesRepsToInvite` leaves them out); `removeDraft(key)` drops a draft; `markForDeletion(key)` hides a saved rep until Save deletes it (`visibleEntries` leaves it out).
 - `hasChanges` is true while Save has something to send (`isSalesRepEntryDirty`). Pass it to `useEntityEdit` as `externalChanges`, so the unsaved-changes indicator and the route guard cover reps.
 - `save()` follows `salesRepSavePlan`: deletes, then updates, then creates, 4 calls at a time (`runPerItem`). Deletes and updates go first because they can free an email or Studio user a draft takes — its create would answer 409. Bodies come from `salesRepCreateBody` / `salesRepUpdateBody` in `app/utils/sales-rep.ts`; an update sends only what changed, and `active` only when it changed. A failed call keeps its entry as it was and its error goes to the global API error toast (the repo attaches `errorContext`), so a retry re-sends only what failed. Returns whether every call succeeded.
 
@@ -25,7 +25,12 @@ useEntityEdit({
 // Save: the organisation first, then its reps.
 await updateEntity();
 if (salesReps.hasChanges.value) {
+  const draftKeys = new Set(
+    salesReps.entries.value.filter((e) => !e.saved).map((e) => e.key),
+  );
   await salesReps.save();
+  // A draft keeps its key once created: these still need an invite.
+  const toInvite = salesRepsToInvite(salesReps.entries.value, draftKeys);
   await salesReps.load();
 }
 ```
@@ -44,7 +49,10 @@ interface UseSalesOrganizationRepsReturnType {
   loading: Ref<boolean>;
   error: Ref<boolean>;
   load: () => Promise<void>;
-  addDraft: (start?: Partial<SalesRepDraft>) => string;
+  addDraft: (
+    start?: Partial<SalesRepDraft>,
+    from?: Pick<SalesRepEntry, 'personEmail'>,
+  ) => string;
   removeDraft: (key: string) => void;
   markForDeletion: (key: string) => void;
   save: () => Promise<boolean>;

@@ -19,7 +19,10 @@ export interface UseSalesOrganizationRepsReturnType {
 
   // Methods
   load: () => Promise<void>;
-  addDraft: (start?: Partial<SalesRepDraft>) => string;
+  addDraft: (
+    start?: Partial<SalesRepDraft>,
+    from?: Pick<SalesRepEntry, 'personEmail'>,
+  ) => string;
   removeDraft: (key: string) => void;
   markForDeletion: (key: string) => void;
   save: () => Promise<boolean>;
@@ -78,9 +81,12 @@ export function useSalesOrganizationReps({
     }
   };
 
-  const addDraft = (start?: Partial<SalesRepDraft>): string => {
+  const addDraft = (
+    start?: Partial<SalesRepDraft>,
+    from?: Pick<SalesRepEntry, 'personEmail'>,
+  ): string => {
     const key = `draft-${generateInternalId()}`;
-    entries.value.push({ key, draft: emptySalesRepDraft(start) });
+    entries.value.push({ key, draft: emptySalesRepDraft(start), ...from });
     return key;
   };
 
