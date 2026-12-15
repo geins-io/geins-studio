@@ -1,6 +1,6 @@
 # `ContentChangelog`
 
-`ContentChangelog` renders an entity's activity log as a [`TableView`](/components/table/TableView) — date, user, action, and a custom changes column that visualizes status transitions and date diffs as inline badges with arrows. Edit pages put it in their Changelog tab, inside a `ContentEditCard`. Used by quotations, sales organisations and districts (a section in the district panel rather than a tab).
+`ContentChangelog` renders an entity's activity log as a [`TableView`](/components/table/TableView) — date, user, action, and a custom changes column that visualizes status transitions and date diffs as inline badges with arrows. Edit pages put it in their Changelog tab, inside a `ContentEditCard`. Used by quotations, sales organisations, sales reps (a card on the rep page) and districts (a section in the district panel).
 
 ## Features
 
