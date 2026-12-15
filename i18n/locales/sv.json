@@ -809,6 +809,7 @@
     "type_external_description": "En partner som säljer åt dig, med egna säljare.",
     "type_locked": "Typen väljs när organisationen skapas och kan inte ändras.",
     "create_description": "Ett eget säljteam, eller en partner som säljer åt dig.",
+    "new_for_company": "Skapa säljorganisation för detta företag",
     "linked_company": "Kopplat företag",
     "link_company_label": "Företag i ditt kundregister",
     "link_company_description": "Företaget som den här partnern är för dig, om den också är kund. Kopplingen ändrar inget i hur den köper.",

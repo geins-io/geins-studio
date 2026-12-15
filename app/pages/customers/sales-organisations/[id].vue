@@ -42,6 +42,7 @@ import {
 
 const scope = 'pages/customers/sales-organisations/[id].vue';
 const { t } = useI18n();
+const route = useRoute();
 const { geinsLogError } = useGeinsLog(scope);
 const { formatDate } = useDate();
 const breadcrumbsStore = useBreadcrumbsStore();
@@ -850,6 +851,28 @@ onMounted(() => {
   }
 });
 
+// CREATE FROM A COMPANY
+// "New sales organisation for this company" opens create with `?company=`. The
+// form is seeded before it renders. A company that's missing or already is an
+// organisation starts a plain one, not a 404.
+const cancelUrl = ref(entityListUrl);
+const fromCompanyId =
+  createMode.value && typeof route.query.company === 'string'
+    ? route.query.company
+    : '';
+if (fromCompanyId) {
+  const { data: fromCompany } = await useAsyncData(
+    `${entityKey}-new-company-${fromCompanyId}`,
+    () => customerApi.company.get(fromCompanyId),
+  );
+  const seed = salesOrganizationFromCompany(fromCompany.value);
+  if (seed) {
+    entityDataCreate.value = { ...entityDataCreate.value, ...seed };
+    form.setValues(formValuesFrom(entityDataCreate.value));
+    cancelUrl.value = entityEditUrl('company', fromCompanyId);
+  }
+}
+
 // EDIT MODE LOADING
 if (!createMode.value) {
   const { data, error, refresh } = await useAsyncData<SalesOrganization>(
@@ -1088,7 +1111,7 @@ if (!createMode.value) {
             </ContentEditCard>
             <div v-if="createMode" class="flex flex-row justify-end gap-4">
               <Button variant="secondary" as-child>
-                <NuxtLink :to="entityListUrl">
+                <NuxtLink :to="cancelUrl">
                   {{ $t('cancel') }}
                 </NuxtLink>
               </Button>
