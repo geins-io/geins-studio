@@ -1,6 +1,6 @@
 # `SalesOrganizationRepEdit`
 
-`SalesOrganizationRepEdit` is the rep page inside the sales organisation's **Sales reps** tab: a header card with the rep's name, "Sells for {organisation}" and the **Active** switch, a **Details** card (first name, last name, email, phone) and a **Logins** card (**Storefront**, with the **Invite** row, and **Studio**). It has no Save of its own: it edits the entry's draft (`v-model:draft`), which the organisation's Save writes ([`useSalesOrganizationReps`](/composables/useSalesOrganizationReps.md)).
+`SalesOrganizationRepEdit` is the rep page inside the sales organisation's **Sales reps** tab: a header card with the rep's name, "Sells for {organisation}" and the **Active** switch, a **Details** card (first name, last name, email, phone) and a **Logins** card (**Storefront**, with the **Invite** row, and **Studio**) and, once saved, a **Changelog** card. It has no Save of its own: it edits the entry's draft (`v-model:draft`), which the organisation's Save writes ([`useSalesOrganizationReps`](/composables/useSalesOrganizationReps.md)).
 
 ## Rules
 
@@ -16,6 +16,10 @@ The form follows what `POST`/`PATCH /wholesale/sales-reps` accept. The rules liv
 Under the Storefront login, an **Invite** row. On a new rep it says to save first. On a saved rep, **Send invite** opens [`SalesOrganizationRepDialogInvite`](/components/sales-organization/SalesOrganizationRepDialogInvite.md), which sends the channel's password reset email at once, not on Save. After it goes out the row says "Sent" and the button **Send again**, for the rest of the session only: the API keeps no invite state, so there's no "Not invited" or "Last sent". The button is disabled, with the reason in the row, while the rep or its organisation is inactive, saved or on screen (`salesRepInviteBlock` in `app/utils/sales-rep.ts`): the route answers 422 to an inactive one, and an invite to someone being switched off makes no sense.
 
 A reload or Save that brings a new `saved` rep resets the form to the entry's draft.
+
+## Changelog
+
+A saved rep's page ends with a **Changelog** card: [`ContentChangelog`](/components/content/ContentChangelog.md) with `changelogApi.getForEntity('salesrep', id)` — the changelog's name for a rep, not its `_type`. It loads when the rep is opened (one call per rep, not per organisation) and again when a Save changed the rep (its `saved` data differs, not just a new object from the reload). The organisation's own Changelog tab doesn't list rep changes.
 
 ## Usage
 

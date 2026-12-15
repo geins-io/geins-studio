@@ -2,7 +2,12 @@
 import { toTypedSchema } from '@vee-validate/zod';
 import { useForm } from 'vee-validate';
 import * as z from 'zod';
-import type { PlainDataItem, SalesRep, SalesRepDraft } from '#shared/types';
+import type {
+  ChangelogEntry,
+  PlainDataItem,
+  SalesRep,
+  SalesRepDraft,
+} from '#shared/types';
 import type { SalesRepDraftIssue } from '@/utils/sales-rep';
 
 const props = withDefaults(
@@ -169,6 +174,39 @@ const inviteText = computed(() => {
   return inviteSent.value
     ? t('sales_organisations.invite_sent')
     : t('sales_organisations.invite_row_description');
+});
+
+// CHANGELOG
+// The changelog's name for a rep, not its `_type` (`geins.wholesale_sales_rep`).
+const CHANGELOG_ENTITY = 'salesrep';
+const { changelogApi } = useGeinsRepository();
+const { geinsLogError } = useGeinsLog(
+  'components/sales-organization/SalesOrganizationRepEdit.vue',
+);
+const changelogEntries = ref<ChangelogEntry[]>([]);
+const changelogLoading = ref(false);
+const changelogError = ref(false);
+const fetchChangelog = async () => {
+  if (!props.saved) return;
+  changelogLoading.value = true;
+  changelogError.value = false;
+  try {
+    const entries = await changelogApi.getForEntity(
+      CHANGELOG_ENTITY,
+      props.saved._id,
+    );
+    changelogEntries.value = Array.isArray(entries) ? entries : [];
+  } catch (err) {
+    geinsLogError('failed to fetch changelog:', err);
+    changelogError.value = true;
+  } finally {
+    changelogLoading.value = false;
+  }
+};
+// One call per rep opened, and again only when a Save changed the rep: every
+// reload hands each rep a new `saved` object, changed or not.
+watch(() => props.saved && JSON.stringify(props.saved), fetchChangelog, {
+  immediate: true,
 });
 
 /** Validates every field and shows what's wrong. */
@@ -385,6 +423,18 @@ defineExpose({ validate });
           {{ loginError }}
         </p>
       </div>
+    </ContentEditCard>
+    <ContentEditCard
+      v-if="saved"
+      :title="$t('changelog.tab_title')"
+      :description="$t('sales_organisations.rep_changelog_description')"
+    >
+      <ContentChangelog
+        :entries="changelogEntries"
+        :loading="changelogLoading"
+        :error="changelogError"
+        @retry="fetchChangelog"
+      />
     </ContentEditCard>
     <SalesOrganizationRepDialogInvite
       v-if="saved?.user"
