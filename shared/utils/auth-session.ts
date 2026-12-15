@@ -2,11 +2,17 @@ import { jwtDecode } from 'jwt-decode';
 import type {
   AuthResponse,
   ForceRefreshRequest,
+  Session,
   TokenSession,
 } from '#shared/types';
 
 /** The `code` Geins answers a malformed or expired DPoP proof with (`400`). */
 export const DPOP_PROOF_INVALID = 'dpop_proof_invalid';
+/**
+ * The `code` Geins answers a refresh for an account the user isn't in with
+ * (`403`). It writes nothing, so the refresh token still works.
+ */
+export const ACCOUNT_NOT_ALLOWED = 'account_not_allowed';
 
 export interface AuthApiErrorOptions extends ErrorOptions {
   /** The problem body's stable `code`, such as `refresh_token_invalid`. */
@@ -51,6 +57,10 @@ const getErrorCode = (error: unknown): string | undefined => {
   return undefined;
 };
 
+/** Geins refused the account, not the refresh token. */
+export const isAccountNotAllowed = (error: unknown): boolean =>
+  getErrorCode(error) === ACCOUNT_NOT_ALLOWED;
+
 /** An ISO date from Geins as epoch seconds, or `undefined` if absent or invalid. */
 export const toEpochSeconds = (iso: string | undefined): number | undefined => {
   if (!iso) return undefined;
@@ -69,6 +79,21 @@ export const isPastSessionCap = (
 ): boolean =>
   token.sessionExpiresAt !== undefined &&
   nowMs >= token.sessionExpiresAt * 1000;
+
+/** How close to its cap a session is when Studio asks to sign in again. */
+export const SESSION_CAP_REAUTH_WINDOW_MS = 8 * 60 * 60 * 1000;
+
+/**
+ * Whether a session reaches its cap (`sessionExpiresAt`) within `windowMs`.
+ * Always `false` without a cap: a token that isn't DPoP-bound never ends.
+ */
+export const sessionEndsWithin = (
+  session: Pick<Session, 'sessionExpiresAt'>,
+  windowMs: number = SESSION_CAP_REAUTH_WINDOW_MS,
+  nowMs: number = Date.now(),
+): boolean =>
+  session.sessionExpiresAt !== undefined &&
+  nowMs + windowMs >= session.sessionExpiresAt * 1000;
 
 /**
  * The token after a successful refresh: new tokens and expiry, same account,
@@ -119,11 +144,17 @@ const isRefreshRejected = (status: number | undefined): boolean =>
  *   `RefreshFailed`, and let the next session fetch retry. So does a `400`
  *   `dpop_proof_invalid`: Geins checks the proof before the token, so it's
  *   Studio's bug or clock, never a dead token.
+ * - A `403` `account_not_allowed`: the user left the account, and the token
+ *   still works. Keep it, but drop the account, so the retry refreshes
+ *   without it and the user picks an account again.
  */
 export const tokenAfterRefreshError = <T extends TokenSession>(
   token: T,
   error: unknown,
 ): TokenSession => {
+  if (isAccountNotAllowed(error)) {
+    return { ...token, accountKey: undefined, error: 'RefreshFailed' };
+  }
   if (
     isRefreshRejected(getErrorStatus(error)) &&
     getErrorCode(error) !== DPOP_PROOF_INVALID

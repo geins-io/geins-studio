@@ -66,6 +66,7 @@
   "billing_address": "Billing address | Billing addresses",
   "shipping_address": "Shipping address | Shipping addresses",
   "address_entity": "Address | Addresses",
+  "invite": "Invite | Invites",
   "sales_rep": "Sales rep | Sales reps",
   "name": "Name | Names",
   "number": "Number | Numbers",
@@ -368,6 +369,8 @@
     "reset_password_error_description": "Your token is invalid or expired. Please try again.",
     "general_error_title": "Something went wrong",
     "general_error_description": "Please refresh this page and try again.",
+    "account_not_allowed_title": "No access to this account",
+    "account_not_allowed_description": "You're no longer a member of this account. Pick another one, or ask an admin to add you.",
     "password_reset_requested_title": "Password reset requested",
     "password_reset_requested_description": "Check your email for instructions to reset your password.",
     "password_reset_success_title": "Password successfully reset",
@@ -387,7 +390,9 @@
     "forgot_password": "Forgot your password?",
     "forgot_password_description": "Use your email to receive a reset link.",
     "new_to_studio": "New to {brandName}? Visit {link} to learn more and to get started.",
-    "logging_out": "Logging out..."
+    "logging_out": "Logging out...",
+    "session_ended_title": "Your session has ended",
+    "session_ended_description": "Log in again to continue."
   },
   "form": {
     "field_required": "This field is required",
@@ -806,6 +811,7 @@
     "type_external_description": "A partner that sells for you, with sales reps of its own.",
     "type_locked": "The type is set when the organisation is created and can't be changed.",
     "create_description": "A sales team of your own, or a partner that sells for you.",
+    "new_for_company": "New sales organisation for this company",
     "linked_company": "Linked company",
     "link_company_label": "Company in your customer register",
     "link_company_description": "The company this partner is to you, if it's also a customer. Linking changes nothing about how it buys.",
@@ -861,7 +867,19 @@
     "add_rep_taken": "Already a sales rep",
     "add_rep_nobody": "{company} has nobody to choose from yet.",
     "add_rep_all_taken": "Everyone at {company} is already a sales rep here.",
-    "add_rep_people_error": "Couldn't load the people at {company}."
+    "add_rep_people_error": "Couldn't load the people at {company}.",
+    "invite_save_first": "Save the sales organisation, then send the invite from here.",
+    "invite_row_description": "Emails them a link to set their storefront password.",
+    "invite_sent": "Sent.",
+    "invite_send_again": "Send again",
+    "invite_again_title": "Send invite again",
+    "invite_description": "{email} gets the channel's password reset email and sets a password from its link.",
+    "invite_sent_description": "{email} gets the password reset email from {channel}.",
+    "invite_rep_inactive": "Only an active sales rep can get one.",
+    "invite_rep_activation_unsaved": "Only an active sales rep can get one. Save first to switch the rep on.",
+    "invite_organization_inactive": "{name} is inactive, so its sales reps can't get one.",
+    "invite_needed": "1 new sales rep needs an invite to set a storefront password. | {count} new sales reps need an invite to set a storefront password.",
+    "invite_show_them": "Show them"
   },
   "districts": {
     "list_description": "Group your companies the way you sell. A company is in at most one district, and a sales rep with a district can act for every company in it.",

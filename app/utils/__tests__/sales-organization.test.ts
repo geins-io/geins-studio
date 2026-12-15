@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   salesOrganizationDeleteCheck,
+  salesOrganizationFromCompany,
   salesOrganizationUpdateBody,
 } from '../sales-organization';
 
@@ -113,5 +114,38 @@ describe('salesOrganizationUpdateBody', () => {
         { active: true, savedAccountId: 'co-1' },
       ).tags,
     ).toEqual(['Agent', 'Nordic']);
+  });
+});
+
+describe('salesOrganizationFromCompany', () => {
+  it('names an external organisation after the company and links it', () => {
+    expect(
+      salesOrganizationFromCompany({ _id: 'co-1', name: 'Fjord Trading' }),
+    ).toEqual({ name: 'Fjord Trading', type: 'external', accountId: 'co-1' });
+  });
+
+  it('treats an empty salesOrganizationId as not linked', () => {
+    expect(
+      salesOrganizationFromCompany({
+        _id: 'co-1',
+        name: 'Fjord Trading',
+        salesOrganizationId: '',
+      })?.accountId,
+    ).toBe('co-1');
+  });
+
+  it('starts a plain organisation for a missing company', () => {
+    expect(salesOrganizationFromCompany(null)).toBeUndefined();
+    expect(salesOrganizationFromCompany(undefined)).toBeUndefined();
+  });
+
+  it('starts a plain organisation for a company that already is one', () => {
+    expect(
+      salesOrganizationFromCompany({
+        _id: 'co-1',
+        name: 'Fjord Trading',
+        salesOrganizationId: 'org-1',
+      }),
+    ).toBeUndefined();
   });
 });

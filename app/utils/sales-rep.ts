@@ -286,3 +286,47 @@ export function salesRepDraftFromPerson(
     phone: person.phone,
   };
 }
+
+/**
+ * Why a saved rep can't get an invite: the API answers 422 to an inactive rep
+ * or organisation. `activation_unsaved`: switched on, but not saved yet.
+ */
+export type SalesRepInviteBlock =
+  | 'inactive'
+  | 'activation_unsaved'
+  | 'organization_inactive';
+
+/**
+ * What keeps a saved rep from getting an invite, or `null`. A rep switched
+ * off on screen can't get one either: an invite to someone being switched off
+ * makes no sense.
+ */
+export function salesRepInviteBlock(
+  saved: SalesRep,
+  draft: SalesRepDraft,
+  organizationActive: boolean,
+): SalesRepInviteBlock | null {
+  if (!draft.active) return 'inactive';
+  if (!saved.active) return 'activation_unsaved';
+  if (!organizationActive) return 'organization_inactive';
+  return null;
+}
+
+/**
+ * The reps a Save created that still need an invite to set a password:
+ * entries that were drafts before it (`draftKeys`; a draft keeps its key once
+ * created) and are now active reps with a storefront user. A rep switched back
+ * on keeps their password, so only creates count. Someone from the linked
+ * company keeps their own too, unless their draft's email was changed.
+ */
+export function salesRepsToInvite(
+  entries: SalesRepEntry[],
+  draftKeys: Set<string>,
+): SalesRepEntry[] {
+  return entries.filter((entry) => {
+    if (!draftKeys.has(entry.key)) return false;
+    if (!entry.saved?.user || !entry.saved.active) return false;
+    const person = entry.personEmail?.trim().toLowerCase();
+    return !person || person !== entry.saved.user._id.trim().toLowerCase();
+  });
+}

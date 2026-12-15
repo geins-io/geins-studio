@@ -82,6 +82,24 @@ describe('DPoP proofs', () => {
     expect(rth(1)).toBeUndefined();
   });
 
+  it('sends the account with the refresh, and keeps the proof of a plain one', async () => {
+    fetchMock.mockImplementation(async () => json({ accessToken: 'access' }));
+    await auth().refresh('refresh-1', 'account-1');
+    await auth().refresh('refresh-1');
+    const body = (call: number) => JSON.parse(String(sent(call).init?.body));
+    const proof = (call: number) => decodeJwt(sent(call).headers.get('dpop')!);
+    expect(body(0)).toEqual({
+      refreshToken: 'refresh-1',
+      accountKey: 'account-1',
+    });
+    expect(body(1)).toEqual({ refreshToken: 'refresh-1' });
+    expect(sent(0).url).toBe(sent(1).url);
+    expect(proof(0)).toMatchObject({
+      htu: proof(1).htu,
+      rth: proof(1).rth,
+    });
+  });
+
   it('sends no proof to auth/revoke', async () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
     await auth().revoke('refresh-1');

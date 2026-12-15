@@ -218,8 +218,11 @@ describe('POST /api/auth/verify', () => {
 });
 
 describe('POST /api/auth/account', () => {
-  const signedIn = async (accounts: string[]) => {
-    geinsAuth.login.mockResolvedValue(tokens(accounts));
+  const signedIn = async (
+    accounts: string[],
+    extra: Record<string, unknown> = {},
+  ) => {
+    geinsAuth.login.mockResolvedValue({ ...tokens(accounts), ...extra });
     const test = server();
     await test.request('/api/auth/login', {
       method: 'POST',
@@ -227,71 +230,144 @@ describe('POST /api/auth/account', () => {
     });
     return test;
   };
+  const pick = (
+    request: ReturnType<typeof server>['request'],
+    accountKey: unknown,
+  ) => request('/api/auth/account', { method: 'POST', body: { accountKey } });
+  const scoped = (accountKey: string, refreshToken = 'refresh-2') => ({
+    accessToken: token([accountKey]),
+    refreshToken,
+  });
 
-  it('stores an account the token allows', async () => {
+  it('refreshes for the account and stores its token', async () => {
     const { request } = await signedIn(['account-1', 'account-2']);
-    const response = await request('/api/auth/account', {
-      method: 'POST',
-      body: { accountKey: 'account-2' },
-    });
+    geinsAuth.refresh.mockResolvedValueOnce(scoped('account-2'));
+    const response = await pick(request, 'account-2');
     expect(response.status).toBe(200);
     expect(response.body).toMatchObject({
       isAuthenticated: true,
       accountKey: 'account-2',
     });
-  });
-
-  it('stores the account on the tokens as they are, without refreshing', async () => {
-    const { request } = await signedIn(['account-1', 'account-2']);
-    geinsAuth.shouldRefresh.mockReturnValue(true);
-    const response = await request('/api/auth/account', {
-      method: 'POST',
-      body: { accountKey: 'account-2' },
-    });
-    expect(response.body.accountKey).toBe('account-2');
-    expect(geinsAuth.refresh).not.toHaveBeenCalled();
-  });
-
-  it('refuses an account the user is not a member of', async () => {
-    const { request } = await signedIn(['account-1', 'account-2']);
-    await request('/api/auth/account', {
-      method: 'POST',
-      body: { accountKey: 'account-1' },
-    });
-    const response = await request('/api/auth/account', {
-      method: 'POST',
-      body: { accountKey: 'account-9' },
-    });
-    expect(response.status).toBe(403);
-    expect((await request('/api/auth/session')).body.accountKey).toBe(
+    expect(geinsAuth.refresh).toHaveBeenCalledWith('refresh-1', 'account-2');
+    // The switch back uses the refresh token the first one rotated.
+    geinsAuth.refresh.mockResolvedValueOnce(scoped('account-1', 'refresh-3'));
+    expect((await pick(request, 'account-1')).body.accountKey).toBe(
+      'account-1',
+    );
+    expect(geinsAuth.refresh).toHaveBeenLastCalledWith(
+      'refresh-2',
       'account-1',
     );
   });
 
+  it('refuses an account the user is not in, and keeps the session', async () => {
+    const { request } = await signedIn(['account-1', 'account-2']);
+    geinsAuth.refresh.mockResolvedValueOnce(scoped('account-1'));
+    await pick(request, 'account-1');
+    geinsAuth.refresh.mockRejectedValueOnce(
+      new AuthApiError(403, 'Insufficient permissions', {
+        code: 'account_not_allowed',
+      }),
+    );
+    expect((await pick(request, 'account-9')).status).toBe(403);
+    expect((await request('/api/auth/session')).body).toMatchObject({
+      isAuthenticated: true,
+      accountKey: 'account-1',
+    });
+  });
+
+  it('ends the session on a dead refresh token', async () => {
+    const { request } = await signedIn(['account-1', 'account-2']);
+    geinsAuth.refresh.mockRejectedValueOnce(
+      new AuthApiError(403, 'Insufficient permissions', {
+        code: 'refresh_token_invalid',
+      }),
+    );
+    expect((await pick(request, 'account-2')).status).toBe(401);
+    expect((await request('/api/auth/session')).body).toEqual({
+      isAuthenticated: false,
+      mfaActive: false,
+      error: 'RefreshTokenInvalid',
+    });
+  });
+
+  it('ends a session past its cap without asking Geins', async () => {
+    const { request } = await signedIn(['account-1', 'account-2'], {
+      sessionExpiresAt: new Date(Date.now() - 1000).toISOString(),
+    });
+    expect((await pick(request, 'account-2')).status).toBe(401);
+    expect(geinsAuth.refresh).not.toHaveBeenCalled();
+    expect((await request('/api/auth/session')).body.error).toBe(
+      'RefreshTokenInvalid',
+    );
+  });
+
+  it.each([500, 503, 0])(
+    'answers a Geins %i with 502, and keeps the session',
+    async (status) => {
+      const { request } = await signedIn(['account-1', 'account-2']);
+      geinsAuth.refresh.mockRejectedValueOnce(
+        new AuthApiError(status, 'failed'),
+      );
+      expect((await pick(request, 'account-2')).status).toBe(502);
+      geinsAuth.refresh.mockResolvedValueOnce(scoped('account-2'));
+      expect((await pick(request, 'account-2')).status).toBe(200);
+      expect(geinsAuth.refresh).toHaveBeenLastCalledWith(
+        'refresh-1',
+        'account-2',
+      );
+    },
+  );
+
+  it('refuses an account the refreshed token omits, but keeps its tokens', async () => {
+    const { request } = await signedIn(['account-1', 'account-2']);
+    geinsAuth.refresh.mockResolvedValueOnce(scoped('account-1'));
+    await pick(request, 'account-1');
+    // An auth service that ignores `accountKey` answers with every account.
+    geinsAuth.refresh.mockResolvedValueOnce({
+      accessToken: token(['account-1', 'account-2']),
+      refreshToken: 'refresh-3',
+    });
+    expect((await pick(request, 'account-9')).status).toBe(403);
+    expect((await request('/api/auth/session')).body.accountKey).toBe(
+      'account-1',
+    );
+    geinsAuth.refresh.mockResolvedValueOnce(scoped('account-2', 'refresh-4'));
+    await pick(request, 'account-2');
+    expect(geinsAuth.refresh).toHaveBeenLastCalledWith(
+      'refresh-3',
+      'account-2',
+    );
+  });
+
   it('allows a Super Admin any account', async () => {
-    geinsAuth.login.mockResolvedValue({
+    const superAdmin = {
       accessToken: fakeJwt({
         exp: nowSeconds() + 3600,
         'geins:role': ['Super Admin'],
       }),
       refreshToken: 'refresh-1',
-    });
+    };
+    geinsAuth.login.mockResolvedValue(superAdmin);
     const { request } = server();
     await request('/api/auth/login', { method: 'POST', body: credentials });
-    const response = await request('/api/auth/account', {
-      method: 'POST',
-      body: { accountKey: 'any-account' },
-    });
+    // Geins ignores the account for a Super Admin.
+    geinsAuth.refresh.mockResolvedValueOnce(superAdmin);
+    const response = await pick(request, 'any-account');
     expect(response.status).toBe(200);
+    expect(response.body.accountKey).toBe('any-account');
+  });
+
+  it('answers 400 without an account key', async () => {
+    const { request } = await signedIn(['account-1', 'account-2']);
+    expect((await pick(request, '')).status).toBe(400);
+    expect(geinsAuth.refresh).not.toHaveBeenCalled();
   });
 
   it('answers 401 without a session', async () => {
     const { request } = server();
-    const response = await request('/api/auth/account', {
-      method: 'POST',
-      body: { accountKey: 'account-1' },
-    });
-    expect(response.status).toBe(401);
+    expect((await pick(request, 'account-1')).status).toBe(401);
+    expect(geinsAuth.refresh).not.toHaveBeenCalled();
   });
 });
 

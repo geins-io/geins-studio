@@ -18,6 +18,10 @@ const props = withDefaults(
     rateLimited?: boolean;
     /** With `showInvalid`: the auth service failed, not the credentials. */
     unavailable?: boolean;
+    /** Studio signed the user out close to the session cap. */
+    sessionEnded?: boolean;
+    /** With `showInvalid`: the user isn't in the account they picked (403). */
+    accountNotAllowed?: boolean;
     mode: AuthFormMode;
     mfaMethod?: string;
     accounts?: AuthAccounts[];
@@ -28,6 +32,8 @@ const props = withDefaults(
     showInvalid: false,
     rateLimited: false,
     unavailable: false,
+    sessionEnded: false,
+    accountNotAllowed: false,
     mfaMethod: '',
   },
 );
@@ -134,12 +140,17 @@ onMounted(async () => {
 });
 
 // Feedback messages
+const sessionEndedNotice = computed(
+  () => props.sessionEnded && loginMode.value && !props.showInvalid,
+);
+
 const feedbackVisible = computed(() => {
   return (
     props.showInvalid ||
     resetRequestSuccess.value ||
     resetSuccess.value ||
-    resetRequestError.value
+    resetRequestError.value ||
+    sessionEndedNotice.value
   );
 });
 
@@ -161,6 +172,9 @@ const feedbackTitle = computed(() => {
   if (props.showInvalid && props.unavailable) {
     return t('auth.general_error_title');
   }
+  if (props.showInvalid && props.accountNotAllowed) {
+    return t('auth.account_not_allowed_title');
+  }
   if (props.showInvalid) {
     switch (props.mode) {
       case 'login':
@@ -173,6 +187,7 @@ const feedbackTitle = computed(() => {
         return t('auth.general_error_title');
     }
   }
+  if (sessionEndedNotice.value) return t('auth.session_ended_title');
   return '';
 });
 
@@ -188,6 +203,9 @@ const feedbackDescription = computed(() => {
   if (props.showInvalid && props.unavailable) {
     return t('auth.general_error_description');
   }
+  if (props.showInvalid && props.accountNotAllowed) {
+    return t('auth.account_not_allowed_description');
+  }
   if (props.showInvalid) {
     switch (props.mode) {
       case 'login':
@@ -200,6 +218,7 @@ const feedbackDescription = computed(() => {
         return t('auth.general_error_description');
     }
   }
+  if (sessionEndedNotice.value) return t('auth.session_ended_description');
   return '';
 });
 

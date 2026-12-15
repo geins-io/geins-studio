@@ -69,6 +69,20 @@ export interface SalesRepEntry {
   draft: SalesRepDraft;
   /** Hidden until Save deletes the rep. */
   markedForDeletion?: boolean;
+  /**
+   * The email of the linked company's person the draft was made from. Create
+   * makes their existing user the rep, so they keep their own password.
+   */
+  personEmail?: string;
+}
+
+/**
+ * Body of `POST /wholesale/sales-reps/{id}/invite`: sends the channel's
+ * password reset email. Without `language`, the channel's default.
+ */
+export interface SalesRepInvite {
+  channelId: string;
+  language?: string;
 }
 
 /** A person at the organisation's linked company, offered as a new rep. */

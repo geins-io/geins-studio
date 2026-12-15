@@ -34,6 +34,8 @@ interface EntityEditOptions<
   initialUpdateData: TUpdate;
   excludeSaveFields?: string[];
   externalChanges?: Ref<boolean>;
+  /** Off while the page toasts the update itself, once it has saved more. Default on. */
+  updateToast?: MaybeRefOrGetter<boolean>;
   parseEntityData?: (entity: TResponse) => Promise<void> | void;
   prepareCreateData?: (formData: GenericObject) => TCreate;
   prepareUpdateData?: (formData: GenericObject, entity?: TUpdate) => TUpdate;
@@ -357,7 +359,7 @@ export function useEntityEdit<
         result ?? (await options.repository.get(id, queryOptions));
       await parseAndSaveData(newData, setSavedData);
 
-      if (!silent) {
+      if (!silent && toValue(options.updateToast ?? true)) {
         toast({
           title: t('entity_updated', { entityKey }),
           variant: 'positive',

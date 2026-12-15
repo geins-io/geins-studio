@@ -66,6 +66,7 @@
   "billing_address": "Fakturaadress | Fakturaadresser",
   "shipping_address": "Leveransadress | Leveransadresser",
   "address_entity": "Adress | Adresser",
+  "invite": "Inbjudan | Inbjudningar",
   "sales_rep": "Säljare | Säljare",
   "name": "Namn | Namn",
   "number": "Nummer | Nummer",
@@ -368,6 +369,8 @@
     "reset_password_error_description": "Din token är ogiltig eller har utgått. Försök igen.",
     "general_error_title": "Något gick fel",
     "general_error_description": "Uppdatera denna sida och försök igen.",
+    "account_not_allowed_title": "Ingen åtkomst till kontot",
+    "account_not_allowed_description": "Du är inte längre medlem i det här kontot. Välj ett annat, eller be en administratör att lägga till dig.",
     "password_reset_requested_title": "Återställning av lösenord begärd",
     "password_reset_requested_description": "Kolla din e-post för instruktioner om hur du återställer ditt lösenord.",
     "password_reset_success_title": "Lösenord återställt",
@@ -387,7 +390,9 @@
     "forgot_password": "Glömt ditt lösenord?",
     "forgot_password_description": "Använd din e-post för att få en återställningslänk.",
     "new_to_studio": "Ny på {brandName}? Besök {link} för att lära dig mer och komma igång.",
-    "logging_out": "Loggar ut..."
+    "logging_out": "Loggar ut...",
+    "session_ended_title": "Din session har avslutats",
+    "session_ended_description": "Logga in igen för att fortsätta."
   },
   "form": {
     "field_required": "Detta fält är obligatoriskt",
@@ -806,6 +811,7 @@
     "type_external_description": "En partner som säljer åt dig, med egna säljare.",
     "type_locked": "Typen väljs när organisationen skapas och kan inte ändras.",
     "create_description": "Ett eget säljteam, eller en partner som säljer åt dig.",
+    "new_for_company": "Skapa säljorganisation för detta företag",
     "linked_company": "Kopplat företag",
     "link_company_label": "Företag i ditt kundregister",
     "link_company_description": "Företaget som den här partnern är för dig, om den också är kund. Kopplingen ändrar inget i hur den köper.",
@@ -861,7 +867,19 @@
     "add_rep_taken": "Redan säljare",
     "add_rep_nobody": "Det finns ingen att välja på {company} än.",
     "add_rep_all_taken": "Alla på {company} är redan säljare här.",
-    "add_rep_people_error": "Det gick inte att hämta personerna på {company}."
+    "add_rep_people_error": "Det gick inte att hämta personerna på {company}.",
+    "invite_save_first": "Spara säljorganisationen och skicka sedan inbjudan härifrån.",
+    "invite_row_description": "Mejlar en länk där hen väljer ett lösenord till butiken.",
+    "invite_sent": "Skickad.",
+    "invite_send_again": "Skicka igen",
+    "invite_again_title": "Skicka inbjudan igen",
+    "invite_description": "{email} får försäljningskanalens mejl för att återställa lösenordet och väljer ett lösenord via länken.",
+    "invite_sent_description": "{email} får mejlet för att återställa lösenordet från {channel}.",
+    "invite_rep_inactive": "Bara en aktiv säljare kan få en.",
+    "invite_rep_activation_unsaved": "Bara en aktiv säljare kan få en. Spara först för att slå på säljaren.",
+    "invite_organization_inactive": "{name} är inaktiv, så dess säljare kan inte få en.",
+    "invite_needed": "1 ny säljare behöver en inbjudan för att välja ett lösenord till butiken. | {count} nya säljare behöver en inbjudan för att välja ett lösenord till butiken.",
+    "invite_show_them": "Visa dem"
   },
   "districts": {
     "list_description": "Gruppera dina företag så som ni säljer. Ett företag ligger i högst ett distrikt, och en säljare med ett distrikt kan agera för alla företag i det.",

@@ -1,5 +1,9 @@
 <script lang="ts" setup>
-import type { LoginCredentials, AuthFormMode } from '#shared/types';
+import type {
+  LoginCredentials,
+  AuthFormMode,
+  LogoutReason,
+} from '#shared/types';
 import { safeRedirect } from '#shared/utils/login-redirect';
 import { useToast } from '@/components/ui/toast/use-toast';
 
@@ -22,7 +26,10 @@ const loading = ref(false);
 const showInvalid = ref(false);
 const rateLimited = ref(false);
 const unavailable = ref(false);
+const accountNotAllowed = ref(false);
 const mode = ref<AuthFormMode>('login');
+const sessionEnded =
+  route.query.reason === ('session-ended' satisfies LogoutReason);
 
 // Initialize auth state
 onMounted(async () => {
@@ -165,10 +172,13 @@ const handleSetAccount = async (accountKey: string) => {
   loading.value = true;
   showInvalid.value = false;
 
-  const { ok } = await setAccount(accountKey);
+  const { ok, status } = await setAccount(accountKey);
 
   if (!ok) {
     showInvalid.value = true;
+    accountNotAllowed.value = status === 403;
+    // No longer a member: reload the list without that account.
+    if (accountNotAllowed.value) await userStore.init();
     loading.value = false;
     return;
   }
@@ -181,6 +191,7 @@ const handleSetMode = (formMode: AuthFormMode) => {
   showInvalid.value = false;
   rateLimited.value = false;
   unavailable.value = false;
+  accountNotAllowed.value = false;
   loading.value = false;
 };
 </script>
@@ -192,6 +203,8 @@ const handleSetMode = (formMode: AuthFormMode) => {
     :show-invalid="showInvalid"
     :rate-limited="rateLimited"
     :unavailable="unavailable"
+    :session-ended="sessionEnded"
+    :account-not-allowed="accountNotAllowed"
     :mfa-method="mfaMethod"
     :accounts="user?.basicAccounts"
     @login="handleLogin"

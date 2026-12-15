@@ -1,6 +1,6 @@
 # `SalesOrganizationRepEdit`
 
-`SalesOrganizationRepEdit` is the rep page inside the sales organisation's **Sales reps** tab: a header card with the rep's name, "Sells for {organisation}" and the **Active** switch, a **Details** card (first name, last name, email, phone) and a **Logins** card (**Storefront** and **Studio**). It has no Save of its own: it edits the entry's draft (`v-model:draft`), which the organisation's Save writes ([`useSalesOrganizationReps`](/composables/useSalesOrganizationReps.md)).
+`SalesOrganizationRepEdit` is the rep page inside the sales organisation's **Sales reps** tab: a header card with the rep's name, "Sells for {organisation}" and the **Active** switch, a **Details** card (first name, last name, email, phone) and a **Logins** card (**Storefront**, with the **Invite** row, and **Studio**). It has no Save of its own: it edits the entry's draft (`v-model:draft`), which the organisation's Save writes ([`useSalesOrganizationReps`](/composables/useSalesOrganizationReps.md)).
 
 ## Rules
 
@@ -10,6 +10,10 @@ The form follows what `POST`/`PATCH /wholesale/sales-reps` accept. The rules liv
 - The **Storefront** login can only be set on a new rep: the switch shows locked on a saved one, with a tooltip saying why. A new rep's storefront login is its email; if someone already has a storefront login with it, they become the rep and keep their password.
 - The email can't change after create, so a saved rep's shows read-only. Names and email are required, and checked on blur, only with a storefront login: they live on its user. Without one, Details shows the name read-only — the saved rep's `displayName`, or the picked Studio user's name on a new rep.
 - The **Studio** switch is view state: it can be on before a user is picked. Turning it off clears `apiUsername`.
+
+## Invite
+
+Under the Storefront login, an **Invite** row. On a new rep it says to save first. On a saved rep, **Send invite** opens [`SalesOrganizationRepDialogInvite`](/components/sales-organization/SalesOrganizationRepDialogInvite.md), which sends the channel's password reset email at once, not on Save. After it goes out the row says "Sent" and the button **Send again**, for the rest of the session only: the API keeps no invite state, so there's no "Not invited" or "Last sent". The button is disabled, with the reason in the row, while the rep or its organisation is inactive, saved or on screen (`salesRepInviteBlock` in `app/utils/sales-rep.ts`): the route answers 422 to an inactive one, and an invite to someone being switched off makes no sense.
 
 A reload or Save that brings a new `saved` rep resets the form to the entry's draft.
 
@@ -24,19 +28,21 @@ A reload or Save that brings a new `saved` rep resets the form to the entry's dr
   :studio-user-options="studioUsers.optionsFor(entry, salesReps.entries.value)"
   :studio-user-name="studioUsers.nameOf(entry.draft.apiUsername)"
   :studio-by-default="organization?.type === 'internal'"
+  :organization-active="organizationActive"
 />
 ```
 
 ## Props
 
-| Prop                | Type                              | Default     | Notes                                                                                             |
-| ------------------- | --------------------------------- | ----------- | ------------------------------------------------------------------------------------------------- |
-| `draft`             | `SalesRepDraft` (`v-model:draft`) | —           | Required. The entry's draft.                                                                      |
-| `saved`             | `SalesRep`                        | `undefined` | The saved rep; none for a new one.                                                                |
-| `organizationName`  | `string`                          | —           | For "Sells for {organisation}".                                                                   |
-| `studioUserOptions` | `PlainDataItem[]`                 | —           | The Studio picker's options ([`useSalesRepStudioUsers`](/composables/useSalesRepStudioUsers.md)). |
-| `studioUserName`    | `string`                          | `''`        | The picked Studio user's name.                                                                    |
-| `studioByDefault`   | `boolean`                         | `false`     | A new rep starts with the Studio switch on (the internal team).                                   |
+| Prop                 | Type                              | Default     | Notes                                                                                             |
+| -------------------- | --------------------------------- | ----------- | ------------------------------------------------------------------------------------------------- |
+| `draft`              | `SalesRepDraft` (`v-model:draft`) | —           | Required. The entry's draft.                                                                      |
+| `saved`              | `SalesRep`                        | `undefined` | The saved rep; none for a new one.                                                                |
+| `organizationName`   | `string`                          | —           | For "Sells for {organisation}".                                                                   |
+| `studioUserOptions`  | `PlainDataItem[]`                 | —           | The Studio picker's options ([`useSalesRepStudioUsers`](/composables/useSalesRepStudioUsers.md)). |
+| `studioUserName`     | `string`                          | `''`        | The picked Studio user's name.                                                                    |
+| `studioByDefault`    | `boolean`                         | `false`     | A new rep starts with the Studio switch on (the internal team).                                   |
+| `organizationActive` | `boolean`                         | `true`      | The organisation is active, saved and on screen. Its reps can't get an invite otherwise.          |
 
 ## Exposed
 

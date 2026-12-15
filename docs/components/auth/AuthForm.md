@@ -101,6 +101,26 @@ With `showInvalid`, the banner says something went wrong instead of blaming the 
 
 - **Default:** `false`
 
+### `sessionEnded`
+
+```ts
+sessionEnded?: boolean
+```
+
+In login mode, an info banner says the session has ended and asks the user to log in again, unless `showInvalid` shows an error. The login page sets it from `reason=session-ended`, which Studio passes when it signs the user out close to the session cap (see [DPoP-bound refresh tokens](/concepts/authentication#dpop-bound-refresh-tokens)).
+
+- **Default:** `false`
+
+### `accountNotAllowed`
+
+```ts
+accountNotAllowed?: boolean
+```
+
+With `showInvalid`, in the account step, the banner says the user has no access to the account they picked: `POST /api/auth/account` answered `403`, since they are no longer in it. The login page reloads the account list alongside.
+
+- **Default:** `false`
+
 ### `mfaMethod`
 
 ```ts

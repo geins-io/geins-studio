@@ -17,6 +17,7 @@ const { auth } = vi.hoisted(() => ({
     refresh: vi.fn(),
     syncSession: vi.fn(),
     expiresSoon: vi.fn(() => true),
+    logout: vi.fn(async () => {}),
   },
 }));
 
@@ -37,7 +38,7 @@ mockNuxtImport('useGeinsAuth', () => () => ({
   syncSession: auth.syncSession,
   isExpired: () => false,
   expiresSoon: auth.expiresSoon,
-  logout: async () => {},
+  logout: auth.logout,
 }));
 
 import authState from '../auth-state';
@@ -145,5 +146,93 @@ describe('auth-state plugin', () => {
     await vi.advanceTimersByTimeAsync(60_000);
     document.dispatchEvent(new Event('visibilitychange'));
     expect(auth.refresh).not.toHaveBeenCalled();
+  });
+
+  describe('close to the session cap', () => {
+    const capIn = (ms: number): Session => ({
+      ...signedIn,
+      sessionExpiresAt: Math.floor((Date.now() + ms) / 1000),
+    });
+    const currentPath = () =>
+      `${window.location.pathname}${window.location.search}${window.location.hash}`;
+
+    it('re-reads the session, then signs out to the login page, back to this page, when the tab becomes visible', async () => {
+      session.value = capIn(60 * 60_000);
+      await setVisibility('visible');
+      await vi.waitFor(() =>
+        expect(auth.logout).toHaveBeenCalledWith({
+          redirect: currentPath(),
+          reason: 'session-ended',
+        }),
+      );
+      expect(auth.refresh).toHaveBeenCalled();
+    });
+
+    // Its logout would revoke the new session.
+    it("doesn't sign out on visible when another tab signed in again meanwhile", async () => {
+      session.value = capIn(60 * 60_000);
+      auth.refresh.mockImplementationOnce(async () => {
+        session.value = capIn(30 * 24 * 60 * 60_000);
+        return session.value;
+      });
+      await setVisibility('visible');
+      await vi.waitFor(() => expect(auth.refresh).toHaveBeenCalled());
+      await nextTick();
+      expect(auth.logout).not.toHaveBeenCalled();
+    });
+
+    it("doesn't sign out on visible when re-reading the session fails", async () => {
+      session.value = capIn(60 * 60_000);
+      auth.refresh.mockRejectedValue(new Error('offline'));
+      try {
+        await setVisibility('visible');
+        await vi.waitFor(() => expect(auth.refresh).toHaveBeenCalled());
+        await nextTick();
+        expect(auth.logout).not.toHaveBeenCalled();
+      } finally {
+        auth.refresh.mockReset();
+      }
+    });
+
+    // Mid-work: signing out there is what this avoids.
+    it("doesn't sign out on the poll", async () => {
+      session.value = capIn(60 * 60_000);
+      await nextTick();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(auth.logout).not.toHaveBeenCalled();
+    });
+
+    it("doesn't sign out when the cap is more than 8 hours away", async () => {
+      session.value = capIn(9 * 60 * 60_000);
+      await setVisibility('visible');
+      expect(auth.logout).not.toHaveBeenCalled();
+      expect(auth.refresh).toHaveBeenCalled();
+    });
+
+    it("doesn't sign out without a cap", async () => {
+      await setVisibility('visible');
+      expect(auth.logout).not.toHaveBeenCalled();
+    });
+
+    // Last: this run adds another poll and listener.
+    it('signs out once the session read on load finds it, and stops there', async () => {
+      auth.syncSession.mockImplementation(async () => {
+        session.value = capIn(60 * 60_000);
+        return session.value;
+      });
+      const nuxtApp = useNuxtApp();
+      let settled = false;
+      void Promise.resolve(
+        nuxtApp.runWithContext(() => authState(nuxtApp)),
+      ).then(() => (settled = true));
+      await vi.waitFor(() =>
+        expect(auth.logout).toHaveBeenCalledWith({
+          redirect: currentPath(),
+          reason: 'session-ended',
+        }),
+      );
+      await nextTick();
+      expect(settled).toBe(false);
+    });
   });
 });

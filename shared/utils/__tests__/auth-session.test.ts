@@ -3,7 +3,10 @@ import { describe, it, expect } from 'vitest';
 import type { TokenSession } from '#shared/types';
 import {
   AuthApiError,
+  SESSION_CAP_REAUTH_WINDOW_MS,
+  isAccountNotAllowed,
   isPastSessionCap,
+  sessionEndsWithin,
   shouldForceRefresh,
   toEpochSeconds,
   tokenAfterRefresh,
@@ -192,6 +195,30 @@ describe('a refused DPoP proof', () => {
   });
 });
 
+describe('an account the user is not in', () => {
+  const notAllowed = new AuthApiError(403, 'Rejected', {
+    code: 'account_not_allowed',
+  });
+
+  it('keeps the tokens and drops the account, so the user picks again', () => {
+    expect(tokenAfterRefreshError(authenticatedToken, notAllowed)).toEqual({
+      ...authenticatedToken,
+      accountKey: undefined,
+      error: 'RefreshFailed',
+    });
+  });
+
+  it('is told apart from a dead token by its code, not its status', () => {
+    expect(isAccountNotAllowed(notAllowed)).toBe(true);
+    expect(
+      isAccountNotAllowed(
+        new AuthApiError(403, 'Rejected', { code: 'refresh_token_invalid' }),
+      ),
+    ).toBe(false);
+    expect(isAccountNotAllowed(new AuthApiError(403, 'Rejected'))).toBe(false);
+  });
+});
+
 describe('isPastSessionCap', () => {
   it('is past the cap from sessionExpiresAt on', () => {
     expect(isPastSessionCap({ sessionExpiresAt: 1000 }, 999_999)).toBe(false);
@@ -200,6 +227,43 @@ describe('isPastSessionCap', () => {
 
   it('has no cap without sessionExpiresAt', () => {
     expect(isPastSessionCap({}, Number.MAX_SAFE_INTEGER)).toBe(false);
+  });
+});
+
+describe('sessionEndsWithin', () => {
+  const capMs = 1_000_000_000;
+  const session = { sessionExpiresAt: capMs / 1000 };
+  const windowMs = SESSION_CAP_REAUTH_WINDOW_MS;
+
+  it('uses an 8 hour window by default', () => {
+    expect(windowMs).toBe(8 * 60 * 60 * 1000);
+  });
+
+  it('ends within the window when the cap is closer than that', () => {
+    expect(sessionEndsWithin(session, windowMs, capMs - windowMs + 1)).toBe(
+      true,
+    );
+    expect(sessionEndsWithin(session, windowMs, capMs - 60_000)).toBe(true);
+  });
+
+  it('ends within the window exactly at its edge', () => {
+    expect(sessionEndsWithin(session, windowMs, capMs - windowMs)).toBe(true);
+  });
+
+  it("doesn't end within the window when the cap is further away", () => {
+    expect(sessionEndsWithin(session, windowMs, capMs - windowMs - 1)).toBe(
+      false,
+    );
+  });
+
+  it('ends within any window once past the cap', () => {
+    expect(sessionEndsWithin(session, windowMs, capMs + 1)).toBe(true);
+  });
+
+  it('never ends without sessionExpiresAt', () => {
+    expect(sessionEndsWithin({}, windowMs, Number.MAX_SAFE_INTEGER)).toBe(
+      false,
+    );
   });
 });
 
