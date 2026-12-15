@@ -6,11 +6,11 @@ Geins Studio keeps the Geins tokens on the server. After login, the access and r
 
 - `server/api/auth/` - Studio's auth routes: `login.post.ts`, `verify.post.ts`, `account.post.ts`, `logout.post.ts`, `session.get.ts` and `refresh.post.ts` (see [Authentication Flow](#authentication-flow))
 - `server/utils/sealed-session.ts` - The session cookie: sealed, split into chunks, read and written per request (see [Session storage](#session-storage))
-- `server/utils/geins-session.ts` - The Geins session on top of it: storing a login response, refreshing when due, what the browser may see (`toClientSession`)
+- `server/utils/geins-session.ts` - The Geins session on top of it: storing a login response, refreshing when due, picking an account through a refresh (`selectAccount`), what the browser may see (`toClientSession`)
 - `server/utils/geins-token.ts` - Reads an access token's claims: its expiry, and whether it allows an account (`tokenAllowsAccount`)
 - `server/utils/auth.ts` - Calls the Geins auth endpoints (`auth`, `auth/verify`, `auth/refresh`, `auth/revoke`)
 - `server/utils/auth-route-error.ts` - The status an auth route answers for a failed Geins call: `429` passes through, any other `4xx` becomes `401` (except a refused DPoP proof), the rest `502`; the login page shows a `5xx` as an error of the service, not of the credentials
-- `shared/utils/auth-session.ts` - Pure refresh decisions: the one retry of a refresh answered `403`, whether a forced refresh runs, the token after a refresh succeeds or fails, the session cap
+- `shared/utils/auth-session.ts` - Pure refresh decisions: whether a forced refresh runs, the token after a refresh succeeds or fails (by status, and by the problem's `code` for `dpop_proof_invalid` and `account_not_allowed`), the session cap
 - `server/utils/dpop.ts` - The deployment's DPoP key and the proofs `auth.ts` signs with it; `server/plugins/dpop.ts` logs its thumbprint at startup (see [DPoP-bound refresh tokens](#dpop-bound-refresh-tokens))
 - `server/middleware/csrf.ts` - Refuses a state-changing `/api` call that Studio itself didn't send (see [CSRF](#csrf)); the decision is `csrfRejection` in `shared/utils/csrf.ts`
 - `server/api/[...].ts` - The API proxy. It takes the token and `x-account-key` from the session, forwards only allowlisted browser headers (`pickUpstreamHeaders` in `shared/utils/proxy-headers.ts`), and never forwards to Geins' own `auth` endpoints, which answer with tokens
@@ -36,11 +36,19 @@ Read the full documentation of the `useGeinsAuth` composable here: [useGeinsAuth
 ## Authentication Flow
 
 1. The user enters their credentials; `login` in `useGeinsAuth` posts them to `POST /api/auth/login`.
-2. The route calls the Geins `auth` endpoint and stores the answer in the sealed session (`storeAuthResponse`). It returns only what the login page does next: `{ mfaRequired, mfaMethod?, accountRequired }`.
+2. The route calls the Geins `auth` endpoint and stores the answer in the sealed session (`storeAuthResponse`). It returns only what the login page does next: `{ mfaRequired, mfaMethod?, accountRequired }`. Sign-in never sends an `accountKey`: Studio doesn't know the account yet, and a wrong one on `auth/verify` answers `403` after the MFA code is spent.
 3. If MFA is required, the session holds just the Geins login token, for its 5 minutes, and the client session says `mfaActive`. The user enters the code; `verify` posts it alone to `POST /api/auth/verify`, which takes the login token from the sealed session, never from the browser, and stores the tokens Geins returns.
-4. With tokens, the session also holds the access token's expiry and, when the user has exactly one account, that account.
-5. Otherwise the login page loads the user (with their accounts) into `useUserStore` through `$geinsApi` (the proxy sends the token without an account) and asks which account to use.
-6. `setAccount` posts the key to `POST /api/auth/account`. The route answers `403` unless the token allows the account: its `geins:accountkey` claim lists it, or `geins:role` holds the global Super Admin role, whose tokens carry no account claims. Every Geins service checks the same claims, so the proxy can send the stored key without asking again. The sidebar switcher uses the same route.
+4. With tokens, the session also holds the access token's expiry and, when the user has exactly one account, that account. That user's token already carries only that account, so it takes no extra call.
+5. Otherwise the login page loads the user (with their accounts) into `useUserStore` through `$geinsApi` (the proxy sends the token without an account) and asks which account to use. `user/me` lists every account with any token, also one with no account claims: without an `accountKey`, Geins gives a user in more than 8 accounts a token whose `geins:accountkey` is empty.
+6. `setAccount` posts the key to `POST /api/auth/account`, which refreshes with Geins for that account (`selectAccount`: `auth/refresh` with `{ refreshToken, accountKey }`) and stores the new tokens and the key. The new access token carries that account only (under 1 KB, however many accounts the user is in); a Super Admin's is the same as before, since Geins ignores the key for one. The route stores the key only if the token allows it, by the claims every Geins service checks: `geins:accountkey` lists it, or `geins:role` holds the global Super Admin role. The sidebar switcher uses the same route: switching is a refresh for another account.
+
+   | Geins answers                                          | Route | Session                                                 | The user sees                                             |
+   | ------------------------------------------------------ | ----- | ------------------------------------------------------- | --------------------------------------------------------- |
+   | New tokens                                             | `200` | New tokens and the account                              | The account                                               |
+   | `403` `account_not_allowed` (not in the account)       | `403` | As it was: Geins wrote nothing, the refresh token works | "No access to this account"; the account list is reloaded |
+   | A dead refresh token, or the session is past its cap   | `401` | Tokens dropped, `RefreshTokenInvalid`                   | `setAccount` re-reads the session and the tab logs out    |
+   | `5xx`, `408`, `429`, network error, timeout, bad proof | `502` | As it was                                               | "Something went wrong"                                    |
+
 7. The user is now authenticated and lands on the page they asked for (see [Login redirect](#login-redirect)).
 
 The browser only ever sees the client session from `GET /api/auth/session`: `{ isAuthenticated, accountKey, tokenExpires, mfaActive, mfaMethod, error }`. `isAuthenticated` in `useGeinsAuth` also requires an account. The user's name, email and accounts live in `useUserStore`, which loads them from `user/me`.
@@ -87,13 +95,15 @@ A few timers still call the API from a hidden tab, each only while something run
 - [`settleJob`](/concepts/background-jobs) checks a background job for up to 2 minutes of waiting, so its success toast and data refresh land. It counts the delays it scheduled, not wall-clock time, so a sleep stretches it.
 - The user store retries a failed `user/me` load at most 4 times, within about 20 seconds.
 
-**The API proxy never refreshes.** It sends the token in the cookie as it is (`readSealedSession`) and never writes the session. Geins refuses a second concurrent refresh with the same unbound refresh token (`403`), and the client's lock can't serialize a refresh on another server instance (Vercel, a scaled-out Azure app). If the proxy refreshed too, it could race a session route, and the loser's `RefreshTokenInvalid` cookie could reach the browser last and log the user out. So only the session routes, which the client calls under its Web Lock, call `auth/refresh`. An expired token comes back `401` from the API, and the client refreshes under the lock and retries.
+**The API proxy never refreshes.** It sends the token in the cookie as it is (`readSealedSession`) and never writes the session. Geins refuses a second concurrent refresh with the same unbound refresh token (`403`), and the client's lock can't serialize a refresh on another server instance (Vercel, a scaled-out Azure app). If the proxy refreshed too, it could race a session route, and the loser's `RefreshTokenInvalid` cookie could reach the browser last and log the user out. So only the session and account routes, which the client calls under its Web Lock, call `auth/refresh`. An expired token comes back `401` from the API, and the client refreshes under the lock and retries.
 
-`POST /api/auth/account` rewrites the cookie it read, so it never refreshes either, and the client calls it under the same lock: otherwise it could write back a refresh token another tab has just spent.
+`POST /api/auth/account` refreshes too, for the account picked, so the client calls it under the same lock: otherwise it could race a session read with the same rotating refresh token.
 
-Within one server instance, session reads that arrive together share a single Geins refresh per refresh token (a `Map` of refreshes in flight), for browsers without Web Locks.
+Within one server instance, session reads that arrive together share a single Geins refresh per refresh token and account (a `Map` of refreshes in flight), for browsers without Web Locks. A refresh for one account never joins one for another.
 
-After every successful refresh, the stored account is checked against the new token again and cleared if the user was removed from it; the login page then asks for an account.
+**Every refresh is for the session's account.** `auth/refresh` gets `{ refreshToken, accountKey }` when the session has an account, so the token stays scoped; before one is picked it gets the refresh token alone. The refresh token belongs to the user, not to an account, and the DPoP proof is the same either way: `accountKey` is only in the body, and `rth` covers the refresh token only. Permission changes take effect at the next refresh, as before.
+
+**A user removed from the account isn't logged out.** Geins answers that refresh with `403` `account_not_allowed` and writes nothing, so the refresh token still works. The session refreshes once more without the account and clears it (also when that second refresh fails and keeps the old token), and the login page asks for an account. The stored account is also checked against every new token, and cleared if the token doesn't allow it.
 
 ### When a refresh fails
 
@@ -105,11 +115,12 @@ A session read never throws over a failed refresh: that would turn a Geins hiccu
 | `401`, `403`, any other `4xx` but `408` and `429` | Tokens dropped           | `RefreshTokenInvalid` | `isAuthenticated: false`; the client decides to log out          |
 | `5xx`, `408`, `429`, network error, timeout       | Kept as is               | `RefreshFailed`       | User stays logged in; the next session fetch retries the refresh |
 | `400` `dpop_proof_invalid`                        | Kept as is               | `RefreshFailed`       | As above, and the failed proof rule is logged                    |
+| `403` `account_not_allowed`                       | New tokens, no account   | —                     | Refreshed again without the account; the login page asks for one |
 | Past `sessionExpiresAt` (no call to Geins)        | Tokens dropped           | `RefreshTokenInvalid` | As for a dead token: the 30-day cap ended the session            |
 
-Geins answers a dead refresh token (expired, revoked, or already redeemed by a concurrent refresh) with `403`, not `401`, so every `4xx` except "try again later" (`408`, `429`) ends the session. Keeping the token on one would leave a session that looks signed in while every API call fails with the expired access token, and the refresh is retried forever.
+Geins answers a dead refresh token (expired, revoked, or already redeemed by a concurrent refresh) with `403` `refresh_token_invalid`, not `401`, so every `4xx` except "try again later" (`408`, `429`) ends the session. Only the problem's `code` tells it apart from `account_not_allowed`, which is a `403` too. Keeping the token on one would leave a session that looks signed in while every API call fails with the expired access token, and the refresh is retried forever.
 
-A `403` is final and never retried. Geins answers a failed check on its own side (a SQL or Key Vault error) with `503`, so a `403` always means a dead token, and a retry would only delay the losing response of a concurrent refresh, which makes it likelier to land last.
+A `403` is final and never retried. Geins answers a failed check on its own side (a SQL or Key Vault error) with `503`, so a `403` other than `account_not_allowed` always means a dead token, and a retry would only delay the losing response of a concurrent refresh, which makes it likelier to land last.
 
 Calls to the Geins auth endpoints time out after 10 seconds, so a hung refresh becomes a retryable `RefreshFailed` instead of running into the function timeout.
 
@@ -199,6 +210,6 @@ interface GeinsSession {
 }
 ```
 
-A non-admin's access token grows with every account: it carries `geins:accountkey`, `<accountKey>:<Role>` roles and one `geins:acl:<key>` claim per account. One cookie holds at most 4096 bytes, so the sealed value is split into `geins-session.0` … `geins-session.2`, at most 3,800 bytes each. Every write deletes chunks left over from a longer session, including ones an earlier write in the same response set. At most 3 chunks (about 11.4 KB): Node refuses a request whose headers pass 16 KB in total, before any handler runs, so a fourth chunk plus the other cookies and browser headers could lock a user out of every request, logout included. A session that needs more is refused when it's written, with a `500`, and only its size is logged. That leaves room for about 8 KB of access and refresh token; real tokens today seal to 1.5–3 KB. A server-side session store is the next step if they get close.
+A non-admin's access token without an account grows with every account: it carries `geins:accountkey`, `<accountKey>:<Role>` roles and one `geins:acl:<key>` claim per account (about 200 to 470 bytes each), and Geins drops them all past 8 accounts. Scoped to the picked account, it stays under 1 KB. One cookie holds at most 4096 bytes, so the sealed value is split into `geins-session.0` … `geins-session.2`, at most 3,800 bytes each. Every write deletes chunks left over from a longer session, including ones an earlier write in the same response set. At most 3 chunks (about 11.4 KB): Node refuses a request whose headers pass 16 KB in total, before any handler runs, so a fourth chunk plus the other cookies and browser headers could lock a user out of every request, logout included. A session that needs more is refused when it's written, with a `500`, and only its size is logged. That leaves room for about 8 KB of access and refresh token; real tokens today seal to 1.5–3 KB. A server-side session store is the next step if they get close.
 
 The cookies are `httpOnly`, `Secure` outside `pnpm dev`, `SameSite=Lax` and `Path=/`, and live 7 days (Geins refresh tokens slide: each refresh gives 7 more days). The MFA step lives 5 minutes, as the Geins login token does. Reads and writes within one request share the session through `event.context`, so they agree.

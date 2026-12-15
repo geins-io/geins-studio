@@ -368,6 +368,8 @@
     "reset_password_error_description": "Your token is invalid or expired. Please try again.",
     "general_error_title": "Something went wrong",
     "general_error_description": "Please refresh this page and try again.",
+    "account_not_allowed_title": "No access to this account",
+    "account_not_allowed_description": "You're no longer a member of this account. Pick another one, or ask an admin to add you.",
     "password_reset_requested_title": "Password reset requested",
     "password_reset_requested_description": "Check your email for instructions to reset your password.",
     "password_reset_success_title": "Password successfully reset",

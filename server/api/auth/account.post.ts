@@ -1,43 +1,20 @@
 import { createError, defineEventHandler, readBody } from 'h3';
-import { sessionMaxAge, toClientSession } from '../../utils/geins-session';
-import { tokenAllowsAccount } from '../../utils/geins-token';
-import {
-  readSealedSession,
-  writeSealedSession,
-} from '../../utils/sealed-session';
+import { selectAccount, toClientSession } from '../../utils/geins-session';
 
 /**
- * Picks the account, at login and from the sidebar switcher. Checked against
- * the token's own account claims, which every Geins service checks too, so the
- * proxy can send the stored key without asking again. Reads the cookie as it
- * is, never refreshing: the client calls this under its refresh lock, so no
- * refresh can rotate the tokens this rewrites.
+ * Picks the account, at login and from the sidebar switcher, through a Geins
+ * refresh for it: the access token then carries that account only, so its
+ * size doesn't grow with the user's accounts. The client calls this under its
+ * refresh lock, since the refresh may rotate the tokens.
  */
 export default defineEventHandler(async (event) => {
   const { accountKey } =
     (await readBody<{ accountKey?: unknown }>(event)) ?? {};
-  const session = await readSealedSession(event);
-  const accessToken = session.secure?.accessToken;
-  if (!session.user || !accessToken) {
-    throw createError({ statusCode: 401, statusMessage: 'Unauthorized' });
-  }
   if (typeof accountKey !== 'string' || !accountKey) {
     throw createError({
       statusCode: 400,
       statusMessage: 'Missing account key',
     });
   }
-  if (!tokenAllowsAccount(accessToken, accountKey)) {
-    throw createError({
-      statusCode: 403,
-      statusMessage: 'Not a member of this account',
-    });
-  }
-  return toClientSession(
-    await writeSealedSession(
-      event,
-      { ...session, accountKey },
-      sessionMaxAge(session),
-    ),
-  );
+  return toClientSession(await selectAccount(event, accountKey));
 });
