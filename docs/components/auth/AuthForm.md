@@ -101,6 +101,16 @@ With `showInvalid`, the banner says something went wrong instead of blaming the 
 
 - **Default:** `false`
 
+### `sessionEnded`
+
+```ts
+sessionEnded?: boolean
+```
+
+In login mode, an info banner says the session has ended and asks the user to log in again, unless `showInvalid` shows an error. The login page sets it from `reason=session-ended`, which Studio passes when it signs the user out close to the session cap (see [DPoP-bound refresh tokens](/concepts/authentication#dpop-bound-refresh-tokens)).
+
+- **Default:** `false`
+
 ### `mfaMethod`
 
 ```ts

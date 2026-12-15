@@ -386,7 +386,9 @@
     "forgot_password": "Glömt ditt lösenord?",
     "forgot_password_description": "Använd din e-post för att få en återställningslänk.",
     "new_to_studio": "Ny på {brandName}? Besök {link} för att lära dig mer och komma igång.",
-    "logging_out": "Loggar ut..."
+    "logging_out": "Loggar ut...",
+    "session_ended_title": "Din session har avslutats",
+    "session_ended_description": "Logga in igen för att fortsätta."
   },
   "form": {
     "field_required": "Detta fält är obligatoriskt",

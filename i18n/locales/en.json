@@ -386,7 +386,9 @@
     "forgot_password": "Forgot your password?",
     "forgot_password_description": "Use your email to receive a reset link.",
     "new_to_studio": "New to {brandName}? Visit {link} to learn more and to get started.",
-    "logging_out": "Logging out..."
+    "logging_out": "Logging out...",
+    "session_ended_title": "Your session has ended",
+    "session_ended_description": "Log in again to continue."
   },
   "form": {
     "field_required": "This field is required",

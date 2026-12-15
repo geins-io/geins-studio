@@ -25,7 +25,7 @@ The files you will find in the `app` directory that are handling authentication 
 - `app/stores/user.ts` - A Pinia store that loads the signed-in user from `user/me`, retries a transient failure, and exposes computed properties related to the user
 - `app/plugins/geins-api.ts` - The `$geinsApi` fetch instance. It refreshes a due token before each request, and recovers from a `401` to an expired or rejected token (see [When the API rejects a token](#when-the-api-rejects-a-token))
 - `shared/utils/auth-recovery.ts` - Pure decisions for a `401` from the API and for retrying the user load
-- `app/plugins/auth-state.ts` - Reads the session first (plugins run before the route middleware), keeps tabs in sync (see [Cross-tab sync](#cross-tab-sync)), refreshes the token proactively, and makes the deliberate decision to log out when the session has no usable token
+- `app/plugins/auth-state.ts` - Reads the session first (plugins run before the route middleware), keeps tabs in sync (see [Cross-tab sync](#cross-tab-sync)), refreshes the token proactively, and makes the deliberate decision to log out when the session has no usable token, or is close to its cap (see [DPoP-bound refresh tokens](#dpop-bound-refresh-tokens))
 
 ::: tip
 
@@ -43,7 +43,7 @@ Read the full documentation of the `useGeinsAuth` composable here: [useGeinsAuth
 6. `setAccount` posts the key to `POST /api/auth/account`. The route answers `403` unless the token allows the account: its `geins:accountkey` claim lists it, or `geins:role` holds the global Super Admin role, whose tokens carry no account claims. Every Geins service checks the same claims, so the proxy can send the stored key without asking again. The sidebar switcher uses the same route.
 7. The user is now authenticated and lands on the page they asked for (see [Login redirect](#login-redirect)).
 
-The browser only ever sees the client session from `GET /api/auth/session`: `{ isAuthenticated, accountKey, tokenExpires, mfaActive, mfaMethod, error }`. `isAuthenticated` in `useGeinsAuth` also requires an account. The user's name, email and accounts live in `useUserStore`, which loads them from `user/me`.
+The browser only ever sees the client session from `GET /api/auth/session`: `{ isAuthenticated, accountKey, tokenExpires, sessionExpiresAt, mfaActive, mfaMethod, error }`. `isAuthenticated` in `useGeinsAuth` also requires an account. The user's name, email and accounts live in `useUserStore`, which loads them from `user/me`.
 
 `POST /api/auth/logout` revokes the session's refresh token with Geins (`POST auth/revoke`), then drops the session cookies:
 
@@ -129,6 +129,13 @@ A rotating refresh token is lost with its refresh response: Geins has already re
 **A refused proof** answers `400` with `code: dpop_proof_invalid` and the failed rule in `detail`. `callAPI` reads the problem body onto `AuthApiError` (`code`, `detail`) and logs that detail. It's Studio's bug or clock, never the user's: Geins checks the proof before the token. So a refresh keeps the session (`RefreshFailed`), and sign-in answers `502`, which the login page shows as "Something went wrong", not as wrong credentials.
 
 **The session cap.** A bound token slides 7 days with each refresh, but stops 30 days after sign-in. Sign-in and refresh responses carry `sessionExpiresAt`, which the sealed session keeps. Studio refuses a refresh past it without calling Geins (`isPastSessionCap`), and the cookie's max age never runs past it.
+
+**Close to the cap.** The cap lands at the time of day the user signed in, so usually mid-work. Rather than a countdown, Studio signs the user out at a natural moment, so they sign in for a fresh 30 days before work starts:
+
+- The client session carries `sessionExpiresAt`: a date, not a secret. `auth-state.ts` checks it after the session read on load and when a tab becomes visible, and signs out when the cap is less than 8 hours away (`sessionEndsWithin` and `SESSION_CAP_REAUTH_WINDOW_MS` in `shared/utils/auth-session.ts`). On visible it re-reads the session first (`refresh`): another tab may have signed in again meanwhile, and logging out would revoke that new session. Never from the 60-second refresh poll, which would land mid-edit.
+- It's the normal `logout()`: the refresh token is revoked, and the other tabs follow (`signed-out`). It passes the current path and `reason: 'session-ended'`, which `/auth/logout` hands on to the login page: it says the session has ended, and goes back to that page after sign-in. On load, the plugin then stops, so the route middleware can't replace that navigation with its own login redirect.
+- A logout is a full page load, which skips the unsaved-changes guard: edits left unsaved in a tab that becomes visible are lost.
+- A session without a cap (an unbound token) is never signed out this way.
 
 **Rollout.**
 

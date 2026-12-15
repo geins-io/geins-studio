@@ -2,6 +2,7 @@ import { jwtDecode } from 'jwt-decode';
 import type {
   AuthResponse,
   ForceRefreshRequest,
+  Session,
   TokenSession,
 } from '#shared/types';
 
@@ -69,6 +70,21 @@ export const isPastSessionCap = (
 ): boolean =>
   token.sessionExpiresAt !== undefined &&
   nowMs >= token.sessionExpiresAt * 1000;
+
+/** How close to its cap a session is when Studio asks to sign in again. */
+export const SESSION_CAP_REAUTH_WINDOW_MS = 8 * 60 * 60 * 1000;
+
+/**
+ * Whether a session reaches its cap (`sessionExpiresAt`) within `windowMs`.
+ * Always `false` without a cap: a token that isn't DPoP-bound never ends.
+ */
+export const sessionEndsWithin = (
+  session: Pick<Session, 'sessionExpiresAt'>,
+  windowMs: number = SESSION_CAP_REAUTH_WINDOW_MS,
+  nowMs: number = Date.now(),
+): boolean =>
+  session.sessionExpiresAt !== undefined &&
+  nowMs + windowMs >= session.sessionExpiresAt * 1000;
 
 /**
  * The token after a successful refresh: new tokens and expiry, same account,

@@ -50,6 +50,7 @@ export const toClientSession = (session: GeinsSession): Session => ({
   isAuthenticated: !!session.user && !!session.secure?.accessToken,
   accountKey: session.accountKey,
   tokenExpires: session.tokenExpires,
+  sessionExpiresAt: session.sessionExpiresAt,
   mfaActive: !!session.mfa,
   mfaMethod: session.mfa?.method,
   ...(session.error && { error: session.error }),
