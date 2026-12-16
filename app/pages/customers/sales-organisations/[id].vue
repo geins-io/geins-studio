@@ -124,9 +124,15 @@ const formValuesFrom = (
 // Display-only response data (grants, isDefault, dates).
 const organization = ref<SalesOrganization>();
 
-const tabs = [t('general'), t('sales_rep', 2), t('changelog.tab_title')];
+const tabs = [
+  t('general'),
+  t('sales_rep', 2),
+  t('company', 2),
+  t('changelog.tab_title'),
+];
 const salesRepsTab = 1;
-const changelogTab = 2;
+const companiesTab = 2;
+const changelogTab = 3;
 
 // Saved with the page's Save, so drafts and removals count as unsaved changes
 // until then. The getter runs only after setup.
@@ -137,6 +143,11 @@ const salesRepGrantOptions = useSalesRepGrantOptions();
 const studioUsers = useSalesRepStudioUsers({
   salesOrganizationId: () => entityId.value,
 });
+// The organisation's own districts and companies, saved with the page too.
+const grants = useSalesOrganizationGrants({
+  salesOrganizationId: () => entityId.value,
+});
+const { draft: grantsDraft } = grants;
 
 const {
   entityKey,
@@ -175,13 +186,16 @@ const {
   validationSchema: formSchema,
   initialEntityData: entityBase,
   initialUpdateData: toDraft(entityBase),
-  externalChanges: salesReps.hasChanges,
-  // With rep changes, handleSave toasts once the reps are saved too.
-  updateToast: () => !salesReps.hasChanges.value,
+  externalChanges: computed(
+    () => salesReps.hasChanges.value || grants.hasChanges.value,
+  ),
+  // With rep or grant changes, handleSave toasts once those are saved too.
+  updateToast: () => !salesReps.hasChanges.value && !grants.hasChanges.value,
   getInitialFormValues: (data) => formValuesFrom(data),
   reshapeEntityData: (entity) => toDraft(entity),
   parseEntityData: (entity) => {
     organization.value = entity;
+    grants.sync(entity);
     entityLiveStatus.value = entity.active;
     breadcrumbsStore.setCurrentTitle(entityPageTitle.value);
     form.setValues(formValuesFrom(entity));
@@ -276,8 +290,11 @@ const fetchCompanies = async () => {
   }
 };
 
-// District names for the summary tooltip.
+// District names for the summary tooltip and the grants.
 const districtNames = ref(new Map<string, string>());
+const grantDistricts = computed(() =>
+  [...districtNames.value].map(([_id, name]) => ({ _id, name })),
+);
 const fetchDistricts = async () => {
   try {
     const districts = await customerApi.salesDistrict.list();
@@ -324,10 +341,35 @@ const fetchCounts = async () => {
   countsLoaded.value = true;
 };
 
+// "Can act for" follows the saved grants, so every save reads it again.
+const reachFetchKey = computed(
+  () => `sales-organisation-${entityId.value}-reach`,
+);
+const savedGrantCount = computed(
+  () =>
+    (organization.value?.districts?.length ?? 0) +
+    (organization.value?.accounts?.length ?? 0),
+);
+const refreshReach = () =>
+  Promise.all([fetchCounts(), refreshNuxtData(reachFetchKey.value)]);
+
 // ACTIONS
-// The organisation first, then its reps. A rep call that fails keeps its
-// change, so Save stays enabled for a retry. A changed rep that can't be saved
-// stops it all and opens, showing why.
+// Giving the internal team something reaches every rep in it, so Save asks
+// first when something was added.
+const internalGrantDialogOpen = ref(false);
+const addedGrantNames = computed(() => [
+  ...grants.added.value.districtIds.map(
+    (id) => districtNames.value.get(id) ?? id,
+  ),
+  ...grants.added.value.accountIds.map(
+    (id) => companyNames.value.get(id) ?? id,
+  ),
+]);
+const activeSalesRepCount = computed(
+  () => salesReps.visibleEntries.value.filter((e) => e.draft.active).length,
+);
+
+// A changed rep that can't be saved stops it all and opens, showing why.
 const handleSave = async () => {
   const { valid } = await form.validate();
   if (!valid) return;
@@ -344,24 +386,48 @@ const handleSave = async () => {
     await salesRepEditors.get(invalidRep.key)?.validate();
     return;
   }
+  if (currentType.value === 'internal' && addedGrantNames.value.length) {
+    internalGrantDialogOpen.value = true;
+    return;
+  }
+  await saveAll();
+};
+const confirmInternalGrant = async () => {
+  internalGrantDialogOpen.value = false;
+  await saveAll();
+};
+
+// The organisation first, then its grants (only the lists that changed), then
+// its reps. A grant or rep call that fails keeps its change, so Save stays
+// enabled for a retry.
+const saveAll = async () => {
+  const grantChanges = grants.hasChanges.value;
+  const repChanges = salesReps.hasChanges.value;
   try {
     await updateEntity();
   } catch (err) {
     geinsLogError('failed to save sales organisation:', err);
     return;
   }
-  if (!salesReps.hasChanges.value) return;
+  if (!grantChanges && !repChanges) {
+    await refreshReach();
+    return;
+  }
   const draftKeys = new Set(
     salesReps.entries.value.filter((e) => !e.saved).map((e) => e.key),
   );
   loading.value = true;
   try {
-    await salesReps.save();
+    if (grantChanges) {
+      await grants.save();
+      await reloadOrganization();
+    }
+    if (repChanges) await salesReps.save();
   } finally {
     loading.value = false;
   }
-  // The organisation saved, so the toast is positive whatever the reps did:
-  // a failed rep call has its own error toast.
+  // The organisation saved, so the toast is positive whatever the grants and
+  // reps did: a failed call has its own error toast.
   const toInvite = salesRepsToInvite(salesReps.entries.value, draftKeys);
   toast({
     title: t('entity_updated', { entityKey }),
@@ -383,7 +449,19 @@ const handleSave = async () => {
         ),
     }),
   });
-  await Promise.all([salesReps.load(), fetchCounts()]);
+  await Promise.all([repChanges && salesReps.load(), refreshReach()]);
+};
+
+// The grant routes answer without the organisation, so its grants are read
+// again for the summary and the reps table.
+const reloadOrganization = async () => {
+  try {
+    await parseAndSaveData(
+      await customerApi.salesOrganization.get(entityId.value),
+    );
+  } catch (err) {
+    geinsLogError('failed to reload sales organisation:', err);
+  }
 };
 
 const handleCreate = async () => {
@@ -744,6 +822,20 @@ const confirmRemoveSalesRep = () => {
   removeSalesRepDialogOpen.value = false;
 };
 
+// COMPANIES
+// Every company, for the grants' quick add and Browse: read on the tab's
+// first visit, since it's every page of the company query.
+const grantCompanies = useCompanyOptions();
+watch(currentTab, (tab) => {
+  if (
+    tab === companiesTab &&
+    !grantCompanies.options.value.length &&
+    !grantCompanies.loading.value
+  ) {
+    grantCompanies.load();
+  }
+});
+
 // CHANGELOG
 const changelogEntries = ref<ChangelogEntry[]>([]);
 const changelogLoading = ref(false);
@@ -973,6 +1065,13 @@ if (!createMode.value) {
     :name="organization?.name ?? ''"
     :is-default="isDefault"
     @confirm="confirmDeactivate"
+  />
+  <SalesOrganizationDialogInternalGrant
+    v-model:open="internalGrantDialogOpen"
+    :name="organization?.name ?? ''"
+    :added="addedGrantNames"
+    :sales-rep-count="activeSalesRepCount"
+    @confirm="confirmInternalGrant"
   />
 
   <ContentEditWrap>
@@ -1235,6 +1334,32 @@ if (!createMode.value) {
                 :grant-options="salesRepGrantOptions"
               />
             </div>
+          </ContentEditMainContent>
+        </KeepAlive>
+        <KeepAlive>
+          <ContentEditMainContent
+            v-if="currentTab === companiesTab && !createMode"
+            :key="`tab-${currentTab}`"
+          >
+            <SalesOrganizationGrants
+              v-model:grants="grantsDraft"
+              :organization-name="organization?.name ?? ''"
+              :districts="grantDistricts"
+              :companies="grantCompanies.options.value"
+              :companies-loading="grantCompanies.loading.value"
+              :companies-error="grantCompanies.error.value"
+              :company-names="companyNames"
+              @retry="grantCompanies.load()"
+            />
+            <SalesOrganizationReach
+              :organization-id="entityId"
+              :organization-name="organization?.name ?? ''"
+              :total="reachCount"
+              :active="organization?.active !== false"
+              :grant-count="savedGrantCount"
+              :unsaved-grants="grants.hasChanges.value"
+              :fetch-key="reachFetchKey"
+            />
           </ContentEditMainContent>
         </KeepAlive>
         <KeepAlive>

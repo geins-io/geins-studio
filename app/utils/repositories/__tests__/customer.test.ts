@@ -86,6 +86,35 @@ describe('customerRepo', () => {
     });
   });
 
+  describe('company.queryAll', () => {
+    it('reads every page with the filter, without the error toast', async () => {
+      const page = (ids: string[], hasNextPage: boolean) => ({
+        items: ids.map((_id) => ({ _id })),
+        hasNextPage,
+      });
+      mockFetch
+        .mockResolvedValueOnce(page(['c1', 'c2'], true))
+        .mockResolvedValueOnce(page(['c3'], false));
+      await expect(
+        api.company.queryAll({ inNoSalesDistrict: true }),
+      ).resolves.toEqual([{ _id: 'c1' }, { _id: 'c2' }, { _id: 'c3' }]);
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+      expect(mockFetch.mock.calls[0]).toEqual([
+        '/wholesale/account/query',
+        {
+          method: 'POST',
+          body: { inNoSalesDistrict: true, page: 1, pageSize: 1000 },
+          suppressErrorToast: true,
+        },
+      ]);
+      expect(mockFetch.mock.calls[1][1].body).toEqual({
+        inNoSalesDistrict: true,
+        page: 2,
+        pageSize: 1000,
+      });
+    });
+  });
+
   describe('salesRep.id().accounts.queryAll', () => {
     it("reads every page of the rep's companies, without the error toast", async () => {
       const page = (ids: string[], hasNextPage: boolean) => ({

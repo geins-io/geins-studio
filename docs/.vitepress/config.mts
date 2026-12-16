@@ -218,6 +218,10 @@ export default defineConfig({
                 link: '/composables/useSalesRepGrantOptions.md',
               },
               {
+                text: 'useSalesOrganizationGrants',
+                link: '/composables/useSalesOrganizationGrants.md',
+              },
+              {
                 text: 'useSalesRepStudioUsers',
                 link: '/composables/useSalesRepStudioUsers.md',
               },
@@ -1014,6 +1018,10 @@ export default defineConfig({
                 link: '/components/sales-organization/SalesOrganizationDialogDeactivate.md',
               },
               {
+                text: 'SalesOrganizationDialogInternalGrant',
+                link: '/components/sales-organization/SalesOrganizationDialogInternalGrant.md',
+              },
+              {
                 text: 'SalesOrganizationRepDialogAdd',
                 link: '/components/sales-organization/SalesOrganizationRepDialogAdd.md',
               },
@@ -1040,6 +1048,18 @@ export default defineConfig({
               {
                 text: 'SalesOrganizationRepReach',
                 link: '/components/sales-organization/SalesOrganizationRepReach.md',
+              },
+              {
+                text: 'SalesOrganizationGrants',
+                link: '/components/sales-organization/SalesOrganizationGrants.md',
+              },
+              {
+                text: 'SalesOrganizationGrantPanel',
+                link: '/components/sales-organization/SalesOrganizationGrantPanel.md',
+              },
+              {
+                text: 'SalesOrganizationReach',
+                link: '/components/sales-organization/SalesOrganizationReach.md',
               },
             ],
           },

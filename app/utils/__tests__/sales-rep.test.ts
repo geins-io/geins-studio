@@ -13,7 +13,6 @@ import {
   isEmptySalesRepDraft,
   isSalesRepEntryDirty,
   salesRepCreateBody,
-  salesAccessLabelKey,
   salesGrantedToLabelKey,
   salesRepCompanyRows,
   salesRepDistrictRows,
@@ -794,15 +793,7 @@ describe('salesRepReachEmptyReason', () => {
   });
 });
 
-describe('salesAccessLabelKey / salesGrantedToLabelKey', () => {
-  it('labels every access the API answers', () => {
-    expect(salesAccessLabelKey('direct')).toBe(
-      'sales_organisations.access_direct',
-    );
-    expect(salesAccessLabelKey('district')).toBe('district');
-    expect(salesAccessLabelKey('both')).toBe('sales_organisations.access_both');
-  });
-
+describe('salesGrantedToLabelKey', () => {
   it('labels every holder the API answers', () => {
     expect(salesGrantedToLabelKey('salesRep')).toBe('sales_rep');
     expect(salesGrantedToLabelKey('organization')).toBe(
@@ -814,7 +805,7 @@ describe('salesAccessLabelKey / salesGrantedToLabelKey', () => {
   });
 
   it('has no label for a value it does not know', () => {
-    expect(salesAccessLabelKey('region')).toBeUndefined();
+    expect(salesGrantedToLabelKey('region')).toBeUndefined();
     expect(salesGrantedToLabelKey('toString')).toBeUndefined();
   });
 });

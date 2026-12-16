@@ -1,16 +1,25 @@
 <script setup lang="ts">
 import type {
   ColumnOptions,
-  CustomerCompany,
+  CustomerCompanySummary,
   ListFilterDefinition,
+  SalesDistrictSummary,
+  SalesOrganization,
   SalesOrganizationDeleteCheck,
   SalesOrganizationList,
   SalesOrganizationListFilters,
   SalesOrganizationSummary,
+  SalesRep,
   StringKeyOf,
 } from '#shared/types';
 import { ENTITIES, entityEditUrl, entityNewUrl } from '#shared/utils/entities';
 import { matchesListFilters } from '#shared/utils/list-filter';
+import { toItems } from '#shared/utils/sales-district';
+import {
+  grantedNames,
+  namesById,
+  salesRepsByOrganization,
+} from '#shared/utils/sales-list';
 import { useToast } from '@/components/ui/toast/use-toast';
 import type { ColumnDef, VisibilityState } from '@tanstack/vue-table';
 
@@ -37,46 +46,101 @@ const visibilityState = ref<VisibilityState>({});
 const fetchError = ref(false);
 
 // FETCH DATA
+/** The rows, and the reads that name their counts: `undefined` when one failed. */
+interface ListData {
+  items: Entity[];
+  reps?: SalesRep[];
+  /** Their district and company grants. */
+  organizations?: SalesOrganization[];
+  districts?: SalesDistrictSummary[];
+  companies?: CustomerCompanySummary[];
+}
+
+const { fetchDistricts } = useSalesDistricts();
+
+// A failed name read leaves its cells on the API's count, without a hover.
+function settle<T>(what: string, read: Promise<T>): Promise<T | undefined> {
+  return read.catch((err) => {
+    geinsLogError(`failed to fetch ${what}:`, err);
+    return undefined;
+  });
+}
+
 // Only the query answers the rep/district/company counts. A merchant has few
 // organisations, so one page of the maximum size holds them all and the table
-// sorts, pages and filters them in the browser.
-const { data, error, refresh } = await useAsyncData<Entity[]>(
+// sorts, pages and filters them in the browser. The names load in the same
+// go, so they agree with the counts.
+const { data, error, refresh } = await useAsyncData<ListData>(
   'customer-sales-organisations-list',
   async () => {
-    const result = await customerApi.salesOrganization.query({
-      pageSize: 1000,
-    });
-    return Array.isArray(result?.items) ? result.items : [];
+    const [result, reps, organizations, districts, companies] =
+      await Promise.all([
+        customerApi.salesOrganization.query({ pageSize: 1000 }),
+        settle('sales reps', customerApi.salesRep.queryAll()),
+        // A GET: never raises the global error toast.
+        settle(
+          'sales organisation grants',
+          customerApi.salesOrganization.list().then(toItems<SalesOrganization>),
+        ),
+        settle('districts', fetchDistricts()),
+        settle('companies', customerApi.company.queryAll()),
+      ]);
+    return {
+      items: toItems<Entity>(result),
+      reps,
+      organizations,
+      districts,
+      companies,
+    };
   },
 );
 
-// The linked company's name. Lazy, so a large company list doesn't hold up the
-// rows; until it lands (or if it fails) the column shows a dash.
-const { data: companies } = useLazyAsyncData<CustomerCompany[]>(
-  'customer-sales-organisations-companies',
-  async () => {
-    try {
-      const result = await customerApi.company.list();
-      return Array.isArray(result) ? result : [];
-    } catch (err) {
-      geinsLogError('failed to fetch companies:', err);
-      return [];
-    }
-  },
-);
+const mapToListData = ({
+  items,
+  reps,
+  organizations,
+  districts,
+  companies,
+}: ListData): EntityList[] => {
+  const repsByOrganization = reps && salesRepsByOrganization(reps);
+  const grantsById =
+    organizations && new Map(organizations.map((org) => [org._id, org]));
+  const districtNames = districts && namesById(districts);
+  const companyNames = companies && namesById(companies);
 
-const companyNames = computed(
-  () =>
-    new Map(
-      (companies.value ?? []).map((company) => [company._id, company.name]),
-    ),
-);
-
-const mapToListData = (list: Entity[]): EntityList[] =>
-  list.map(({ accountId, ...rest }) => ({
-    ...rest,
-    linkedCompany: (accountId && companyNames.value.get(accountId)) || '–',
-  }));
+  return items.map(({ accountId, ...rest }) => {
+    const grants = grantsById?.get(rest._id);
+    return {
+      ...rest,
+      salesReps: createTooltip({
+        items: repsByOrganization && (repsByOrganization.get(rest._id) ?? []),
+        count: rest.salesRepCount,
+        entityKey: 'sales_rep',
+        formatter: (rep) => rep.displayName,
+        t,
+      }),
+      districts: createTooltip({
+        items:
+          grants &&
+          districtNames &&
+          grantedNames(grants.districts, districtNames),
+        count: rest.districtCount,
+        entityKey: 'district',
+        formatter: (name) => name,
+        t,
+      }),
+      companies: createTooltip({
+        items:
+          grants && companyNames && grantedNames(grants.accounts, companyNames),
+        count: rest.accountCount,
+        entityKey: 'company',
+        formatter: (name) => name,
+        t,
+      }),
+      linkedCompany: (accountId && companyNames?.get(accountId)) || '–',
+    };
+  });
+};
 
 // FILTERS (client mode: the rows are all here)
 const filters = ref<SalesOrganizationListFilters>({});
@@ -145,6 +209,9 @@ const buildColumns = (rows: EntityList[]): ColumnDef<EntityList>[] => {
     columnTypes: {
       name: 'link',
       active: 'status',
+      salesReps: 'tooltip',
+      districts: 'tooltip',
+      companies: 'tooltip',
       createdAt: 'date',
     },
     linkColumns: {
@@ -155,9 +222,9 @@ const buildColumns = (rows: EntityList[]): ColumnDef<EntityList>[] => {
       type: t('type'),
       tags: t('tag', 2),
       active: t('status'),
-      salesRepCount: t('sales_rep', 2),
-      districtCount: t('district', 2),
-      accountCount: t('company', 2),
+      salesReps: t('sales_rep', 2),
+      districts: t('district', 2),
+      companies: t('company', 2),
       linkedCompany: t('sales_organisations.linked_company'),
       createdAt: t('created'),
     },
@@ -166,6 +233,9 @@ const buildColumns = (rows: EntityList[]): ColumnDef<EntityList>[] => {
       'modifiedAt',
       'salesRepVisibility',
       'reachedAccountCount',
+      'salesRepCount',
+      'districtCount',
+      'accountCount',
     ],
   };
 
@@ -175,12 +245,23 @@ const buildColumns = (rows: EntityList[]): ColumnDef<EntityList>[] => {
     'type',
     'tags',
     'active',
-    'salesRepCount',
-    'districtCount',
-    'accountCount',
+    'salesReps',
+    'districts',
+    'companies',
     'linkedCompany',
     'createdAt',
   ]);
+
+  // A hover list sorts by the API's count.
+  const countOf = new Map<string, (row: EntityList) => number>([
+    ['salesReps', (row) => row.salesRepCount],
+    ['districts', (row) => row.districtCount],
+    ['companies', (row) => row.accountCount],
+  ]);
+  for (const col of cols) {
+    const count = col.id ? countOf.get(col.id) : undefined;
+    if (count) col.sortingFn = (a, b) => count(a.original) - count(b.original);
+  }
 
   const typeCol = cols.find((col) => col.id === 'type');
   if (typeCol) {
@@ -208,7 +289,7 @@ const buildColumns = (rows: EntityList[]): ColumnDef<EntityList>[] => {
 
 onMounted(() => {
   watch(
-    [data, error, companyNames],
+    [data, error],
     ([newData, newError]) => {
       if (newError) {
         fetchError.value = true;
@@ -335,6 +416,7 @@ const searchableFields: Array<keyof EntityList> = ['name'];
       :entity-key="entityKey"
       :columns="columns"
       :data="filteredList"
+      :columns-version="2"
       :init-visibility-state="visibilityState"
       :searchable-fields="searchableFields"
       :filtered="listFilters.totalActive.value > 0"

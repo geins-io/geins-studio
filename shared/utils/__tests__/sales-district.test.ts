@@ -3,8 +3,8 @@ import { describe, it, expect, vi } from 'vitest';
 import type { PagedResult, SalesOrganization, SalesRep } from '#shared/types';
 import {
   fetchAllPages,
+  pagedToBatchResult,
   formatSalesSource,
-  pagedAsBatch,
   getDistrictDeleteBlock,
   organizationsHoldingDistrict,
   toItems,
@@ -123,6 +123,39 @@ describe('toItems', () => {
   });
 });
 
+describe('pagedToBatchResult', () => {
+  it('maps the wholesale page to the list query shape, with no batch', () => {
+    const page: PagedResult<{ _id: string }> = {
+      items: [{ _id: 'a1' }],
+      page: 2,
+      pageSize: 30,
+      totalCount: 31,
+      totalPages: 2,
+      hasNextPage: false,
+      hasPreviousPage: true,
+    };
+    expect(pagedToBatchResult(page)).toEqual({
+      _id: '',
+      page: 2,
+      pageSize: 30,
+      totalItemCount: 31,
+      pageCount: 2,
+      items: [{ _id: 'a1' }],
+    });
+  });
+
+  it('is an empty first page without an answer', () => {
+    expect(pagedToBatchResult(undefined)).toEqual({
+      _id: '',
+      page: 1,
+      pageSize: 0,
+      totalItemCount: 0,
+      pageCount: 0,
+      items: [],
+    });
+  });
+});
+
 describe('fetchAllPages', () => {
   const pageOf = (
     items: number[],
@@ -167,40 +200,6 @@ describe('fetchAllPages', () => {
       .mockResolvedValueOnce(pageOf([1], true))
       .mockRejectedValueOnce(new Error('down'));
     await expect(fetchAllPages(fetchPage)).rejects.toThrow('down');
-  });
-});
-
-describe('pagedAsBatch', () => {
-  it('maps a wholesale page to a batch result with no batch id', () => {
-    expect(
-      pagedAsBatch<string>({
-        items: ['a', 'b'],
-        page: 2,
-        pageSize: 10,
-        totalCount: 12,
-        totalPages: 2,
-        hasNextPage: false,
-        hasPreviousPage: true,
-      }),
-    ).toEqual({
-      _id: '',
-      page: 2,
-      pageSize: 10,
-      totalItemCount: 12,
-      pageCount: 2,
-      items: ['a', 'b'],
-    });
-  });
-
-  it('is an empty first page without an answer', () => {
-    expect(pagedAsBatch(undefined)).toEqual({
-      _id: '',
-      page: 1,
-      pageSize: 0,
-      totalItemCount: 0,
-      pageCount: 0,
-      items: [],
-    });
   });
 });
 

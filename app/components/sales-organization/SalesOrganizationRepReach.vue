@@ -6,7 +6,7 @@ import type {
 } from '#shared/types';
 import { TableMode } from '#shared/types';
 import { entityEditUrl } from '#shared/utils/entities';
-import { pagedAsBatch } from '#shared/utils/sales-district';
+import { pagedToBatchResult } from '#shared/utils/sales-district';
 import type { ColumnDef } from '@tanstack/vue-table';
 import { NuxtLink } from '#components';
 
@@ -52,8 +52,8 @@ const {
   key: `sales-rep-reach-${useId()}`,
   fetcher: async ({ page, pageSize, search }) => {
     const id = props.saved?._id;
-    if (!id) return pagedAsBatch<SalesRepAccount>(undefined);
-    return pagedAsBatch(
+    if (!id) return pagedToBatchResult<SalesRepAccount>(undefined);
+    return pagedToBatchResult(
       await customerApi.salesRep
         .id(id)
         .accounts.query({ page, pageSize, ...(search && { search }) }),
@@ -96,7 +96,7 @@ const rows = computed<ReachRow[]>(() =>
     _id: account._id,
     name: account.name || account._id,
     district: account.salesDistrictName || noDistrict.value,
-    access: label(salesAccessLabelKey(account.access), account.access),
+    access: label(salesOrganizationAccessKey(account.access), account.access),
     grantedTo: label(
       salesGrantedToLabelKey(account.grantedTo),
       account.grantedTo,
@@ -151,15 +151,15 @@ const emptyReason = computed(() => {
     salesRepReachEmptyReason(props.saved, props.organization?.active !== false)
   ) {
     case 'unsaved':
-      return t('sales_organisations.reach_empty_unsaved');
+      return t('sales_organisations.rep_reach_empty_unsaved');
     case 'rep_inactive':
-      return t('sales_organisations.reach_empty_rep_inactive');
+      return t('sales_organisations.rep_reach_empty_inactive');
     case 'organization_inactive':
-      return t('sales_organisations.reach_empty_organization_inactive', {
+      return t('sales_organisations.reach_inactive', {
         name: props.organization?.name ?? '',
       });
     default:
-      return t('sales_organisations.reach_empty_no_grants');
+      return t('sales_organisations.rep_reach_empty_no_grants');
   }
 });
 </script>
@@ -167,10 +167,12 @@ const emptyReason = computed(() => {
 <template>
   <ContentEditCard
     :title="title"
-    :description="$t('sales_organisations.reach_description')"
+    :description="$t('sales_organisations.rep_reach_description')"
   >
     <Feedback v-if="unsavedChanges" type="info" class="mb-4">
-      <template #title>{{ $t('sales_organisations.reach_unsaved') }}</template>
+      <template #title>
+        {{ $t('sales_organisations.rep_reach_unsaved') }}
+      </template>
     </Feedback>
     <!-- Keyed on the rep: a Simple-mode TableView reads `show-search` only once, so a create remounts it with the search. -->
     <TableView
