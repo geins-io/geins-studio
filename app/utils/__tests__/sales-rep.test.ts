@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type {
   CompanyBuyer,
+  SalesGrant,
   SalesRep,
   SalesRepEntry,
   User,
@@ -12,12 +13,18 @@ import {
   isEmptySalesRepDraft,
   isSalesRepEntryDirty,
   salesRepCreateBody,
+  salesGrantedToLabelKey,
+  salesRepCompanyRows,
+  salesRepDistrictRows,
   salesRepDraftFrom,
   salesRepDraftFromPerson,
   salesRepDraftIssues,
+  salesRepGrantList,
+  salesRepGrantUpdate,
   salesRepHasLogin,
   salesRepInviteBlock,
   salesRepPeople,
+  salesRepReachEmptyReason,
   salesRepSavePlan,
   salesRepsToInvite,
   salesRepStudioOptions,
@@ -46,6 +53,17 @@ const rep = (overrides: Partial<SalesRep> = {}): SalesRep => ({
   ...overrides,
 });
 
+const grant = (
+  _id: string,
+  overrides: Partial<SalesGrant> = {},
+): SalesGrant => ({
+  _id,
+  _type: 'geins.wholesale_sales_grant',
+  source: 'sonora',
+  readOnly: false,
+  ...overrides,
+});
+
 const studioOnly = () =>
   rep({ user: null, apiUsername: 'ada.studio', displayName: 'ada.studio' });
 
@@ -59,7 +77,20 @@ describe('salesRepDraftFrom', () => {
       lastName: 'Lovelace',
       phone: '',
       apiUsername: '',
+      districtIds: [],
+      accountIds: [],
     });
+  });
+
+  it("takes the rep's own grants, read-only ones included", () => {
+    const draft = salesRepDraftFrom(
+      rep({
+        districts: [grant('d-1'), grant('d-2', { readOnly: true })],
+        accounts: [grant('c-1')],
+      }),
+    );
+    expect(draft.districtIds).toEqual(['d-1', 'd-2']);
+    expect(draft.accountIds).toEqual(['c-1']);
   });
 
   it('has no storefront login and empty details without a user', () => {
@@ -251,6 +282,174 @@ describe('isEmptySalesRepDraft', () => {
     expect(isEmptySalesRepDraft(emptySalesRepDraft({ apiUsername: 'a' }))).toBe(
       false,
     );
+  });
+
+  it('counts a picked district or company as filled in', () => {
+    expect(
+      isEmptySalesRepDraft(emptySalesRepDraft({ districtIds: ['d-1'] })),
+    ).toBe(false);
+    expect(
+      isEmptySalesRepDraft(emptySalesRepDraft({ accountIds: ['c-1'] })),
+    ).toBe(false);
+  });
+});
+
+describe('salesRepGrantList', () => {
+  it('keeps every read-only grant, each id once', () => {
+    const saved = [
+      grant('d-1'),
+      grant('d-2', { readOnly: true, source: 'monitor' }),
+    ];
+    expect(salesRepGrantList(saved, ['d-3', 'd-3'])).toEqual(['d-3', 'd-2']);
+    expect(salesRepGrantList(saved, ['d-2', 'd-3'])).toEqual(['d-2', 'd-3']);
+  });
+
+  it('is the draft as it is without saved grants', () => {
+    expect(salesRepGrantList(undefined, ['d-1'])).toEqual(['d-1']);
+  });
+});
+
+describe('salesRepGrantUpdate', () => {
+  const saved = rep({
+    districts: [grant('d-1'), grant('d-2', { readOnly: true })],
+    accounts: [grant('c-1')],
+  });
+
+  it('sends nothing when no list changed, whatever the order', () => {
+    const draft = salesRepDraftFrom(saved);
+    expect(
+      salesRepGrantUpdate(saved, {
+        ...draft,
+        districtIds: ['d-2', 'd-1'],
+      }),
+    ).toBeNull();
+  });
+
+  it('sends only the list that changed, keeping read-only grants', () => {
+    const draft = salesRepDraftFrom(saved);
+    expect(
+      salesRepGrantUpdate(saved, { ...draft, districtIds: ['d-3'] }),
+    ).toEqual({ districtIds: ['d-3', 'd-2'] });
+    expect(salesRepGrantUpdate(saved, { ...draft, accountIds: [] })).toEqual({
+      accountIds: [],
+    });
+  });
+
+  it("doesn't count a dropped read-only grant as a change", () => {
+    const draft = salesRepDraftFrom(saved);
+    expect(
+      salesRepGrantUpdate(saved, { ...draft, districtIds: ['d-1'] }),
+    ).toBeNull();
+  });
+
+  it("sends a new rep's lists after its create, only those with grants", () => {
+    const draft = emptySalesRepDraft({ apiUsername: 'a', accountIds: ['c-1'] });
+    expect(salesRepGrantUpdate(undefined, draft)).toEqual({
+      accountIds: ['c-1'],
+    });
+    expect(
+      salesRepGrantUpdate(undefined, emptySalesRepDraft({ apiUsername: 'a' })),
+    ).toBeNull();
+  });
+
+  it('makes a rep with changed grants an update, and a new one a create', () => {
+    const changed: SalesRepEntry = {
+      key: saved._id,
+      saved,
+      draft: { ...salesRepDraftFrom(saved), accountIds: ['c-1', 'c-2'] },
+    };
+    const created: SalesRepEntry = {
+      key: 'draft-1',
+      draft: emptySalesRepDraft({ apiUsername: 'a', districtIds: ['d-1'] }),
+    };
+    expect(isSalesRepEntryDirty(changed)).toBe(true);
+    const plan = salesRepSavePlan([changed, created]);
+    expect(plan.updates).toEqual([changed]);
+    expect(plan.creates).toEqual([created]);
+    // Create takes no grants; they follow it as a PUT.
+    expect(salesRepCreateBody(created.draft, 'org-1')).not.toHaveProperty(
+      'districtIds',
+    );
+    expect(salesRepGrantUpdate(undefined, created.draft)).toEqual({
+      districtIds: ['d-1'],
+    });
+  });
+});
+
+describe('salesRepDistrictRows', () => {
+  const districts = [
+    { _id: 'd-1', name: 'North', accountCount: 3 },
+    { _id: 'd-2', name: 'South', accountCount: 0 },
+    { _id: 'd-3', name: 'West', accountCount: 7 },
+    { _id: 'd-4', name: 'East', accountCount: 1 },
+  ];
+
+  it("merges the organisation's districts with the rep's own", () => {
+    const rows = salesRepDistrictRows(
+      districts,
+      [grant('d-1')],
+      [grant('d-3', { readOnly: true, source: 'monitor' })],
+      ['d-2', 'd-3'],
+    );
+    expect(
+      rows.map(({ _id, checked, fromOrganization, locked, source }) => ({
+        _id,
+        checked,
+        fromOrganization,
+        locked,
+        source,
+      })),
+    ).toEqual([
+      {
+        _id: 'd-1',
+        checked: true,
+        fromOrganization: true,
+        locked: false,
+        source: '',
+      },
+      {
+        _id: 'd-2',
+        checked: true,
+        fromOrganization: false,
+        locked: false,
+        source: '',
+      },
+      {
+        _id: 'd-3',
+        checked: true,
+        fromOrganization: false,
+        locked: true,
+        source: 'monitor',
+      },
+      {
+        _id: 'd-4',
+        checked: false,
+        fromOrganization: false,
+        locked: false,
+        source: '',
+      },
+    ]);
+    expect(rows[2]).toMatchObject({ name: 'West', accountCount: 7 });
+  });
+});
+
+describe('salesRepCompanyRows', () => {
+  it("lists the organisation's companies first, then the rep's own, each once", () => {
+    const rows = salesRepCompanyRows(
+      [grant('c-1'), grant('c-2')],
+      [grant('c-4', { readOnly: true, source: 'monitor' })],
+      ['c-3', 'c-2'],
+    );
+    expect(rows).toEqual([
+      { _id: 'c-1', fromOrganization: true, locked: false, source: '' },
+      { _id: 'c-2', fromOrganization: true, locked: false, source: '' },
+      { _id: 'c-3', fromOrganization: false, locked: false, source: '' },
+      { _id: 'c-4', fromOrganization: false, locked: true, source: 'monitor' },
+    ]);
+  });
+
+  it('is empty without grants', () => {
+    expect(salesRepCompanyRows(undefined, undefined, [])).toEqual([]);
   });
 });
 
@@ -481,6 +680,8 @@ describe('salesRepDraftFromPerson', () => {
       lastName: 'Lovelace',
       phone: '070-123',
       apiUsername: '',
+      districtIds: [],
+      accountIds: [],
     });
     expect(salesRepDraftIssues(draft, { isNew: true })).toEqual([]);
     expect(salesRepCreateBody(draft, 'org-1').user?._id).toBe(
@@ -570,5 +771,41 @@ describe('salesRepsToInvite', () => {
   it('leaves out a draft the create never confirmed', () => {
     const draft = { key: 'draft-x', draft: emptySalesRepDraft() };
     expect(salesRepsToInvite([draft], keysOf([draft]))).toEqual([]);
+  });
+});
+
+describe('salesRepReachEmptyReason', () => {
+  it('says an unsaved rep has no list yet, whatever else is off', () => {
+    expect(salesRepReachEmptyReason(undefined, false)).toBe('unsaved');
+  });
+
+  it('puts an inactive rep before an inactive organisation', () => {
+    expect(salesRepReachEmptyReason({ active: false }, false)).toBe(
+      'rep_inactive',
+    );
+    expect(salesRepReachEmptyReason({ active: true }, false)).toBe(
+      'organization_inactive',
+    );
+  });
+
+  it('asks for grants when both are active', () => {
+    expect(salesRepReachEmptyReason({ active: true }, true)).toBe('no_grants');
+  });
+});
+
+describe('salesGrantedToLabelKey', () => {
+  it('labels every holder the API answers', () => {
+    expect(salesGrantedToLabelKey('salesRep')).toBe('sales_rep');
+    expect(salesGrantedToLabelKey('organization')).toBe(
+      'sales_organisations.granted_to_organization',
+    );
+    expect(salesGrantedToLabelKey('both')).toBe(
+      'sales_organisations.granted_to_both',
+    );
+  });
+
+  it('has no label for a value it does not know', () => {
+    expect(salesGrantedToLabelKey('region')).toBeUndefined();
+    expect(salesGrantedToLabelKey('toString')).toBeUndefined();
   });
 });

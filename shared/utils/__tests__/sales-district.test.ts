@@ -143,6 +143,17 @@ describe('pagedToBatchResult', () => {
       items: [{ _id: 'a1' }],
     });
   });
+
+  it('is an empty first page without an answer', () => {
+    expect(pagedToBatchResult(undefined)).toEqual({
+      _id: '',
+      page: 1,
+      pageSize: 0,
+      totalItemCount: 0,
+      pageCount: 0,
+      items: [],
+    });
+  });
 });
 
 describe('fetchAllPages', () => {

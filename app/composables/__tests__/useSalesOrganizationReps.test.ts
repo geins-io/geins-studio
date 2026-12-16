@@ -2,17 +2,36 @@
 /* eslint-disable import/order, import/first */
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { beforeEach, describe, it, expect, vi } from 'vitest';
-import type { SalesRep, SalesRepCreate, SalesRepUpdate } from '#shared/types';
+import type {
+  SalesGrant,
+  SalesRep,
+  SalesRepCreate,
+  SalesRepUpdate,
+} from '#shared/types';
 
-const { queryAll, create, update, remove } = vi.hoisted(() => ({
-  queryAll: vi.fn(),
-  create: vi.fn(),
-  update: vi.fn(),
-  remove: vi.fn(),
-}));
+const { queryAll, create, update, remove, replaceDistricts, replaceAccounts } =
+  vi.hoisted(() => ({
+    queryAll: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    remove: vi.fn(),
+    replaceDistricts: vi.fn(),
+    replaceAccounts: vi.fn(),
+  }));
 
 mockNuxtImport('useGeinsRepository', () => () => ({
-  customerApi: { salesRep: { queryAll, create, update, delete: remove } },
+  customerApi: {
+    salesRep: {
+      queryAll,
+      create,
+      update,
+      delete: remove,
+      id: (repId: string) => ({
+        districts: { replace: (ids: string[]) => replaceDistricts(repId, ids) },
+        accounts: { replace: (ids: string[]) => replaceAccounts(repId, ids) },
+      }),
+    },
+  },
 }));
 mockNuxtImport('useGeinsLog', () => () => ({ geinsLogError: vi.fn() }));
 
@@ -32,11 +51,20 @@ const rep = (_id: string, overrides: Partial<SalesRep> = {}): SalesRep => ({
   ...overrides,
 });
 
+const grant = (_id: string, readOnly = false): SalesGrant => ({
+  _id,
+  _type: 'geins.wholesale_sales_grant',
+  source: readOnly ? 'erp' : 'sonora',
+  readOnly,
+});
+
 const setup = () => useSalesOrganizationReps({ salesOrganizationId: 'org-1' });
 
 beforeEach(() => {
   vi.clearAllMocks();
   remove.mockResolvedValue(undefined);
+  replaceDistricts.mockResolvedValue(undefined);
+  replaceAccounts.mockResolvedValue(undefined);
   create.mockImplementation((body: SalesRepCreate) =>
     Promise.resolve(rep('new-1', { apiUsername: body.apiUsername ?? '' })),
   );
@@ -142,5 +170,63 @@ describe('save', () => {
     expect(create).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();
     expect(remove).not.toHaveBeenCalled();
+    expect(replaceDistricts).not.toHaveBeenCalled();
+    expect(replaceAccounts).not.toHaveBeenCalled();
+  });
+});
+
+describe('save grants', () => {
+  it("sends a new rep's grants after its create, to the new id", async () => {
+    queryAll.mockResolvedValue([]);
+    const { entries, load, addDraft, save } = setup();
+    await load();
+    const key = addDraft({ apiUsername: 'x' });
+    entries.value[0]!.draft.districtIds = ['d1'];
+
+    expect(await save()).toBe(true);
+    expect(create.mock.calls[0]![0]).not.toHaveProperty('districtIds');
+    expect(replaceDistricts).toHaveBeenCalledWith('new-1', ['d1']);
+    expect(create.mock.invocationCallOrder[0]).toBeLessThan(
+      replaceDistricts.mock.invocationCallOrder[0]!,
+    );
+    expect(replaceAccounts).not.toHaveBeenCalled();
+    expect(entries.value[0]!.key).toBe(key);
+    expect(entries.value[0]!.draft.districtIds).toEqual(['d1']);
+  });
+
+  it('sends only the changed list for a grants-only change, with no PATCH', async () => {
+    queryAll.mockResolvedValue([rep('a', { districts: [grant('d1')] })]);
+    const { entries, load, save } = setup();
+    await load();
+    entries.value[0]!.draft.accountIds = ['c1'];
+
+    expect(await save()).toBe(true);
+    expect(update).not.toHaveBeenCalled();
+    expect(replaceDistricts).not.toHaveBeenCalled();
+    expect(replaceAccounts).toHaveBeenCalledWith('a', ['c1']);
+  });
+
+  it('keeps a read-only grant in the PUT', async () => {
+    queryAll.mockResolvedValue([
+      rep('a', { accounts: [grant('c1', true), grant('c2')] }),
+    ]);
+    const { entries, load, save } = setup();
+    await load();
+    entries.value[0]!.draft.accountIds = [];
+
+    expect(await save()).toBe(true);
+    expect(replaceAccounts).toHaveBeenCalledWith('a', ['c1']);
+  });
+
+  it('keeps the change for a retry when a PUT fails', async () => {
+    queryAll.mockResolvedValue([rep('a')]);
+    replaceDistricts.mockRejectedValueOnce(new Error('422'));
+    const { entries, load, save, hasChanges } = setup();
+    await load();
+    entries.value[0]!.draft.districtIds = ['d1'];
+
+    expect(await save()).toBe(false);
+    expect(entries.value[0]!.draft.districtIds).toEqual(['d1']);
+    expect(hasChanges.value).toBe(true);
   });
 });

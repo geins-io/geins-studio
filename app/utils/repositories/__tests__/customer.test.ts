@@ -47,6 +47,45 @@ describe('customerRepo', () => {
     });
   });
 
+  describe('salesRep.id() grants', () => {
+    it('replaces the districts and the companies with one PUT each', async () => {
+      mockFetch.mockResolvedValue(null);
+      await api.salesRep.id('rep-1').districts.replace(['d1']);
+      await api.salesRep.id('rep-1').accounts.replace([]);
+      expect(mockFetch.mock.calls[0]).toEqual([
+        '/wholesale/sales-reps/rep-1/districts',
+        {
+          method: 'PUT',
+          body: { districtIds: ['d1'] },
+          errorContext: { action: 'updating', entity: 'sales_rep' },
+        },
+      ]);
+      expect(mockFetch.mock.calls[1]).toEqual([
+        '/wholesale/sales-reps/rep-1/accounts',
+        {
+          method: 'PUT',
+          body: { accountIds: [] },
+          errorContext: { action: 'updating', entity: 'sales_rep' },
+        },
+      ]);
+    });
+
+    it("reads one page of the rep's companies, without the error toast", async () => {
+      mockFetch.mockResolvedValue({ items: [], totalCount: 0 });
+      await api.salesRep
+        .id('rep-1')
+        .accounts.query({ search: 'acme', page: 2, pageSize: 10 });
+      expect(mockFetch.mock.calls[0]).toEqual([
+        '/wholesale/sales-reps/rep-1/accounts/query',
+        {
+          method: 'POST',
+          body: { search: 'acme', page: 2, pageSize: 10 },
+          suppressErrorToast: true,
+        },
+      ]);
+    });
+  });
+
   describe('company.queryAll', () => {
     it('reads every page with the filter, without the error toast', async () => {
       const page = (ids: string[], hasNextPage: boolean) => ({

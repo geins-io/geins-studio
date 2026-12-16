@@ -214,6 +214,10 @@ export default defineConfig({
                 link: '/composables/useSalesOrganizationReps.md',
               },
               {
+                text: 'useSalesRepGrantOptions',
+                link: '/composables/useSalesRepGrantOptions.md',
+              },
+              {
                 text: 'useSalesOrganizationGrants',
                 link: '/composables/useSalesOrganizationGrants.md',
               },
@@ -1032,6 +1036,18 @@ export default defineConfig({
               {
                 text: 'SalesOrganizationRepEdit',
                 link: '/components/sales-organization/SalesOrganizationRepEdit.md',
+              },
+              {
+                text: 'SalesOrganizationRepDistricts',
+                link: '/components/sales-organization/SalesOrganizationRepDistricts.md',
+              },
+              {
+                text: 'SalesOrganizationRepCompanies',
+                link: '/components/sales-organization/SalesOrganizationRepCompanies.md',
+              },
+              {
+                text: 'SalesOrganizationRepReach',
+                link: '/components/sales-organization/SalesOrganizationRepReach.md',
               },
               {
                 text: 'SalesOrganizationGrants',

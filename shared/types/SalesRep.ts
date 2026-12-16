@@ -1,4 +1,10 @@
-import type { EntityBase, ResponseEntity, SalesGrant } from './index';
+import type {
+  EntityBase,
+  ResponseEntity,
+  SalesCoverageAccess,
+  SalesCoverageGrantedTo,
+  SalesGrant,
+} from './index';
 
 /** The rep's Sales Portal user; `_id` is its email, which is also its username. */
 export interface SalesRepUserBase {
@@ -58,7 +64,17 @@ export interface SalesRepDraft {
   phone: string;
   /** The Studio user's id; empty for none. */
   apiUsername: string;
+  /** The rep's own districts, read-only grants included. Not the organisation's. */
+  districtIds: string[];
+  /** The rep's own companies, read-only grants included. Not the organisation's. */
+  accountIds: string[];
 }
+
+/** The part of a draft the rep form edits: everything but the grants. */
+export type SalesRepDraftDetails = Omit<
+  SalesRepDraft,
+  'districtIds' | 'accountIds'
+>;
 
 /** A rep on the sales organisation page: saved, or a draft until Save creates it. */
 export interface SalesRepEntry {
@@ -96,12 +112,34 @@ export interface SalesRepPerson {
   taken: boolean;
 }
 
+export interface SalesRepAccountBase {
+  name: string;
+  /** Customer number. */
+  externalId?: string;
+  city?: string;
+  country?: string;
+  salesDistrictId?: string;
+  salesDistrictName?: string;
+  /** Across the rep's own grants and its organisation's. */
+  access: SalesCoverageAccess;
+  grantedTo: SalesCoverageGrantedTo;
+}
 /**
- * A row of `POST /wholesale/sales-reps/{id}/accounts/query`: a company the rep
- * can act for, through its organisation's grants or its own. Studio reads only
- * the id.
+ * A row of `POST /wholesale/sales-reps/{id}/accounts/query`: an active company
+ * the rep can act for, through its organisation's grants or its own.
  */
-export type SalesRepAccount = Pick<EntityBase, '_id'>;
+export type SalesRepAccount = ResponseEntity<SalesRepAccountBase>;
+
+/** Body of `POST /wholesale/sales-reps/{id}/accounts/query`. */
+export interface SalesRepAccountQuery {
+  /** Name or customer number. */
+  search?: string;
+  salesDistrictIds?: string[];
+  accountIds?: string[];
+  page?: number;
+  /** At most 1000. */
+  pageSize?: number;
+}
 
 /** Body of `POST /wholesale/sales-reps/query`. */
 export interface SalesRepQuery {

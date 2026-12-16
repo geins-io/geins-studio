@@ -64,17 +64,18 @@ export function toItems<T>(value: unknown): T[] {
 
 /**
  * A wholesale page as `useListQuery` reads it. The wholesale queries have no
- * batch, so `_id` is empty and every page is read afresh.
+ * batch, so `_id` is empty and every page is read afresh. No answer (nothing to
+ * query yet) is an empty first page.
  */
 export function pagedToBatchResult<T>(
-  result: PagedResult<T>,
+  result: PagedResult<T> | undefined,
 ): BatchQueryResult<T> {
   return {
     _id: '',
-    page: result.page,
-    pageSize: result.pageSize,
-    totalItemCount: result.totalCount,
-    pageCount: result.totalPages,
+    page: result?.page ?? 1,
+    pageSize: result?.pageSize ?? 0,
+    totalItemCount: result?.totalCount ?? 0,
+    pageCount: result?.totalPages ?? 0,
     items: toItems<T>(result),
   };
 }
