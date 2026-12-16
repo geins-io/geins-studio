@@ -13,6 +13,7 @@ import type {
   CustomerCreate,
   CustomerUpdate,
   ApiOptions,
+  GeinsErrorContext,
   PagedResult,
   SalesDistrict,
   SalesDistrictAccountQuery,
@@ -73,6 +74,10 @@ export function customerRepo(fetch: $Fetch<unknown, NitroFetchRequest>) {
   >(ENTITIES.district, fetch);
 
   const salesOrganizationEndpoint = ENTITIES.sales_organisation.endpoint;
+  const grantErrorContext: GeinsErrorContext = {
+    action: 'updating',
+    entity: ENTITIES.sales_organisation.key,
+  };
   const salesOrganizationRepo = repo.entity<
     SalesOrganization,
     SalesOrganizationCreate,
@@ -256,14 +261,48 @@ export function customerRepo(fetch: $Fetch<unknown, NitroFetchRequest>) {
         );
       },
       id: (salesOrganizationId: string) => ({
-        /** Every company the organisation reaches: granted directly or through a district. */
+        /**
+         * Every active company the organisation's own grants reach, directly
+         * or through a district, sorted by name. None for an inactive
+         * organisation. A read, so no error toast.
+         */
         async accounts(
           query: SalesOrganizationAccountQuery = {},
+          fetchOptions?: { signal?: AbortSignal },
         ): Promise<PagedResult<SalesOrganizationAccount>> {
           return await fetch<PagedResult<SalesOrganizationAccount>>(
             `${salesOrganizationEndpoint}/${salesOrganizationId}/accounts/query`,
-            { method: 'POST', body: query, suppressErrorToast: true },
+            {
+              method: 'POST',
+              body: query,
+              suppressErrorToast: true,
+              ...fetchOptions,
+            },
           );
+        },
+        // Each replaces the whole list; 422 for an unknown id.
+        grants: {
+          async replaceDistricts(districtIds: string[]): Promise<void> {
+            await fetch<null>(
+              `${salesOrganizationEndpoint}/${salesOrganizationId}/districts`,
+              {
+                method: 'PUT',
+                body: { districtIds },
+                errorContext: grantErrorContext,
+              },
+            );
+          },
+          /** Leaves the linked company (`accountId`) as it is. */
+          async replaceAccounts(accountIds: string[]): Promise<void> {
+            await fetch<null>(
+              `${salesOrganizationEndpoint}/${salesOrganizationId}/accounts`,
+              {
+                method: 'PUT',
+                body: { accountIds },
+                errorContext: grantErrorContext,
+              },
+            );
+          },
         },
         /** Active and inactive reps. */
         async salesRepCount(): Promise<number> {

@@ -4,7 +4,7 @@
 
 ## Features
 
-- Built-in icon map: `product` → `Tag`, `category` → `Shapes`, `brand` → `SwatchBook`, `price` → `CircleDollarSign`, `stock` → `Package`, `import` → `Import`, default → `CopyCheck`
+- Built-in icon map: `product` → `Tag`, `category` → `Shapes`, `brand` → `SwatchBook`, `price` → `CircleDollarSign`, `stock` → `Package`, `import` → `Import`, `district` → `Map`, `company` → `Building2`, default → `CopyCheck`
 - Active styling via the `current` prop — distinct background on desktop, distinct border on mobile
 - Trailing chevron on desktop (hidden on mobile horizontal layout)
 - Slot for the label
@@ -59,13 +59,15 @@ The label text rendered next to the icon.
 
 ```ts
 type SelectorSelectionOptionsId =
+  | 'entity'
   | 'product'
   | 'category'
   | 'brand'
   | 'price'
   | 'stock'
   | 'import'
-  | string;
+  | 'district'
+  | 'company';
 ```
 
 (See `shared/types` for the canonical union — used by [`useSelector`](/composables/useSelector).)

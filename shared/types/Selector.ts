@@ -40,7 +40,9 @@ export type SelectorSelectionOptionsId =
   | 'brand'
   | 'price'
   | 'stock'
-  | 'import';
+  | 'import'
+  | 'district'
+  | 'company';
 
 export interface CurrencyField {
   [currency: string]: number;
