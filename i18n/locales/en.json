@@ -899,6 +899,7 @@
     "held_by": "Held by",
     "held_by_description": "Sales organisations and reps who can act for every company in this district. Given on the organisation or on the rep.",
     "no_holders": "No sales organisation or rep holds this district yet.",
+    "changelog_description": "Changes to this district, including companies placed in it or moved out.",
     "read_only_title": "Read-only district",
     "read_only_description": "Maintained in {source}, so it can't be renamed, deleted or given other companies here.",
     "read_only_tooltip": "Maintained in {source}",
