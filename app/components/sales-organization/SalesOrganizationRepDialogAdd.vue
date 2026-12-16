@@ -34,6 +34,7 @@ const modeOptions = computed<SchemaFormFieldOption[]>(() => [
     value: 'new',
     label: t('sales_organisations.add_rep_new'),
     description: t('sales_organisations.add_rep_new_description'),
+    icon: 'UserPlus',
   },
   {
     value: 'existing',
@@ -41,6 +42,7 @@ const modeOptions = computed<SchemaFormFieldOption[]>(() => [
       company: props.companyName,
     }),
     description: t('sales_organisations.add_rep_existing_description'),
+    icon: 'Building2',
   },
 ]);
 

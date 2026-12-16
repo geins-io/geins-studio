@@ -54,6 +54,10 @@ const { customerApi, changelogApi } = useGeinsRepository();
 // The changelog's name for it, not the `_type` (`geins.wholesale_sales_organization`).
 const CHANGELOG_ENTITY = 'salesorganization';
 const TYPES: SalesOrganizationType[] = ['internal', 'external'];
+const TYPE_ICONS: Record<SalesOrganizationType, string> = {
+  internal: 'UsersRound',
+  external: 'Handshake',
+};
 
 // FORM
 const formSchema = toTypedSchema(
@@ -251,6 +255,7 @@ const typeOptions = computed<SchemaFormFieldOption[]>(() =>
     value: type,
     label: t(`sales_organisations.type_${type}`),
     description: t(`sales_organisations.type_${type}_description`),
+    icon: TYPE_ICONS[type],
   })),
 );
 
@@ -1068,15 +1073,37 @@ if (!createMode.value) {
                             componentField['onUpdate:modelValue']
                           "
                         />
-                        <FormInputLocked
+                        <div
                           v-else
-                          :model-value="
-                            $t(
-                              `sales_organisations.type_${componentField.modelValue}`,
-                            )
-                          "
-                          :tooltip="$t('sales_organisations.type_locked')"
-                        />
+                          class="flex items-start gap-3 rounded-lg border px-4 py-3"
+                        >
+                          <LucideLock
+                            class="text-muted-foreground mt-0.5 size-4 shrink-0"
+                          />
+                          <div>
+                            <p class="text-sm font-medium">
+                              {{
+                                $t(
+                                  `sales_organisations.type_${componentField.modelValue}`,
+                                )
+                              }}
+                            </p>
+                            <p class="text-muted-foreground mt-2 text-sm">
+                              {{
+                                $t(
+                                  `sales_organisations.type_${componentField.modelValue}_description`,
+                                )
+                              }}
+                              {{
+                                isDefault
+                                  ? $t(
+                                      'sales_organisations.type_locked_default',
+                                    )
+                                  : $t('sales_organisations.type_locked')
+                              }}
+                            </p>
+                          </div>
+                        </div>
                       </FormControl>
                       <FormDescription v-if="createMode">
                         {{ $t('form.cannot_be_changed') }}
