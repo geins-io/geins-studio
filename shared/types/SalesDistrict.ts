@@ -4,6 +4,7 @@ import type {
   ResponseEntity,
   SalesOrganization,
   SalesRep,
+  Tooltip,
 } from './index';
 
 /**
@@ -34,6 +35,14 @@ export interface SalesDistrict
 export interface SalesDistrictSummary extends Omit<SalesDistrict, 'accounts'> {
   /** Companies placed in the district, active and inactive. */
   accountCount: number;
+}
+
+/** A row of the districts list. */
+export interface SalesDistrictList extends SalesDistrictSummary {
+  /** `accountCount`, with the placed companies' names on hover. */
+  companies: Tooltip;
+  /** The reps granted the district directly, as `Name · Organisation` on hover. */
+  salesReps: Tooltip;
 }
 
 export interface SalesDistrictPlacedAccountBase extends SalesDistrictOrigin {

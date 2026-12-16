@@ -98,16 +98,28 @@ export function customerRepo(fetch: $Fetch<unknown, NitroFetchRequest>) {
       ...fetchOptions,
     });
 
+  const queryCompanies = async (
+    body: CustomerCompanyQuery = {},
+    fetchOptions?: RepoFetchOptions,
+  ): Promise<PagedResult<CustomerCompanySummary>> =>
+    await fetch<PagedResult<CustomerCompanySummary>>(
+      `${companyEndpoint}/query`,
+      { method: 'POST', body, ...fetchOptions },
+    );
+
   return {
     company: {
       ...companyRepo,
-      async query(
-        body: CustomerCompanyQuery = {},
-        fetchOptions?: RepoFetchOptions,
-      ): Promise<PagedResult<CustomerCompanySummary>> {
-        return await fetch<PagedResult<CustomerCompanySummary>>(
-          `${companyEndpoint}/query`,
-          { method: 'POST', body, ...fetchOptions },
+      query: queryCompanies,
+      /** Every page of `query`, so every matching company. A read, so no error toast. */
+      async queryAll(
+        body: Omit<CustomerCompanyQuery, 'page' | 'pageSize'> = {},
+      ): Promise<CustomerCompanySummary[]> {
+        return await fetchAllPages((page) =>
+          queryCompanies(
+            { ...body, page, pageSize: MAX_PAGE_SIZE },
+            { suppressErrorToast: true },
+          ),
         );
       },
       tags: {
