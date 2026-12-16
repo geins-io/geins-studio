@@ -133,6 +133,7 @@ const changelogTab = 2;
 const salesReps = useSalesOrganizationReps({
   salesOrganizationId: () => entityId.value,
 });
+const salesRepGrantOptions = useSalesRepGrantOptions();
 const studioUsers = useSalesRepStudioUsers({
   salesOrganizationId: () => entityId.value,
 });
@@ -443,8 +444,8 @@ const salesRepName = (entry: SalesRepEntry) =>
   entry.draft.email.trim() ||
   t('new_entity', { entityKey: 'sales_rep' });
 
-// The organisation's districts first, then the rep's own: a rep can act for
-// every company in both.
+// The organisation's districts first, then the rep's own (as edited, not yet
+// saved): a rep can act for every company in both.
 const salesRepRows = computed<SalesRepRow[]>(() => {
   const organizationIds = (organization.value?.districts ?? []).map(
     (district) => district._id,
@@ -459,11 +460,11 @@ const salesRepRows = computed<SalesRepRow[]>(() => {
         name: districtName(districtId),
         fromOrganization: true,
       })),
-      ...(entry.saved?.districts ?? [])
-        .filter((district) => !organizationIds.includes(district._id))
-        .map((district) => ({
-          districtId: district._id,
-          name: districtName(district._id),
+      ...entry.draft.districtIds
+        .filter((districtId) => !organizationIds.includes(districtId))
+        .map((districtId) => ({
+          districtId,
+          name: districtName(districtId),
           fromOrganization: false,
         })),
     ],
@@ -1223,13 +1224,14 @@ if (!createMode.value) {
                 :ref="setSalesRepEditor(entry.key)"
                 v-model:draft="entry.draft"
                 :saved="entry.saved"
-                :organization-name="organization?.name ?? ''"
+                :organization="organization"
                 :studio-user-options="
                   studioUsers.optionsFor(entry, salesReps.entries.value)
                 "
                 :studio-user-name="studioUsers.nameOf(entry.draft.apiUsername)"
                 :studio-by-default="organization?.type === 'internal'"
                 :organization-active="organizationActive"
+                :grant-options="salesRepGrantOptions"
               />
             </div>
           </ContentEditMainContent>

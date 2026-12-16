@@ -13,6 +13,7 @@ import type {
   CustomerCreate,
   CustomerUpdate,
   ApiOptions,
+  GeinsErrorContext,
   PagedResult,
   SalesDistrict,
   SalesDistrictAccountQuery,
@@ -288,7 +289,27 @@ export function customerRepo(fetch: $Fetch<unknown, NitroFetchRequest>) {
       },
       id: (salesRepId: string) => {
         const accountEndpoint = `${SALES_REP_ENDPOINT}/${salesRepId}/accounts`;
+        // The replace-all PUTs answer 422 unless the list keeps every
+        // read-only grant (`salesRepGrantList`).
+        const grantErrorContext: GeinsErrorContext = {
+          action: 'updating',
+          entity: ENTITIES.sales_rep.key,
+        };
         return {
+          /** The rep's own districts. */
+          districts: {
+            /** Replaces the whole list. */
+            async replace(districtIds: string[]): Promise<void> {
+              await fetch<null>(
+                `${SALES_REP_ENDPOINT}/${salesRepId}/districts`,
+                {
+                  method: 'PUT',
+                  body: { districtIds },
+                  errorContext: grantErrorContext,
+                },
+              );
+            },
+          },
           /**
            * Sends the channel's password reset email. 422 when the rep or its
            * organisation is inactive, or the rep has no storefront user.
@@ -314,6 +335,14 @@ export function customerRepo(fetch: $Fetch<unknown, NitroFetchRequest>) {
             },
           },
           accounts: {
+            /** Replaces the rep's own companies, the whole list. */
+            async replace(accountIds: string[]): Promise<void> {
+              await fetch<null>(accountEndpoint, {
+                method: 'PUT',
+                body: { accountIds },
+                errorContext: grantErrorContext,
+              });
+            },
             /**
              * Every company the rep can act for (every page), through its
              * organisation's grants or its own. Leaves out inactive companies,

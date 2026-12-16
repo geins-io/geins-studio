@@ -109,6 +109,31 @@ export function useSalesOrganizationReps({
     entries.value = entries.value.filter((e) => e !== entry);
   };
 
+  // A create or PATCH answers the rep without the grants still to send, so the
+  // draft keeps its own (and, after a create, any the API gave the new rep).
+  // The reload after Save brings the saved grants in.
+  const settle = (entry: SalesRepEntry, rep: SalesRep, created = false) => {
+    const fresh = salesRepDraftFrom(rep);
+    const keep = (draftIds: string[], repIds: string[]) =>
+      created ? [...new Set([...draftIds, ...repIds])] : draftIds;
+    entry.draft = {
+      ...fresh,
+      districtIds: keep(entry.draft.districtIds, fresh.districtIds),
+      accountIds: keep(entry.draft.accountIds, fresh.accountIds),
+    };
+    entry.saved = rep;
+  };
+
+  /** The replace-all PUTs for the lists that changed; read-only grants stay in them. */
+  const writeGrants = async (entry: SalesRepEntry) => {
+    if (!entry.saved) return;
+    const update = salesRepGrantUpdate(entry.saved, entry.draft);
+    if (!update) return;
+    const api = customerApi.salesRep.id(entry.saved._id);
+    if (update.districtIds) await api.districts.replace(update.districtIds);
+    if (update.accountIds) await api.accounts.replace(update.accountIds);
+  };
+
   const writeEntry = async (key: string) => {
     const entry = entryByKey(key);
     if (!entry) return;
@@ -122,27 +147,25 @@ export function useSalesOrganizationReps({
         entries.value = entries.value.filter((e) => e !== entry);
         return;
       }
-      entry.saved = created;
-      entry.draft = salesRepDraftFrom(created);
-      return;
+      settle(entry, created, true);
+    } else {
+      const body = salesRepUpdateBody(entry.saved, entry.draft);
+      const updated = body
+        ? await customerApi.salesRep.update(entry.saved._id, body)
+        : undefined;
+      // With no body back, the reload settles the entry.
+      if (updated?._id) settle(entry, updated);
     }
-    const body = salesRepUpdateBody(entry.saved, entry.draft);
-    if (!body) return;
-    const updated = await customerApi.salesRep.update(entry.saved._id, body);
-    // With no body back, the reload settles the entry.
-    if (updated?._id) {
-      entry.saved = updated;
-      entry.draft = salesRepDraftFrom(updated);
-    }
+    await writeGrants(entry);
   };
 
   /**
    * Deletes the removed reps, then updates the changed reps, then creates the
    * drafts, a few at a time. Deletes and updates go first because they can
    * free an email or Studio user a draft takes (its create would answer 409).
-   * A failed call keeps its entry as it was (the global API error toast says
-   * why), so a retry re-sends only what failed. Returns whether every call
-   * succeeded.
+   * A rep's grant PUTs follow its own create or PATCH. A failed call keeps its
+   * change in the entry (the global API error toast says why), so a retry
+   * re-sends only what failed. Returns whether every call succeeded.
    */
   const save = async (): Promise<boolean> => {
     const { deletes, creates, updates } = salesRepSavePlan(entries.value);

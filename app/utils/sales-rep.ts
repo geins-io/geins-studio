@@ -1,15 +1,31 @@
 import * as z from 'zod';
 import type {
   CompanyBuyer,
+  EntityBase,
   PlainDataItem,
+  SalesDistrictSummary,
+  SalesGrant,
   SalesRep,
   SalesRepCreate,
   SalesRepDraft,
+  SalesRepDraftDetails,
   SalesRepEntry,
   SalesRepPerson,
   SalesRepUpdate,
   User,
 } from '#shared/types';
+
+/** The ids of a grant list; anything but an array counts as none. */
+const grantIds = (grants: SalesGrant[] | undefined): string[] =>
+  Array.isArray(grants) ? grants.map((grant) => grant._id) : [];
+
+/** The read-only grants of a list, by id, with the system each comes from. */
+const readOnlyGrants = (grants: SalesGrant[] | undefined) =>
+  new Map(
+    (Array.isArray(grants) ? grants : [])
+      .filter((grant) => grant.readOnly)
+      .map((grant) => [grant._id, grant.source]),
+  );
 
 /** A new rep's draft: active, no login yet unless `start` gives one. */
 export function emptySalesRepDraft(
@@ -23,6 +39,8 @@ export function emptySalesRepDraft(
     lastName: '',
     phone: '',
     apiUsername: '',
+    districtIds: [],
+    accountIds: [],
     ...start,
   };
 }
@@ -38,6 +56,8 @@ export function salesRepDraftFrom(rep: SalesRep): SalesRepDraft {
     lastName: user?.lastName ?? '',
     phone: user?.phone ?? '',
     apiUsername: rep.apiUsername ?? '',
+    districtIds: grantIds(rep.districts),
+    accountIds: grantIds(rep.accounts),
   };
 }
 
@@ -95,11 +115,61 @@ export function salesRepUpdateBody(
   return Object.keys(body).length ? body : null;
 }
 
+/**
+ * The list a replace-all PUT sends: the draft's ids, plus every read-only
+ * grant the rep has saved (the API answers 422 without them), each once.
+ */
+export function salesRepGrantList(
+  saved: SalesGrant[] | undefined,
+  ids: string[],
+): string[] {
+  const list = [...new Set(ids)];
+  for (const id of readOnlyGrants(saved).keys()) {
+    if (!list.includes(id)) list.push(id);
+  }
+  return list;
+}
+
+const sameIds = (a: string[], b: string[]) => {
+  const other = new Set(b);
+  return new Set(a).size === other.size && a.every((id) => other.has(id));
+};
+
+/** The rep's own grant lists to replace; one left out is unchanged. */
+export interface SalesRepGrantUpdate {
+  districtIds?: string[];
+  accountIds?: string[];
+}
+
+/**
+ * The replace-all PUTs Save sends after the rep's create or PATCH, or `null`
+ * when there are none: a list only when it changed (a new rep's only when it
+ * has any, since create takes no grants), each keeping the read-only grants.
+ */
+export function salesRepGrantUpdate(
+  saved: SalesRep | undefined,
+  draft: SalesRepDraft,
+): SalesRepGrantUpdate | null {
+  const update: SalesRepGrantUpdate = {};
+  const districtIds = salesRepGrantList(saved?.districts, draft.districtIds);
+  if (!sameIds(districtIds, grantIds(saved?.districts))) {
+    update.districtIds = districtIds;
+  }
+  const accountIds = salesRepGrantList(saved?.accounts, draft.accountIds);
+  if (!sameIds(accountIds, grantIds(saved?.accounts))) {
+    update.accountIds = accountIds;
+  }
+  return Object.keys(update).length ? update : null;
+}
+
 /** Whether Save has anything to send for the entry. */
 export function isSalesRepEntryDirty(entry: SalesRepEntry): boolean {
   if (!entry.saved) return true;
   if (entry.markedForDeletion) return true;
-  return salesRepUpdateBody(entry.saved, entry.draft) !== null;
+  return (
+    salesRepUpdateBody(entry.saved, entry.draft) !== null ||
+    salesRepGrantUpdate(entry.saved, entry.draft) !== null
+  );
 }
 
 export interface SalesRepSavePlan {
@@ -119,19 +189,25 @@ export function salesRepSavePlan(entries: SalesRepEntry[]): SalesRepSavePlan {
   return plan;
 }
 
-/** A draft nobody filled in: Back drops it again. */
+/** A draft nobody filled in or gave a grant: Back drops it again. */
 export function isEmptySalesRepDraft(draft: SalesRepDraft): boolean {
-  return [
-    draft.firstName,
-    draft.lastName,
-    draft.email,
-    draft.phone,
-    draft.apiUsername,
-  ].every((value) => !value.trim());
+  return (
+    [
+      draft.firstName,
+      draft.lastName,
+      draft.email,
+      draft.phone,
+      draft.apiUsername,
+    ].every((value) => !value.trim()) &&
+    !draft.districtIds.length &&
+    !draft.accountIds.length
+  );
 }
 
 /** The API refuses a rep with neither a storefront login nor a Studio user. */
-export function salesRepHasLogin(draft: SalesRepDraft): boolean {
+export function salesRepHasLogin(
+  draft: Pick<SalesRepDraft, 'storefront' | 'apiUsername'>,
+): boolean {
   return draft.storefront || !!draft.apiUsername.trim();
 }
 
@@ -146,7 +222,7 @@ export type SalesRepDraftIssue =
  * create), and every rep needs a login.
  */
 export function salesRepDraftIssues(
-  draft: SalesRepDraft,
+  draft: SalesRepDraftDetails,
   { isNew }: { isNew: boolean },
 ): SalesRepDraftIssue[] {
   const issues: SalesRepDraftIssue[] = [];
@@ -167,6 +243,84 @@ export function salesRepDraftIssues(
   }
   if (!salesRepHasLogin(draft)) issues.push({ path: 'logins', code: 'none' });
   return issues;
+}
+
+/** A district on the rep's Districts card. */
+export interface SalesRepDistrictRow extends Pick<EntityBase, '_id'> {
+  name: string;
+  /** Companies placed in it, active and inactive. */
+  accountCount: number;
+  /** The organisation holds it: checked here, changed on its Companies tab. */
+  fromOrganization: boolean;
+  checked: boolean;
+  /** A read-only rep grant: checked, and only its source system changes it. */
+  locked: boolean;
+  /** The system a locked grant comes from. */
+  source: string;
+}
+
+/**
+ * Every district, as the rep's Districts card shows it: checked when the
+ * organisation holds it, the rep's draft has it, or the rep has it read-only.
+ */
+export function salesRepDistrictRows(
+  districts: Pick<SalesDistrictSummary, '_id' | 'name' | 'accountCount'>[],
+  organizationGrants: SalesGrant[] | undefined,
+  savedGrants: SalesGrant[] | undefined,
+  draftIds: string[],
+): SalesRepDistrictRow[] {
+  const fromOrganization = new Set(grantIds(organizationGrants));
+  const readOnly = readOnlyGrants(savedGrants);
+  const own = new Set(draftIds);
+  return districts.map((district) => ({
+    _id: district._id,
+    name: district.name,
+    accountCount: district.accountCount,
+    fromOrganization: fromOrganization.has(district._id),
+    checked:
+      fromOrganization.has(district._id) ||
+      own.has(district._id) ||
+      readOnly.has(district._id),
+    locked: readOnly.has(district._id),
+    source: readOnly.get(district._id) ?? '',
+  }));
+}
+
+/** A company on the rep's Companies card. */
+export interface SalesRepCompanyRow extends Pick<EntityBase, '_id'> {
+  /** The organisation holds it: no remove here. */
+  fromOrganization: boolean;
+  /** A read-only rep grant: no remove, only its source system changes it. */
+  locked: boolean;
+  /** The system a locked grant comes from. */
+  source: string;
+}
+
+/**
+ * The rep's Companies card: the organisation's companies first, then the
+ * rep's own (draft and read-only), each once.
+ */
+export function salesRepCompanyRows(
+  organizationGrants: SalesGrant[] | undefined,
+  savedGrants: SalesGrant[] | undefined,
+  draftIds: string[],
+): SalesRepCompanyRow[] {
+  const organizationIds = [...new Set(grantIds(organizationGrants))];
+  const fromOrganization = new Set(organizationIds);
+  const readOnly = readOnlyGrants(savedGrants);
+  const ownIds = salesRepGrantList(savedGrants, draftIds).filter(
+    (id) => !fromOrganization.has(id),
+  );
+  const row = (id: string, fromOrg: boolean): SalesRepCompanyRow => ({
+    _id: id,
+    fromOrganization: fromOrg,
+    locked: readOnly.has(id),
+    source: readOnly.get(id) ?? '',
+  });
+  return [
+    ...organizationIds.map((id) => row(id, true)),
+    ...ownIds.map((id) => row(id, false)),
+  ];
 }
 
 /**

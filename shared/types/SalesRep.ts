@@ -58,7 +58,17 @@ export interface SalesRepDraft {
   phone: string;
   /** The Studio user's id; empty for none. */
   apiUsername: string;
+  /** The rep's own districts, read-only grants included. Not the organisation's. */
+  districtIds: string[];
+  /** The rep's own companies, read-only grants included. Not the organisation's. */
+  accountIds: string[];
 }
+
+/** The part of a draft the rep form edits: everything but the grants. */
+export type SalesRepDraftDetails = Omit<
+  SalesRepDraft,
+  'districtIds' | 'accountIds'
+>;
 
 /** A rep on the sales organisation page: saved, or a draft until Save creates it. */
 export interface SalesRepEntry {

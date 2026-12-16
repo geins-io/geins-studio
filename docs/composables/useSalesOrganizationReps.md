@@ -5,10 +5,10 @@ The sales organisation's reps on its **Sales reps** tab — saved reps and unsav
 ## Features
 
 - `load()` reads the organisation's reps (`customerApi.salesRep.queryAll`, every page of `POST /wholesale/sales-reps/query`) and merges them in: unsaved edits, removals and drafts survive a reload. A failure sets `error` and keeps the entries, so the table shows its retry state.
-- Each entry (`SalesRepEntry`) has a stable `key` (the rep's id, or `draft-…` until Save creates it, and still after), the `saved` rep and the `draft` the page edits (`SalesRepDraft`: `active`, `storefront`, `email`, names, `phone`, `apiUsername`).
+- Each entry (`SalesRepEntry`) has a stable `key` (the rep's id, or `draft-…` until Save creates it, and still after), the `saved` rep and the `draft` the page edits (`SalesRepDraft`: `active`, `storefront`, `email`, names, `phone`, `apiUsername`, and the rep's own `districtIds` / `accountIds`, read-only grants included).
 - `addDraft(start?, from?)` adds a new rep and returns its key — `from.personEmail` marks a draft made from the linked company's person, who keeps their own password (`salesRepsToInvite` leaves them out); `removeDraft(key)` drops a draft; `markForDeletion(key)` hides a saved rep until Save deletes it (`visibleEntries` leaves it out).
 - `hasChanges` is true while Save has something to send (`isSalesRepEntryDirty`). Pass it to `useEntityEdit` as `externalChanges`, so the unsaved-changes indicator and the route guard cover reps.
-- `save()` follows `salesRepSavePlan`: deletes, then updates, then creates, 4 calls at a time (`runPerItem`). Deletes and updates go first because they can free an email or Studio user a draft takes — its create would answer 409. Bodies come from `salesRepCreateBody` / `salesRepUpdateBody` in `app/utils/sales-rep.ts`; an update sends only what changed, and `active` only when it changed. A failed call keeps its entry as it was and its error goes to the global API error toast (the repo attaches `errorContext`), so a retry re-sends only what failed. Returns whether every call succeeded.
+- `save()` follows `salesRepSavePlan`: deletes, then updates, then creates, 4 calls at a time (`runPerItem`). Deletes and updates go first because they can free an email or Studio user a draft takes — its create would answer 409. Bodies come from `salesRepCreateBody` / `salesRepUpdateBody` in `app/utils/sales-rep.ts`; an update sends only what changed, and `active` only when it changed. A rep's grants follow its own create or `PATCH`: one replace-all `PUT` per changed list (`salesRepGrantUpdate`; a new rep's only when it has any), each keeping every read-only grant, or the API answers 422. The draft keeps its grant ids through the create or `PATCH` answer, and the reload after Save brings the saved grants in. A failed call keeps its entry as it was and its error goes to the global API error toast (the repo attaches `errorContext`), so a retry re-sends only what failed. Returns whether every call succeeded.
 
 ## Usage
 
@@ -61,6 +61,6 @@ interface UseSalesOrganizationRepsReturnType {
 
 ## Dependencies
 
-- `useGeinsRepository` → `customerApi.salesRep` (`queryAll`, `create`, `update`, `delete`)
+- `useGeinsRepository` → `customerApi.salesRep` (`queryAll`, `create`, `update`, `delete`, `id(id).districts.replace`, `id(id).accounts.replace`)
 - `runPerItem` from `#shared/utils/bulk`
 - `app/utils/sales-rep.ts`

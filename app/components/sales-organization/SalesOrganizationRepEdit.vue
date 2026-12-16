@@ -5,16 +5,20 @@ import * as z from 'zod';
 import type {
   ChangelogEntry,
   PlainDataItem,
+  SalesOrganization,
   SalesRep,
   SalesRepDraft,
+  SalesRepDraftDetails,
 } from '#shared/types';
+import type { UseSalesRepGrantOptionsReturnType } from '@/composables/customers/useSalesRepGrantOptions';
 import type { SalesRepDraftIssue } from '@/utils/sales-rep';
 
 const props = withDefaults(
   defineProps<{
     /** The saved rep; none for a new one. */
     saved?: SalesRep;
-    organizationName: string;
+    /** The saved organisation: its name, and its grants every rep holds. */
+    organization?: SalesOrganization;
     studioUserOptions: PlainDataItem[];
     /** The picked Studio user's name: a rep without a storefront login shows it. */
     studioUserName?: string;
@@ -22,9 +26,12 @@ const props = withDefaults(
     studioByDefault?: boolean;
     /** The organisation is active, saved and on screen: its reps can get an invite. */
     organizationActive?: boolean;
+    /** The company and district lists the grant cards pick from, loaded once per page. */
+    grantOptions: UseSalesRepGrantOptionsReturnType;
   }>(),
   {
     saved: undefined,
+    organization: undefined,
     studioUserName: '',
     studioByDefault: false,
     organizationActive: true,
@@ -35,6 +42,7 @@ const draft = defineModel<SalesRepDraft>('draft', { required: true });
 
 const { t } = useI18n();
 const isNew = computed(() => !props.saved);
+const organizationName = computed(() => props.organization?.name ?? '');
 
 const issueMessage = (issue: SalesRepDraftIssue) => {
   switch (issue.path) {
@@ -79,12 +87,10 @@ const validationSchema = computed(() =>
   ),
 );
 
-const form = useForm({
-  validationSchema,
-  initialValues: { ...draft.value },
-});
-
-const toDraft = (values: Partial<SalesRepDraft>): SalesRepDraft => ({
+// The form holds the details; the grant cards write their ids to the draft.
+const toDetails = (
+  values: Partial<SalesRepDraftDetails>,
+): SalesRepDraftDetails => ({
   active: values.active ?? true,
   storefront: values.storefront ?? false,
   email: values.email ?? '',
@@ -94,13 +100,29 @@ const toDraft = (values: Partial<SalesRepDraft>): SalesRepDraft => ({
   apiUsername: values.apiUsername ?? '',
 });
 
+const form = useForm({
+  validationSchema,
+  initialValues: toDetails(draft.value),
+});
+
 watch(
   form.values,
   (values) => {
-    draft.value = toDraft(values);
+    draft.value = { ...draft.value, ...toDetails(values) };
   },
   { deep: true },
 );
+
+// GRANTS
+// The rep's own; the organisation's show on the cards but stay its own.
+const districtIds = computed({
+  get: () => draft.value.districtIds,
+  set: (ids: string[]) => (draft.value = { ...draft.value, districtIds: ids }),
+});
+const accountIds = computed({
+  get: () => draft.value.accountIds,
+  set: (ids: string[]) => (draft.value = { ...draft.value, accountIds: ids }),
+});
 
 // The Studio switch is view state: it can be on before a user is picked.
 const studioOn = ref(
@@ -116,7 +138,7 @@ const setStudio = (on: boolean) => {
 watch(
   () => props.saved,
   () => {
-    form.resetForm({ values: { ...draft.value } }, { force: true });
+    form.resetForm({ values: toDetails(draft.value) }, { force: true });
     studioOn.value = !!draft.value.apiUsername;
   },
 );
@@ -124,7 +146,7 @@ watch(
 // Shown once a login switch has been touched, or once Save asked.
 const showLoginError = ref(false);
 const loginError = computed(() =>
-  showLoginError.value && !salesRepHasLogin(toDraft(form.values))
+  showLoginError.value && !salesRepHasLogin(toDetails(form.values))
     ? t('sales_organisations.rep_login_required')
     : '',
 );
@@ -168,7 +190,7 @@ const inviteText = computed(() => {
   }
   if (inviteBlock.value === 'organization_inactive') {
     return t('sales_organisations.invite_organization_inactive', {
-      name: props.organizationName,
+      name: organizationName.value,
     });
   }
   return inviteSent.value
@@ -424,6 +446,20 @@ defineExpose({ validate });
         </p>
       </div>
     </ContentEditCard>
+    <SalesOrganizationRepDistricts
+      v-model="districtIds"
+      :organization-name="organizationName"
+      :organization-grants="organization?.districts"
+      :saved-grants="saved?.districts"
+      :grant-options="grantOptions"
+    />
+    <SalesOrganizationRepCompanies
+      v-model="accountIds"
+      :organization-name="organizationName"
+      :organization-grants="organization?.accounts"
+      :saved-grants="saved?.accounts"
+      :grant-options="grantOptions"
+    />
     <ContentEditCard
       v-if="saved"
       :title="$t('changelog.tab_title')"
