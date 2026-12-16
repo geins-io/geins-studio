@@ -116,6 +116,9 @@ export interface SalesOrganizationAccount extends EntityBase {
   access: string;
 }
 
+/** Why the organisation's "Can act for" list is empty before it's read. */
+export type SalesOrganizationReachEmptyReason = 'inactive' | 'no_grants';
+
 export interface SalesOrganizationAccountQuery {
   search?: string;
   salesDistrictIds?: string[];

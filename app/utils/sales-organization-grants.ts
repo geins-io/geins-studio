@@ -2,6 +2,7 @@ import type {
   CustomerCompanySummary,
   SalesGrant,
   SalesOrganizationGrantIds,
+  SalesOrganizationReachEmptyReason,
 } from '#shared/types';
 
 type GrantCompany = Pick<
@@ -105,4 +106,32 @@ export function districtCompanyCounts(
     );
   }
   return counts;
+}
+
+/**
+ * Why the saved organisation acts for no company, when that's known without
+ * reading its list: its reps can't act while it's inactive, and no grants
+ * reach nothing. Inactive comes first: adding grants alone wouldn't help.
+ */
+export function salesOrganizationReachEmptyReason({
+  active,
+  grantCount,
+}: {
+  active: boolean;
+  grantCount: number;
+}): SalesOrganizationReachEmptyReason | undefined {
+  if (!active) return 'inactive';
+  if (grantCount === 0) return 'no_grants';
+  return undefined;
+}
+
+const ACCESS_KEYS: Record<string, string> = {
+  direct: 'sales_organisations.access_direct',
+  district: 'sales_organisations.access_district',
+  both: 'sales_organisations.access_both',
+};
+
+/** The i18n key for how a company is reached; undefined for a value the API adds later. */
+export function salesOrganizationAccessKey(access: string): string | undefined {
+  return ACCESS_KEYS[access];
 }

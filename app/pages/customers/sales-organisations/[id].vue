@@ -340,6 +340,18 @@ const fetchCounts = async () => {
   countsLoaded.value = true;
 };
 
+// "Can act for" follows the saved grants, so every save reads it again.
+const reachFetchKey = computed(
+  () => `sales-organisation-${entityId.value}-reach`,
+);
+const savedGrantCount = computed(
+  () =>
+    (organization.value?.districts?.length ?? 0) +
+    (organization.value?.accounts?.length ?? 0),
+);
+const refreshReach = () =>
+  Promise.all([fetchCounts(), refreshNuxtData(reachFetchKey.value)]);
+
 // ACTIONS
 // Giving the internal team something reaches every rep in it, so Save asks
 // first when something was added.
@@ -396,7 +408,10 @@ const saveAll = async () => {
     geinsLogError('failed to save sales organisation:', err);
     return;
   }
-  if (!grantChanges && !repChanges) return;
+  if (!grantChanges && !repChanges) {
+    await refreshReach();
+    return;
+  }
   const draftKeys = new Set(
     salesReps.entries.value.filter((e) => !e.saved).map((e) => e.key),
   );
@@ -433,7 +448,7 @@ const saveAll = async () => {
         ),
     }),
   });
-  await Promise.all([repChanges && salesReps.load(), fetchCounts()]);
+  await Promise.all([repChanges && salesReps.load(), refreshReach()]);
 };
 
 // The grant routes answer without the organisation, so its grants are read
@@ -1332,6 +1347,15 @@ if (!createMode.value) {
               :companies-error="grantCompanies.error.value"
               :company-names="companyNames"
               @retry="grantCompanies.load()"
+            />
+            <SalesOrganizationReach
+              :organization-id="entityId"
+              :organization-name="organization?.name ?? ''"
+              :total="reachCount"
+              :active="organization?.active !== false"
+              :grant-count="savedGrantCount"
+              :unsaved-grants="grants.hasChanges.value"
+              :fetch-key="reachFetchKey"
             />
           </ContentEditMainContent>
         </KeepAlive>

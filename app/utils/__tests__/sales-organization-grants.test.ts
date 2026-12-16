@@ -5,7 +5,9 @@ import {
   districtCompanyCounts,
   dropCoveredCompanies,
   grantedCompanyCount,
+  salesOrganizationAccessKey,
   salesOrganizationGrantSavePlan,
+  salesOrganizationReachEmptyReason,
 } from '../sales-organization-grants';
 
 const company = (_id: string, salesDistrictId = '', active = true) => ({
@@ -118,5 +120,43 @@ describe('districtCompanyCounts', () => {
     ]);
     expect(counts.get('d1')).toBe(2);
     expect(counts.size).toBe(1);
+  });
+});
+
+describe('salesOrganizationReachEmptyReason', () => {
+  it('names an inactive organisation first, grants or not', () => {
+    expect(
+      salesOrganizationReachEmptyReason({ active: false, grantCount: 3 }),
+    ).toBe('inactive');
+  });
+
+  it('names an active one without grants', () => {
+    expect(
+      salesOrganizationReachEmptyReason({ active: true, grantCount: 0 }),
+    ).toBe('no_grants');
+  });
+
+  it('has no reason for an active one with grants: the list says', () => {
+    expect(
+      salesOrganizationReachEmptyReason({ active: true, grantCount: 1 }),
+    ).toBeUndefined();
+  });
+});
+
+describe('salesOrganizationAccessKey', () => {
+  it('labels each way a company is reached', () => {
+    expect(salesOrganizationAccessKey('direct')).toBe(
+      'sales_organisations.access_direct',
+    );
+    expect(salesOrganizationAccessKey('district')).toBe(
+      'sales_organisations.access_district',
+    );
+    expect(salesOrganizationAccessKey('both')).toBe(
+      'sales_organisations.access_both',
+    );
+  });
+
+  it('has no label for a value it does not know', () => {
+    expect(salesOrganizationAccessKey('other')).toBeUndefined();
   });
 });
