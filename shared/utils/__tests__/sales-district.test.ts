@@ -4,6 +4,7 @@ import type { PagedResult, SalesOrganization, SalesRep } from '#shared/types';
 import {
   fetchAllPages,
   formatSalesSource,
+  pagedAsBatch,
   getDistrictDeleteBlock,
   organizationsHoldingDistrict,
   toItems,
@@ -166,6 +167,40 @@ describe('fetchAllPages', () => {
       .mockResolvedValueOnce(pageOf([1], true))
       .mockRejectedValueOnce(new Error('down'));
     await expect(fetchAllPages(fetchPage)).rejects.toThrow('down');
+  });
+});
+
+describe('pagedAsBatch', () => {
+  it('maps a wholesale page to a batch result with no batch id', () => {
+    expect(
+      pagedAsBatch<string>({
+        items: ['a', 'b'],
+        page: 2,
+        pageSize: 10,
+        totalCount: 12,
+        totalPages: 2,
+        hasNextPage: false,
+        hasPreviousPage: true,
+      }),
+    ).toEqual({
+      _id: '',
+      page: 2,
+      pageSize: 10,
+      totalItemCount: 12,
+      pageCount: 2,
+      items: ['a', 'b'],
+    });
+  });
+
+  it('is an empty first page without an answer', () => {
+    expect(pagedAsBatch(undefined)).toEqual({
+      _id: '',
+      page: 1,
+      pageSize: 0,
+      totalItemCount: 0,
+      pageCount: 0,
+      items: [],
+    });
   });
 });
 

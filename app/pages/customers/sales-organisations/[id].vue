@@ -1231,6 +1231,7 @@ if (!createMode.value) {
                 :studio-user-name="studioUsers.nameOf(entry.draft.apiUsername)"
                 :studio-by-default="organization?.type === 'internal'"
                 :organization-active="organizationActive"
+                :unsaved-changes="hasUnsavedChanges"
                 :grant-options="salesRepGrantOptions"
               />
             </div>

@@ -3,6 +3,8 @@ import type {
   CompanyBuyer,
   EntityBase,
   PlainDataItem,
+  SalesCoverageAccess,
+  SalesCoverageGrantedTo,
   SalesDistrictSummary,
   SalesGrant,
   SalesRep,
@@ -483,4 +485,51 @@ export function salesRepsToInvite(
     const person = entry.personEmail?.trim().toLowerCase();
     return !person || person !== entry.saved.user._id.trim().toLowerCase();
   });
+}
+
+/** Why a rep's "Can act for" list is empty. */
+export type SalesRepReachEmptyReason =
+  | 'unsaved'
+  | 'rep_inactive'
+  | 'organization_inactive'
+  | 'no_grants';
+
+/**
+ * Why the rep, as last saved, can act for no company: it isn't saved yet, it
+ * or its organisation is inactive (the API answers none for either), or
+ * neither holds a district or company.
+ */
+export function salesRepReachEmptyReason(
+  saved: Pick<SalesRep, 'active'> | undefined,
+  organizationActive: boolean,
+): SalesRepReachEmptyReason {
+  if (!saved) return 'unsaved';
+  if (!saved.active) return 'rep_inactive';
+  if (!organizationActive) return 'organization_inactive';
+  return 'no_grants';
+}
+
+const ACCESS_LABEL_KEYS: Record<SalesCoverageAccess, string> = {
+  direct: 'sales_organisations.access_direct',
+  district: 'district',
+  both: 'sales_organisations.access_both',
+};
+
+const GRANTED_TO_LABEL_KEYS: Record<SalesCoverageGrantedTo, string> = {
+  salesRep: 'sales_rep',
+  organization: 'sales_organisations.granted_to_organization',
+  both: 'sales_organisations.granted_to_both',
+};
+
+const accessLabelKeys = new Map(Object.entries(ACCESS_LABEL_KEYS));
+const grantedToLabelKeys = new Map(Object.entries(GRANTED_TO_LABEL_KEYS));
+
+/** The i18n key for how a company is reached; none for a value the API adds later. */
+export function salesAccessLabelKey(access: string): string | undefined {
+  return accessLabelKeys.get(access);
+}
+
+/** The i18n key for who holds the grant; none for a value the API adds later. */
+export function salesGrantedToLabelKey(grantedTo: string): string | undefined {
+  return grantedToLabelKeys.get(grantedTo);
 }

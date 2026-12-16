@@ -1,4 +1,10 @@
-import type { EntityBase, ResponseEntity, SalesGrant } from './index';
+import type {
+  EntityBase,
+  ResponseEntity,
+  SalesCoverageAccess,
+  SalesCoverageGrantedTo,
+  SalesGrant,
+} from './index';
 
 /** The rep's Sales Portal user; `_id` is its email, which is also its username. */
 export interface SalesRepUserBase {
@@ -106,12 +112,34 @@ export interface SalesRepPerson {
   taken: boolean;
 }
 
+export interface SalesRepAccountBase {
+  name: string;
+  /** Customer number. */
+  externalId?: string;
+  city?: string;
+  country?: string;
+  salesDistrictId?: string;
+  salesDistrictName?: string;
+  /** Across the rep's own grants and its organisation's. */
+  access: SalesCoverageAccess;
+  grantedTo: SalesCoverageGrantedTo;
+}
 /**
- * A row of `POST /wholesale/sales-reps/{id}/accounts/query`: a company the rep
- * can act for, through its organisation's grants or its own. Studio reads only
- * the id.
+ * A row of `POST /wholesale/sales-reps/{id}/accounts/query`: an active company
+ * the rep can act for, through its organisation's grants or its own.
  */
-export type SalesRepAccount = Pick<EntityBase, '_id'>;
+export type SalesRepAccount = ResponseEntity<SalesRepAccountBase>;
+
+/** Body of `POST /wholesale/sales-reps/{id}/accounts/query`. */
+export interface SalesRepAccountQuery {
+  /** Name or customer number. */
+  search?: string;
+  salesDistrictIds?: string[];
+  accountIds?: string[];
+  page?: number;
+  /** At most 1000. */
+  pageSize?: number;
+}
 
 /** Body of `POST /wholesale/sales-reps/query`. */
 export interface SalesRepQuery {

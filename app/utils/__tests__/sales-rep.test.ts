@@ -13,6 +13,8 @@ import {
   isEmptySalesRepDraft,
   isSalesRepEntryDirty,
   salesRepCreateBody,
+  salesAccessLabelKey,
+  salesGrantedToLabelKey,
   salesRepCompanyRows,
   salesRepDistrictRows,
   salesRepDraftFrom,
@@ -23,6 +25,7 @@ import {
   salesRepHasLogin,
   salesRepInviteBlock,
   salesRepPeople,
+  salesRepReachEmptyReason,
   salesRepSavePlan,
   salesRepsToInvite,
   salesRepStudioOptions,
@@ -769,5 +772,49 @@ describe('salesRepsToInvite', () => {
   it('leaves out a draft the create never confirmed', () => {
     const draft = { key: 'draft-x', draft: emptySalesRepDraft() };
     expect(salesRepsToInvite([draft], keysOf([draft]))).toEqual([]);
+  });
+});
+
+describe('salesRepReachEmptyReason', () => {
+  it('says an unsaved rep has no list yet, whatever else is off', () => {
+    expect(salesRepReachEmptyReason(undefined, false)).toBe('unsaved');
+  });
+
+  it('puts an inactive rep before an inactive organisation', () => {
+    expect(salesRepReachEmptyReason({ active: false }, false)).toBe(
+      'rep_inactive',
+    );
+    expect(salesRepReachEmptyReason({ active: true }, false)).toBe(
+      'organization_inactive',
+    );
+  });
+
+  it('asks for grants when both are active', () => {
+    expect(salesRepReachEmptyReason({ active: true }, true)).toBe('no_grants');
+  });
+});
+
+describe('salesAccessLabelKey / salesGrantedToLabelKey', () => {
+  it('labels every access the API answers', () => {
+    expect(salesAccessLabelKey('direct')).toBe(
+      'sales_organisations.access_direct',
+    );
+    expect(salesAccessLabelKey('district')).toBe('district');
+    expect(salesAccessLabelKey('both')).toBe('sales_organisations.access_both');
+  });
+
+  it('labels every holder the API answers', () => {
+    expect(salesGrantedToLabelKey('salesRep')).toBe('sales_rep');
+    expect(salesGrantedToLabelKey('organization')).toBe(
+      'sales_organisations.granted_to_organization',
+    );
+    expect(salesGrantedToLabelKey('both')).toBe(
+      'sales_organisations.granted_to_both',
+    );
+  });
+
+  it('has no label for a value it does not know', () => {
+    expect(salesAccessLabelKey('region')).toBeUndefined();
+    expect(salesGrantedToLabelKey('toString')).toBeUndefined();
   });
 });

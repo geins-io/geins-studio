@@ -1037,6 +1037,10 @@ export default defineConfig({
                 text: 'SalesOrganizationRepCompanies',
                 link: '/components/sales-organization/SalesOrganizationRepCompanies.md',
               },
+              {
+                text: 'SalesOrganizationRepReach',
+                link: '/components/sales-organization/SalesOrganizationRepReach.md',
+              },
             ],
           },
           {

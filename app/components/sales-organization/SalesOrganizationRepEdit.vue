@@ -26,6 +26,8 @@ const props = withDefaults(
     studioByDefault?: boolean;
     /** The organisation is active, saved and on screen: its reps can get an invite. */
     organizationActive?: boolean;
+    /** The page has unsaved changes: "Can act for" still shows the last save. */
+    unsavedChanges?: boolean;
     /** The company and district lists the grant cards pick from, loaded once per page. */
     grantOptions: UseSalesRepGrantOptionsReturnType;
   }>(),
@@ -35,6 +37,7 @@ const props = withDefaults(
     studioUserName: '',
     studioByDefault: false,
     organizationActive: true,
+    unsavedChanges: false,
   },
 );
 
@@ -459,6 +462,11 @@ defineExpose({ validate });
       :organization-grants="organization?.accounts"
       :saved-grants="saved?.accounts"
       :grant-options="grantOptions"
+    />
+    <SalesOrganizationRepReach
+      :saved="saved"
+      :organization="organization"
+      :unsaved-changes="unsavedChanges"
     />
     <ContentEditCard
       v-if="saved"

@@ -1,6 +1,6 @@
 # `SalesOrganizationRepEdit`
 
-`SalesOrganizationRepEdit` is the rep page inside the sales organisation's **Sales reps** tab: a header card with the rep's name, "Sells for {organisation}" and the **Active** switch, a **Details** card (first name, last name, email, phone), a **Logins** card (**Storefront**, with the **Invite** row, and **Studio**), the rep's own **Districts** and **Companies** ([`SalesOrganizationRepDistricts`](/components/sales-organization/SalesOrganizationRepDistricts.md), [`SalesOrganizationRepCompanies`](/components/sales-organization/SalesOrganizationRepCompanies.md)) and, once saved, a **Changelog** card. It has no Save of its own: it edits the entry's draft (`v-model:draft`), which the organisation's Save writes ([`useSalesOrganizationReps`](/composables/useSalesOrganizationReps.md)). The form holds the details; the grant cards write `districtIds` and `accountIds` to the draft themselves.
+`SalesOrganizationRepEdit` is the rep page inside the sales organisation's **Sales reps** tab: a header card with the rep's name, "Sells for {organisation}" and the **Active** switch, a **Details** card (first name, last name, email, phone), a **Logins** card (**Storefront**, with the **Invite** row, and **Studio**), the rep's own **Districts** and **Companies** ([`SalesOrganizationRepDistricts`](/components/sales-organization/SalesOrganizationRepDistricts.md), [`SalesOrganizationRepCompanies`](/components/sales-organization/SalesOrganizationRepCompanies.md)), the read-only **Can act for** list ([`SalesOrganizationRepReach`](/components/sales-organization/SalesOrganizationRepReach.md)) and, once saved, a **Changelog** card. It has no Save of its own: it edits the entry's draft (`v-model:draft`), which the organisation's Save writes ([`useSalesOrganizationReps`](/composables/useSalesOrganizationReps.md)). The form holds the details; the grant cards write `districtIds` and `accountIds` to the draft themselves.
 
 ## Rules
 
@@ -21,6 +21,8 @@ A reload or Save that brings a new `saved` rep resets the form to the entry's dr
 
 The **Districts** and **Companies** cards edit the rep's own grants; the organisation's show on them, marked "From the organisation", and are changed on its Companies tab. They show the organisation as last saved (`organization`). A read-only rep grant shows locked with "Maintained in {source}" and stays in the draft, so every save sends it back. Save writes a changed list with a replace-all `PUT` after the rep's create or `PATCH` (create takes no grants).
 
+Below them, **Can act for** lists every company the rep reaches through both, as last saved; while the page has unsaved changes it says so (`unsavedChanges`).
+
 ## Changelog
 
 A saved rep's page ends with a **Changelog** card: [`ContentChangelog`](/components/content/ContentChangelog.md) with `changelogApi.getForEntity('salesrep', id)` — the changelog's name for a rep, not its `_type`. It loads when the rep is opened (one call per rep, not per organisation) and again when a Save changed the rep (its `saved` data differs, not just a new object from the reload). The organisation's own Changelog tab doesn't list rep changes.
@@ -37,6 +39,7 @@ A saved rep's page ends with a **Changelog** card: [`ContentChangelog`](/compone
   :studio-user-name="studioUsers.nameOf(entry.draft.apiUsername)"
   :studio-by-default="organization?.type === 'internal'"
   :organization-active="organizationActive"
+  :unsaved-changes="hasUnsavedChanges"
   :grant-options="salesRepGrantOptions"
 />
 ```
@@ -52,6 +55,7 @@ A saved rep's page ends with a **Changelog** card: [`ContentChangelog`](/compone
 | `studioUserName`     | `string`                            | `''`        | The picked Studio user's name.                                                                                                                                   |
 | `studioByDefault`    | `boolean`                           | `false`     | A new rep starts with the Studio switch on (the internal team).                                                                                                  |
 | `organizationActive` | `boolean`                           | `true`      | The organisation is active, saved and on screen. Its reps can't get an invite otherwise.                                                                         |
+| `unsavedChanges`     | `boolean`                           | `false`     | The page has unsaved changes: **Can act for** notes that it shows the last save.                                                                                 |
 | `grantOptions`       | `UseSalesRepGrantOptionsReturnType` | —           | Required. The company and district lists the grant cards pick from ([`useSalesRepGrantOptions`](/composables/useSalesRepGrantOptions.md)), loaded once per page. |
 
 ## Exposed

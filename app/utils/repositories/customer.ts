@@ -31,6 +31,7 @@ import type {
   SalesOrganizationUpdate,
   SalesRep,
   SalesRepAccount,
+  SalesRepAccountQuery,
   SalesRepCreate,
   SalesRepInvite,
   SalesRepQuery,
@@ -342,6 +343,20 @@ export function customerRepo(fetch: $Fetch<unknown, NitroFetchRequest>) {
                 body: { accountIds },
                 errorContext: grantErrorContext,
               });
+            },
+            /**
+             * One page of the companies the rep can act for, through its
+             * organisation's grants or its own. Leaves out inactive companies,
+             * and answers none for an inactive rep or organisation. A read, so
+             * no error toast.
+             */
+            async query(
+              body: SalesRepAccountQuery = {},
+            ): Promise<PagedResult<SalesRepAccount>> {
+              return await fetch<PagedResult<SalesRepAccount>>(
+                `${accountEndpoint}/query`,
+                { method: 'POST', body, suppressErrorToast: true },
+              );
             },
             /**
              * Every company the rep can act for (every page), through its

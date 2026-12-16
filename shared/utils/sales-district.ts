@@ -1,4 +1,5 @@
 import type {
+  BatchQueryResult,
   PagedResult,
   SalesDistrictHolders,
   SalesDistrictSummary,
@@ -80,6 +81,24 @@ export async function fetchAllPages<T>(
     page++;
   }
   return all;
+}
+
+/**
+ * A wholesale page as the batch result `useListQuery` reads, for a server-paged
+ * table. The wholesale API has no batches, so the id stays empty (each page is
+ * a fresh query); no answer is an empty first page.
+ */
+export function pagedAsBatch<T>(
+  result: PagedResult<T> | undefined,
+): BatchQueryResult<T> {
+  return {
+    _id: '',
+    page: result?.page ?? 1,
+    pageSize: result?.pageSize ?? 0,
+    totalItemCount: result?.totalCount ?? 0,
+    pageCount: result?.totalPages ?? 0,
+    items: toItems<T>(result),
+  };
 }
 
 /** District filter value (and `?district=none`) for companies in no district. */
