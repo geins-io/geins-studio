@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type {
-  CustomerCompanySummary,
+  CustomerCompanyOption,
   SalesDistrictPlacedAccount,
 } from '#shared/types';
+import { matchesCompanySearch } from '#shared/utils/company-options';
 import { entityEditUrl, entityListUrl } from '#shared/utils/entities';
 import {
   districtCompanyMoves,
@@ -18,8 +19,8 @@ import {
  */
 const props = defineProps<{
   districtId: string;
-  /** Every company, with its current district. */
-  companies: CustomerCompanySummary[];
+  /** Every company, with its current district (`useCompanyOptions`). */
+  companies: CustomerCompanyOption[];
   /** The district's saved companies. */
   placed: SalesDistrictPlacedAccount[];
   /** A read-only district: nothing can be added or removed. */
@@ -71,15 +72,9 @@ const rows = computed(() =>
     };
   }),
 );
-const filteredRows = computed(() => {
-  const term = search.value.trim().toLowerCase();
-  if (!term) return rows.value;
-  return rows.value.filter((row) =>
-    [row.name, row.externalId].some((text) =>
-      text.toLowerCase().includes(term),
-    ),
-  );
-});
+const filteredRows = computed(() =>
+  rows.value.filter((row) => matchesCompanySearch(row, search.value)),
+);
 const visibleRows = computed(() => filteredRows.value.slice(0, shown.value));
 
 const moving = computed(() =>
@@ -185,27 +180,15 @@ const leavesDescription = computed(() =>
             {{ $t('retry') }}
           </ButtonIcon>
         </div>
-        <SelectorQuickAdd
+        <CompanyQuickAdd
           v-else
           class="mt-4"
-          :entities="companies"
+          :companies="companies"
           :selection="picked"
-          entity-key="company"
-          :show-image="false"
           data-test="district-company-quick-add"
           @add="add"
           @remove="remove"
-        >
-          <template #meta="{ entity }">
-            <template v-if="entity.externalId">
-              {{ entity.externalId }} ·
-            </template>
-            {{
-              entity.salesDistrictName ||
-              $t('no_entity', { entityKey: 'district' })
-            }}
-          </template>
-        </SelectorQuickAdd>
+        />
       </template>
 
       <Feedback

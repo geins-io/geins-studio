@@ -5,7 +5,6 @@ import * as z from 'zod';
 import type {
   BulkAction,
   ChangelogEntry,
-  CustomerCompanySummary,
   SalesDistrictHolders,
   SalesDistrictPlacedAccount,
   SalesDistrictSummary,
@@ -42,8 +41,16 @@ const emit = defineEmits<{
 const { t } = useI18n();
 const { toast } = useToast();
 const { customerApi, changelogApi } = useGeinsRepository();
-const { fetchHolders, fetchPlacedCompanies, fetchCompanies } =
-  useSalesDistricts();
+const { fetchHolders, fetchPlacedCompanies } = useSalesDistricts();
+// The quick add's companies: loaded apart from the placed list, which
+// shouldn't wait on (or fail with) the much bigger load.
+const {
+  options: companies,
+  loading: candidatesLoading,
+  error: candidatesError,
+  load: loadCandidates,
+  clear: clearCandidates,
+} = useCompanyOptions();
 const { run: runBulk } = useBulkRunner();
 const { geinsLogError } = useGeinsLog('components/district/DistrictPanel');
 const {
@@ -77,12 +84,9 @@ const { isDirty: formDirty, captureBaseline } = usePanelDirty(
 );
 
 const placed = ref<SalesDistrictPlacedAccount[]>([]);
-const companies = ref<CustomerCompanySummary[]>([]);
 const pickedIds = ref<string[]>([]);
 const companiesLoading = ref(false);
 const companiesError = ref(false);
-const candidatesLoading = ref(false);
-const candidatesError = ref(false);
 const companiesDiff = computed(() =>
   diffDistrictCompanies(
     placed.value.map((company) => company._id),
@@ -112,7 +116,6 @@ const changelogError = ref(false);
 // Drop answers to a district the panel has since moved on from.
 let holdersRequestId = 0;
 let companiesRequestId = 0;
-let candidatesRequestId = 0;
 let changelogRequestId = 0;
 
 // The prop keeps the name the panel opened with, even after a rename here.
@@ -140,24 +143,6 @@ async function loadCompanies(
     companiesError.value = true;
   } finally {
     if (id === companiesRequestId) companiesLoading.value = false;
-  }
-}
-
-// Every company in the account, for the quick add — apart from the placed
-// list, which shouldn't wait on (or fail with) the much bigger load.
-async function loadCandidates() {
-  const id = ++candidatesRequestId;
-  candidatesLoading.value = true;
-  candidatesError.value = false;
-  try {
-    const result = await fetchCompanies();
-    if (id === candidatesRequestId) companies.value = result;
-  } catch (error) {
-    if (id !== candidatesRequestId) return;
-    geinsLogError('fetching companies failed', error);
-    candidatesError.value = true;
-  } finally {
-    if (id === candidatesRequestId) candidatesLoading.value = false;
   }
 }
 
@@ -212,7 +197,7 @@ watch(
     savedName = props.district?.name ?? '';
     holders.value = undefined;
     placed.value = [];
-    companies.value = [];
+    clearCandidates();
     pickedIds.value = [];
     changelogEntries.value = [];
     if (props.district) {
