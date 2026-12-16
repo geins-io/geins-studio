@@ -811,6 +811,7 @@
     "type_internal_description": "Ditt eget säljteam. Dess säljare är personer i din organisation.",
     "type_external_description": "En partner som säljer åt dig, med egna säljare.",
     "type_locked": "Typen väljs när organisationen skapas och kan inte ändras.",
+    "type_locked_default": "Det är teamet du började med, så dess typ kan inte ändras.",
     "create_description": "Ett eget säljteam, eller en partner som säljer åt dig.",
     "new_for_company": "Skapa säljorganisation för detta företag",
     "linked_company": "Kopplat företag",
