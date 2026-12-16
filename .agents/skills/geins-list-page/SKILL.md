@@ -215,6 +215,8 @@ interface Tooltip {
 }
 ```
 
+When the API gives the count and the names come from another read, pass `count` too: if the names failed to load (`items: undefined`) or don't add up to it, the cell shows the API's count without a hover rather than a wrong number or "No …". Load such names in the same `useAsyncData` as the rows, once per page (group them in the browser, never one call per row), and give the column a `sortingFn` on the numeric count — a `Tooltip` object doesn't sort. Ref: `app/pages/customers/sales-organisations/index.vue`.
+
 Set `columnTypes: { fieldName: 'tooltip' }` in column options to render `TableCellTooltip`.
 
 ## Column types reference
