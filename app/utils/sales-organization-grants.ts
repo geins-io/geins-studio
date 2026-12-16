@@ -1,0 +1,108 @@
+import type {
+  CustomerCompanySummary,
+  SalesGrant,
+  SalesOrganizationGrantIds,
+} from '#shared/types';
+
+type GrantCompany = Pick<
+  CustomerCompanySummary,
+  '_id' | 'salesDistrictId' | 'active'
+>;
+
+export function salesGrantIds(grants?: SalesGrant[]): string[] {
+  return (grants ?? []).map((grant) => grant._id);
+}
+
+function sameIds(a: string[], b: string[]): boolean {
+  const set = new Set(a);
+  return set.size === new Set(b).size && b.every((id) => set.has(id));
+}
+
+/**
+ * The lists to `PUT`: each replaces the whole stored list, so only a list
+ * whose ids changed goes, order ignored.
+ */
+export function salesOrganizationGrantSavePlan(
+  saved: SalesOrganizationGrantIds,
+  draft: SalesOrganizationGrantIds,
+): Partial<SalesOrganizationGrantIds> {
+  return {
+    ...(!sameIds(saved.districtIds, draft.districtIds) && {
+      districtIds: [...draft.districtIds],
+    }),
+    ...(!sameIds(saved.accountIds, draft.accountIds) && {
+      accountIds: [...draft.accountIds],
+    }),
+  };
+}
+
+/** What the draft adds to the saved grants; removals don't count. */
+export function addedSalesOrganizationGrants(
+  saved: SalesOrganizationGrantIds,
+  draft: SalesOrganizationGrantIds,
+): SalesOrganizationGrantIds {
+  return {
+    districtIds: draft.districtIds.filter(
+      (id) => !saved.districtIds.includes(id),
+    ),
+    accountIds: draft.accountIds.filter((id) => !saved.accountIds.includes(id)),
+  };
+}
+
+export function isCoveredCompany(
+  company: Pick<CustomerCompanySummary, 'salesDistrictId'> | undefined,
+  districtIds: string[],
+): boolean {
+  return (
+    !!company?.salesDistrictId && districtIds.includes(company.salesDistrictId)
+  );
+}
+
+/**
+ * The companies left once `districtIds` are granted: one a granted district
+ * already gives is dropped. A company whose row isn't loaded is kept.
+ */
+export function dropCoveredCompanies(
+  accountIds: string[],
+  districtIds: string[],
+  companies: Pick<CustomerCompanySummary, '_id' | 'salesDistrictId'>[],
+): string[] {
+  const byId = new Map(companies.map((company) => [company._id, company]));
+  return accountIds.filter(
+    (id) => !isCoveredCompany(byId.get(id), districtIds),
+  );
+}
+
+/**
+ * The active companies the grants reach, each once: the ones in the granted
+ * districts plus the ones granted directly. Like the API's reach, which
+ * leaves out inactive companies, but counted from the loaded rows, so it
+ * follows unsaved picks.
+ */
+export function grantedCompanyCount(
+  grants: SalesOrganizationGrantIds,
+  companies: GrantCompany[],
+): number {
+  const direct = new Set(grants.accountIds);
+  return companies.filter(
+    (company) =>
+      company.active &&
+      (direct.has(company._id) ||
+        isCoveredCompany(company, grants.districtIds)),
+  ).length;
+}
+
+/** Active companies per district id. */
+export function districtCompanyCounts(
+  companies: GrantCompany[],
+): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const company of companies) {
+    if (!company.active || !company.salesDistrictId) continue;
+    counts.set(
+      company.salesDistrictId,
+      (counts.get(company.salesDistrictId) ?? 0) + 1,
+    );
+  }
+  return counts;
+}

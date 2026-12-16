@@ -31,6 +31,12 @@ export interface SalesGrantBase {
 }
 export type SalesGrant = ResponseEntity<SalesGrantBase>;
 
+/** The districts and companies granted, by id: what the replace-all `PUT`s send. */
+export interface SalesOrganizationGrantIds {
+  districtIds: string[];
+  accountIds: string[];
+}
+
 export interface SalesOrganizationBase {
   name: string;
   type: SalesOrganizationType;

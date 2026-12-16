@@ -880,7 +880,18 @@
     "invite_rep_activation_unsaved": "Bara en aktiv säljare kan få en. Spara först för att slå på säljaren.",
     "invite_organization_inactive": "{name} är inaktiv, så dess säljare kan inte få en.",
     "invite_needed": "1 ny säljare behöver en inbjudan för att välja ett lösenord till butiken. | {count} nya säljare behöver en inbjudan för att välja ett lösenord till butiken.",
-    "invite_show_them": "Visa dem"
+    "invite_show_them": "Visa dem",
+    "grants_title": "Företag de säljer till",
+    "grants_description": "Företagen som säljarna i {name} kan sälja till. Välj hela distrikt, enskilda företag eller båda. Varje säljare kan också få egna företag.",
+    "grants_empty": "Inga distrikt eller företag valda än.",
+    "grants_total": "{count} företag totalt | {count} företag totalt",
+    "through_district_name": "Via {district}",
+    "only_no_district": "Bara företag utan distrikt",
+    "internal_grant_title": "Ge detta till hela säljteamet?",
+    "internal_grant_description": "{name} är ditt interna säljteam, så alla i det får det du lägger till här.",
+    "internal_grant_count": "1 ny tilldelning | {count} nya tilldelningar",
+    "internal_grant_reach": "När du sparar kan alla säljare i {name} agera för {list}, det är {count} säljare i dag och alla du lägger till senare. | När du sparar kan alla säljare i {name} agera för {list}, det är {count} säljare i dag och alla du lägger till senare.",
+    "internal_grant_reach_no_reps": "När du sparar kan alla säljare i {name} agera för {list}."
   },
   "districts": {
     "list_description": "Gruppera dina företag så som ni säljer. Ett företag ligger i högst ett distrikt, och en säljare med ett distrikt kan agera för alla företag i det.",

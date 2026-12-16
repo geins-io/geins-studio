@@ -880,7 +880,18 @@
     "invite_rep_activation_unsaved": "Only an active sales rep can get one. Save first to switch the rep on.",
     "invite_organization_inactive": "{name} is inactive, so its sales reps can't get one.",
     "invite_needed": "1 new sales rep needs an invite to set a storefront password. | {count} new sales reps need an invite to set a storefront password.",
-    "invite_show_them": "Show them"
+    "invite_show_them": "Show them",
+    "grants_title": "Companies they sell to",
+    "grants_description": "The companies the sales reps in {name} can sell to. Choose whole districts, single companies, or both. Each rep can also get companies of their own.",
+    "grants_empty": "No districts or companies selected yet.",
+    "grants_total": "{count} company in total | {count} companies in total",
+    "through_district_name": "Through {district}",
+    "only_no_district": "Only companies in no district",
+    "internal_grant_title": "Give this to your whole sales team?",
+    "internal_grant_description": "{name} is your internal sales team, so everyone in it gets what you add here.",
+    "internal_grant_count": "1 new grant | {count} new grants",
+    "internal_grant_reach": "Saving lets every sales rep in {name} act for {list}, that's {count} sales rep today and anyone you add later. | Saving lets every sales rep in {name} act for {list}, that's {count} sales reps today and anyone you add later.",
+    "internal_grant_reach_no_reps": "Saving lets every sales rep in {name} act for {list}."
   },
   "districts": {
     "list_description": "Group your companies the way you sell. A company is in at most one district, and a sales rep with a district can act for every company in it.",
