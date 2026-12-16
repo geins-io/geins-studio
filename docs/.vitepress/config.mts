@@ -206,6 +206,10 @@ export default defineConfig({
                 link: '/composables/useCompanySalesFilters.md',
               },
               {
+                text: 'useCompanyOptions',
+                link: '/composables/useCompanyOptions.md',
+              },
+              {
                 text: 'useSalesOrganizationReps',
                 link: '/composables/useSalesOrganizationReps.md',
               },
@@ -982,6 +986,10 @@ export default defineConfig({
               {
                 text: 'CompanyBulkDistrict',
                 link: '/components/company/CompanyBulkDistrict.md',
+              },
+              {
+                text: 'CompanyQuickAdd',
+                link: '/components/company/CompanyQuickAdd.md',
               },
             ],
           },

@@ -1,5 +1,4 @@
 import type {
-  CustomerCompanySummary,
   SalesDistrictHolders,
   SalesDistrictPlacedAccount,
   SalesDistrictSummary,
@@ -21,8 +20,6 @@ export interface UseSalesDistrictsReturnType {
   fetchPlacedCompanies: (
     districtId: string,
   ) => Promise<SalesDistrictPlacedAccount[]>;
-  /** Every company with its current district, across all pages. */
-  fetchCompanies: () => Promise<CustomerCompanySummary[]>;
 }
 
 /**
@@ -51,14 +48,6 @@ export function useSalesDistricts(): UseSalesDistrictsReturnType {
         ),
     );
 
-  const fetchCompanies = () =>
-    fetchAllPages<CustomerCompanySummary>((page) =>
-      customerApi.company.query(
-        { page, pageSize: MAX_PAGE_SIZE },
-        { suppressErrorToast: true },
-      ),
-    );
-
   async function fetchHolders(
     districtId: string,
   ): Promise<SalesDistrictHolders> {
@@ -80,5 +69,5 @@ export function useSalesDistricts(): UseSalesDistrictsReturnType {
     };
   }
 
-  return { fetchDistricts, fetchHolders, fetchPlacedCompanies, fetchCompanies };
+  return { fetchDistricts, fetchHolders, fetchPlacedCompanies };
 }

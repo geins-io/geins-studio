@@ -900,6 +900,7 @@
     "held_by": "Innehas av",
     "held_by_description": "Säljorganisationer och säljare som kan agera för alla företag i det här distriktet. Ges på organisationen eller på säljaren.",
     "no_holders": "Ingen säljorganisation eller säljare har det här distriktet än.",
+    "changelog_description": "Ändringar i distriktet, även företag som lagts till eller flyttats ut.",
     "read_only_title": "Skrivskyddat distrikt",
     "read_only_description": "Hanteras i {source}, så det kan inte byta namn, tas bort eller få andra företag här.",
     "read_only_tooltip": "Hanteras i {source}",
