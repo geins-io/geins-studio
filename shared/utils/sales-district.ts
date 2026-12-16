@@ -1,4 +1,5 @@
 import type {
+  BatchQueryResult,
   PagedResult,
   SalesDistrictHolders,
   SalesDistrictSummary,
@@ -59,6 +60,23 @@ export function toItems<T>(value: unknown): T[] {
     return (value as { items: T[] }).items;
   }
   return [];
+}
+
+/**
+ * A wholesale page as `useListQuery` reads it. The wholesale queries have no
+ * batch, so `_id` is empty and every page is read afresh.
+ */
+export function pagedToBatchResult<T>(
+  result: PagedResult<T>,
+): BatchQueryResult<T> {
+  return {
+    _id: '',
+    page: result.page,
+    pageSize: result.pageSize,
+    totalItemCount: result.totalCount,
+    pageCount: result.totalPages,
+    items: toItems<T>(result),
+  };
 }
 
 /** The API's largest page for the wholesale `…/query` endpoints. */

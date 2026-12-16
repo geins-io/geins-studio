@@ -32,6 +32,12 @@ export interface SalesGrantBase {
 }
 export type SalesGrant = ResponseEntity<SalesGrantBase>;
 
+/** The districts and companies granted, by id: what the replace-all `PUT`s send. */
+export interface SalesOrganizationGrantIds {
+  districtIds: string[];
+  accountIds: string[];
+}
+
 export interface SalesOrganizationBase {
   name: string;
   type: SalesOrganizationType;
@@ -116,6 +122,9 @@ export interface SalesOrganizationAccount extends EntityBase {
   salesDistrictName?: string;
   access: string;
 }
+
+/** Why the organisation's "Can act for" list is empty before it's read. */
+export type SalesOrganizationReachEmptyReason = 'inactive' | 'no_grants';
 
 export interface SalesOrganizationAccountQuery {
   search?: string;

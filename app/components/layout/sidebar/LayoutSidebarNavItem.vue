@@ -8,6 +8,8 @@ import {
   LucidePackage,
   LucideImport,
   LucideCopyCheck,
+  LucideMap,
+  LucideBuilding2,
 } from '#components';
 
 const props = withDefaults(
@@ -34,6 +36,10 @@ const icon = computed(() => {
       return LucidePackage;
     case 'import':
       return LucideImport;
+    case 'district':
+      return LucideMap;
+    case 'company':
+      return LucideBuilding2;
     default:
       return LucideCopyCheck;
   }

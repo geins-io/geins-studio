@@ -3,6 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 import type { PagedResult, SalesOrganization, SalesRep } from '#shared/types';
 import {
   fetchAllPages,
+  pagedToBatchResult,
   formatSalesSource,
   getDistrictDeleteBlock,
   organizationsHoldingDistrict,
@@ -119,6 +120,28 @@ describe('toItems', () => {
   it('falls back to an empty list', () => {
     expect(toItems(null)).toEqual([]);
     expect(toItems({ items: 'x' })).toEqual([]);
+  });
+});
+
+describe('pagedToBatchResult', () => {
+  it('maps the wholesale page to the list query shape, with no batch', () => {
+    const page: PagedResult<{ _id: string }> = {
+      items: [{ _id: 'a1' }],
+      page: 2,
+      pageSize: 30,
+      totalCount: 31,
+      totalPages: 2,
+      hasNextPage: false,
+      hasPreviousPage: true,
+    };
+    expect(pagedToBatchResult(page)).toEqual({
+      _id: '',
+      page: 2,
+      pageSize: 30,
+      totalItemCount: 31,
+      pageCount: 2,
+      items: [{ _id: 'a1' }],
+    });
   });
 });
 
