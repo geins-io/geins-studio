@@ -193,7 +193,7 @@ const applyBrowse = (selection: SalesOrganizationGrantIds) => {
       class="text-muted-foreground mt-2 text-sm"
       data-test="grants-total"
     >
-      {{ $t('sales_organisations.grants_total', { count: total }, total) }}
+      {{ $t('rows_total', { total, entityKey: 'company' }, total) }}
     </p>
 
     <SalesOrganizationGrantPanel

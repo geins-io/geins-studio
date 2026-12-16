@@ -885,7 +885,6 @@
     "grants_title": "Companies they sell to",
     "grants_description": "The companies the sales reps in {name} can sell to. Choose whole districts, single companies, or both. Each rep can also get companies of their own.",
     "grants_empty": "No districts or companies selected yet.",
-    "grants_total": "{count} company in total | {count} companies in total",
     "through_district_name": "Through {district}",
     "only_no_district": "Only companies in no district",
     "internal_grant_title": "Give this to your whole sales team?",

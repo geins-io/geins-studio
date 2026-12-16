@@ -31,9 +31,7 @@ const { t } = useI18n();
 const { getBasicHeaderStyle, getBasicCellStyle } = useColumns<GrantRow>();
 
 type GrantOption = 'district' | 'company';
-interface GrantRow {
-  _id: string;
-  name: string;
+interface GrantRow extends Pick<EntityBaseWithName, '_id' | 'name'> {
   /** Companies: the district's name, or why it's locked. Districts: the company count. */
   detail: string;
   /** Set when a picked district already gives this company. */
@@ -86,12 +84,12 @@ const companyRows = computed<GrantRow[]>(() =>
     search: search.value,
     inNoSalesDistrict: noDistrictOnly.value,
   }).map((company) => {
-    const lockedBy = isCoveredCompany(company, draft.value.districtIds)
-      ? districtName(company.salesDistrictId)
-      : undefined;
     const name = company.salesDistrictId
       ? company.salesDistrictName || districtName(company.salesDistrictId)
       : '';
+    const lockedBy = isCoveredCompany(company, draft.value.districtIds)
+      ? name
+      : undefined;
     return {
       _id: company._id,
       name: company.name,

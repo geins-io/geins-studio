@@ -885,7 +885,6 @@
     "grants_title": "Företag de säljer till",
     "grants_description": "Företagen som säljarna i {name} kan sälja till. Välj hela distrikt, enskilda företag eller båda. Varje säljare kan också få egna företag.",
     "grants_empty": "Inga distrikt eller företag valda än.",
-    "grants_total": "{count} företag totalt | {count} företag totalt",
     "through_district_name": "Via {district}",
     "only_no_district": "Bara företag utan distrikt",
     "internal_grant_title": "Ge detta till hela säljteamet?",
