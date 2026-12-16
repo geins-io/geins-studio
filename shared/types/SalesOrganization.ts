@@ -3,6 +3,7 @@ import type {
   UpdateEntity,
   ResponseEntity,
   EntityBase,
+  Tooltip,
 } from './index';
 
 /**
@@ -89,6 +90,12 @@ export interface SalesOrganizationList extends Omit<
 > {
   /** The linked company's name, or a dash. */
   linkedCompany: string;
+  /** `salesRepCount`, with the reps' names on hover. */
+  salesReps: Tooltip;
+  /** `districtCount`, with the granted districts' names on hover. */
+  districts: Tooltip;
+  /** `accountCount`, with the granted companies' names on hover. */
+  companies: Tooltip;
 }
 
 export interface SalesOrganizationListFilters {
