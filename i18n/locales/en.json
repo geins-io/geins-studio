@@ -811,6 +811,7 @@
     "type_internal_description": "Your own sales team. Its reps are people in your organisation.",
     "type_external_description": "A partner that sells for you, with sales reps of its own.",
     "type_locked": "The type is set when the organisation is created and can't be changed.",
+    "type_locked_default": "It's the team you started with, so its type can't be changed.",
     "create_description": "A sales team of your own, or a partner that sells for you.",
     "new_for_company": "New sales organisation for this company",
     "linked_company": "Linked company",
