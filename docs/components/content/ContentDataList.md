@@ -1,10 +1,11 @@
 # `ContentDataList`
 
-Renders a labeled separator followed by a key/value list, with support for plain text, copy-to-clipboard, tooltip, and link display types.
+Renders a labeled separator followed by a key/value list, with support for plain text, copy-to-clipboard, tooltip, link and badge display types.
 
 ## Features
 
-- Each `DataItem` can render as plain text, a copyable badge, a tooltip, or a `NuxtLink`
+- Each `DataItem` can render as plain text, a copyable badge, a tooltip, a `NuxtLink`, or a `Badge`
+- A `Badge` row takes its tone from `variant` (default `neutral`) and, with `tooltip`, explains itself on hover (focusable, so keyboards reach it too)
 - External links automatically include `rel="noopener noreferrer"` and a `LucideExternalLink` indicator
 - Uses `v-auto-animate` for smooth item additions/removals
 - Optional section `label` passed to the `Separator` component
@@ -39,6 +40,20 @@ const items: DataItem[] = [
 </template>
 ```
 
+### Badge row
+
+```ts
+const items: DataItem[] = [
+  {
+    label: 'Type',
+    value: 'Internal',
+    displayType: DataItemDisplayType.Badge,
+    variant: 'info',
+    tooltip: 'Your own sales team. Its reps are people in your organisation.',
+  },
+];
+```
+
 ## Props
 
 ### `dataList`
@@ -65,11 +80,25 @@ label?: string
 
 ```ts
 enum DataItemDisplayType {
-  Text = 'text',
+  String = 'string',
   Copy = 'copy',
   Link = 'link',
   Array = 'array',
+  Badge = 'badge',
 }
+
+// Badge tones; each is a `Badge` variant.
+type DataItemBadgeVariant =
+  | 'neutral'
+  | 'info'
+  | 'success'
+  | 'warning'
+  | 'danger'
+  | 'purple'
+  | 'teal'
+  | 'indigo'
+  | 'pink'
+  | 'slate';
 
 interface DataItem {
   label: string;
@@ -79,6 +108,8 @@ interface DataItem {
   href?: string;
   target?: '_blank' | '_self';
   entityKey?: string; // used with Array type for pluralization
+  variant?: DataItemBadgeVariant; // Badge rows, default 'neutral'
+  tooltip?: string; // Badge rows, shown on hover
 }
 ```
 
@@ -86,4 +117,5 @@ interface DataItem {
 
 - [`ContentTextCopy`](/components/content/text/ContentTextCopy)
 - [`ContentTextTooltip`](/components/content/text/ContentTextTooltip)
+- shadcn-vue `Badge` and `Tooltip`
 - shadcn-vue [`Separator`](/components/shadcn-vue)

@@ -46,7 +46,21 @@ export const enum DataItemDisplayType {
   Array = 'array',
   Copy = 'copy',
   Link = 'link',
+  Badge = 'badge',
 }
+
+/** The badge tones a summary row can show; each is a `Badge` variant. */
+export type DataItemBadgeVariant =
+  | 'neutral'
+  | 'info'
+  | 'success'
+  | 'warning'
+  | 'danger'
+  | 'purple'
+  | 'teal'
+  | 'indigo'
+  | 'pink'
+  | 'slate';
 export interface EntityBase {
   _id: string;
   _type: string;
@@ -85,6 +99,10 @@ export interface DataItem {
   entityKey?: string;
   href?: string;
   target?: string;
+  /** The badge's tone, for `DataItemDisplayType.Badge`. Defaults to neutral. */
+  variant?: DataItemBadgeVariant;
+  /** Shown on hover of a `DataItemDisplayType.Badge` row. */
+  tooltip?: string;
 }
 export interface PlainDataItem {
   label: string;

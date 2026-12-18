@@ -888,6 +888,29 @@ const grantItem = (
   };
 };
 
+// The saved reps' names on hover; the count alone while they load or failed.
+const salesRepItem = (): DataItem => {
+  const label = t('sales_rep', 2);
+  const count = { label, value: countOrNone(salesRepCount.value) };
+  if (salesReps.error.value) return count;
+  const names = salesReps.entries.value.flatMap((entry) =>
+    entry.saved ? [entry.saved.displayName || entry.saved._id] : [],
+  );
+  // Names already shown stay through a reload after Save.
+  if (!names.length) {
+    return salesReps.loading.value || salesRepCount.value === null
+      ? count
+      : { label, value: t('none') };
+  }
+  return {
+    label,
+    value: names,
+    displayValue: names.join(', '),
+    displayType: DataItemDisplayType.Array,
+    entityKey: 'sales_rep',
+  };
+};
+
 const summary = computed<DataItem[]>(() => {
   const data = entityData.value;
   const list: DataItem[] = [];
@@ -905,9 +928,20 @@ const summary = computed<DataItem[]>(() => {
   }
 
   if (currentType.value) {
+    const type = currentType.value;
+    // After create the body has no type field, so the tooltip says why.
+    const locked = isDefault.value
+      ? t('sales_organisations.type_locked_default')
+      : t('sales_organisations.type_locked');
     list.push({
       label: t('type'),
-      value: t(`sales_organisations.type_${currentType.value}`),
+      value: t(`sales_organisations.type_${type}`),
+      displayType: DataItemDisplayType.Badge,
+      variant: SALES_ORGANIZATION_TYPE_VARIANTS[type],
+      tooltip: [
+        t(`sales_organisations.type_${type}_description`),
+        ...(createMode.value ? [] : [locked]),
+      ].join(' '),
     });
   }
 
@@ -919,7 +953,7 @@ const summary = computed<DataItem[]>(() => {
       });
     }
     list.push(
-      { label: t('sales_rep', 2), value: countOrNone(salesRepCount.value) },
+      salesRepItem(),
       grantItem(
         t('district', 2),
         organization.value?.districts,
@@ -1160,52 +1194,24 @@ if (!createMode.value) {
                     </FormItem>
                   </FormField>
                 </FormGrid>
-                <FormGrid design="1">
-                  <FormField v-slot="{ componentField }" name="default.type">
+                <FormGrid v-if="createMode" design="1">
+                  <FormField
+                    v-slot="{ componentField }"
+                    name="default.type"
+                    keep-value
+                  >
                     <FormItem>
                       <FormLabel>{{ $t('type') }}</FormLabel>
                       <FormControl>
                         <FormInputRadioCards
-                          v-if="createMode"
                           :options="typeOptions"
                           :model-value="componentField.modelValue"
                           @update:model-value="
                             componentField['onUpdate:modelValue']
                           "
                         />
-                        <div
-                          v-else
-                          class="flex items-start gap-3 rounded-lg border px-4 py-3"
-                        >
-                          <LucideLock
-                            class="text-muted-foreground mt-0.5 size-4 shrink-0"
-                          />
-                          <div>
-                            <p class="text-sm font-medium">
-                              {{
-                                $t(
-                                  `sales_organisations.type_${componentField.modelValue}`,
-                                )
-                              }}
-                            </p>
-                            <p class="text-muted-foreground mt-2 text-sm">
-                              {{
-                                $t(
-                                  `sales_organisations.type_${componentField.modelValue}_description`,
-                                )
-                              }}
-                              {{
-                                isDefault
-                                  ? $t(
-                                      'sales_organisations.type_locked_default',
-                                    )
-                                  : $t('sales_organisations.type_locked')
-                              }}
-                            </p>
-                          </div>
-                        </div>
                       </FormControl>
-                      <FormDescription v-if="createMode">
+                      <FormDescription>
                         {{ $t('form.cannot_be_changed') }}
                       </FormDescription>
                       <FormMessage />

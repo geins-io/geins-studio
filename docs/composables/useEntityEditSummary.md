@@ -178,6 +178,8 @@ enum DataItemDisplayType {
   String = 'string',
   Array = 'array',
   Copy = 'copy',
+  Link = 'link',
+  Badge = 'badge',
 }
 
 interface DataItem {
@@ -193,5 +195,11 @@ interface DataItem {
   displayValue?: string;
   displayType?: DataItemDisplayType;
   entityKey?: string;
+  href?: string;
+  target?: string;
+  variant?: DataItemBadgeVariant; // Badge rows
+  tooltip?: string; // Badge rows
 }
 ```
+
+See [`ContentDataList`](/components/content/ContentDataList) for how each display type renders.
