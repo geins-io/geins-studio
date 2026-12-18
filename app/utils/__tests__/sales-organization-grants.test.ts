@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addedSalesOrganizationGrants,
+  coveredCompanies,
   districtCompanyCounts,
   dropCoveredCompanies,
   grantedCompanyCount,
@@ -62,6 +63,60 @@ describe('addedSalesOrganizationGrants', () => {
         { districtIds: [], accountIds: [] },
       ),
     ).toEqual({ districtIds: [], accountIds: [] });
+  });
+});
+
+describe('coveredCompanies', () => {
+  const companies = [
+    company('a1', 'd1'),
+    company('a2', 'd2'),
+    company('a3'),
+    company('a4', 'd1'),
+    company('a5', 'd3'),
+  ];
+
+  it('names the companies a picked district gives and that district', () => {
+    expect(
+      coveredCompanies(['a1', 'a2', 'a3', 'a4'], ['d1'], companies),
+    ).toEqual({ districtIds: ['d1'], accountIds: ['a1', 'a4'] });
+  });
+
+  it('lists each covering district once, in the order picked', () => {
+    expect(
+      coveredCompanies(
+        ['a4', 'a2', 'a1', 'a5'],
+        ['d3', 'd2', 'd1', 'd9'],
+        companies,
+      ),
+    ).toEqual({
+      districtIds: ['d3', 'd2', 'd1'],
+      accountIds: ['a4', 'a2', 'a1', 'a5'],
+    });
+  });
+
+  it('leaves out a picked district that covers none of the companies', () => {
+    expect(coveredCompanies(['a2'], ['d1', 'd2'], companies)).toEqual({
+      districtIds: ['d2'],
+      accountIds: ['a2'],
+    });
+  });
+
+  it('is empty when no picked company is in a picked district', () => {
+    expect(coveredCompanies(['a2', 'a3'], ['d1'], companies)).toEqual({
+      districtIds: [],
+      accountIds: [],
+    });
+    expect(coveredCompanies(['a1'], [], companies)).toEqual({
+      districtIds: [],
+      accountIds: [],
+    });
+  });
+
+  it('skips a company whose row is not loaded', () => {
+    expect(coveredCompanies(['a9', 'a1'], ['d1'], companies)).toEqual({
+      districtIds: ['d1'],
+      accountIds: ['a1'],
+    });
   });
 });
 

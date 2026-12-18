@@ -12,8 +12,8 @@ import { Checkbox } from '#components';
 /**
  * Browse for the organisation's grants: districts and single companies,
  * picked from tables. The picks are a draft until Save, which emits them;
- * the parent decides what to keep. A company a picked district already gives
- * shows checked and locked.
+ * the parent drops a company a picked district already gives. Such a company
+ * shows checked and locked, and a warning above Save says it goes.
  */
 const props = defineProps<{
   /** The grants on screen; the draft starts from them on every open. */
@@ -105,6 +105,31 @@ const companyRows = computed<GrantRow[]>(() =>
 const rows = computed(() =>
   current.value === 'district' ? districtRows.value : companyRows.value,
 );
+
+// The host drops these on Save; said here so it's read before saving.
+const droppedMessage = computed(() => {
+  const { districtIds, accountIds } = coveredCompanies(
+    draft.value.accountIds,
+    draft.value.districtIds,
+    props.companies,
+  );
+  const count = accountIds.length;
+  if (!count) return '';
+  if (districtIds.length > 1) {
+    return t('sales_organisations.grants_dropped_districts', { count });
+  }
+  const [district = ''] = districtIds;
+  // Like the company rows: the company's own district name first, as the
+  // district list may not be in.
+  const name =
+    props.companies.find((c) => c.salesDistrictId === district)
+      ?.salesDistrictName || districtName(district);
+  return t(
+    'sales_organisations.grants_dropped_district',
+    { count, district: name },
+    count,
+  );
+});
 const picked = computed(
   () =>
     new Set(
@@ -307,6 +332,7 @@ const save = () => {
               </Label>
             </div>
           </div>
+          <!-- 4rem shorter while the drop warning shows in the footer, so the body doesn't scroll. -->
           <TableView
             :key="current"
             :columns="columns"
@@ -315,12 +341,22 @@ const save = () => {
             :mode="TableMode.Simple"
             :pinned-state="{}"
             :filtered="filtered"
-            max-height="calc(100vh - 22rem)"
+            :max-height="
+              droppedMessage ? 'calc(100vh - 26rem)' : 'calc(100vh - 22rem)'
+            "
             @clear-filters="clearFilters"
           />
         </div>
       </SheetBody>
-      <SheetFooter>
+      <SheetFooter class="flex-wrap">
+        <Feedback
+          v-if="droppedMessage"
+          type="warning"
+          class="w-full"
+          data-test="grant-panel-dropped"
+        >
+          <template #title>{{ droppedMessage }}</template>
+        </Feedback>
         <SheetClose as-child>
           <Button variant="outline">{{ $t('cancel') }}</Button>
         </SheetClose>

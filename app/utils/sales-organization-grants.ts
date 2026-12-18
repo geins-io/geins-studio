@@ -60,6 +60,27 @@ export function isCoveredCompany(
 }
 
 /**
+ * The companies in `accountIds` that `districtIds` already give, and the
+ * districts that give them, in the order picked. A company whose row isn't
+ * loaded doesn't count.
+ */
+export function coveredCompanies(
+  accountIds: string[],
+  districtIds: string[],
+  companies: Pick<CustomerCompanySummary, '_id' | 'salesDistrictId'>[],
+): SalesOrganizationGrantIds {
+  const byId = new Map(companies.map((company) => [company._id, company]));
+  const covered = accountIds.filter((id) =>
+    isCoveredCompany(byId.get(id), districtIds),
+  );
+  const covering = new Set(covered.map((id) => byId.get(id)?.salesDistrictId));
+  return {
+    districtIds: districtIds.filter((id) => covering.has(id)),
+    accountIds: covered,
+  };
+}
+
+/**
  * The companies left once `districtIds` are granted: one a granted district
  * already gives is dropped. A company whose row isn't loaded is kept.
  */
@@ -68,10 +89,10 @@ export function dropCoveredCompanies(
   districtIds: string[],
   companies: Pick<CustomerCompanySummary, '_id' | 'salesDistrictId'>[],
 ): string[] {
-  const byId = new Map(companies.map((company) => [company._id, company]));
-  return accountIds.filter(
-    (id) => !isCoveredCompany(byId.get(id), districtIds),
+  const dropped = new Set(
+    coveredCompanies(accountIds, districtIds, companies).accountIds,
   );
+  return accountIds.filter((id) => !dropped.has(id));
 }
 
 /**

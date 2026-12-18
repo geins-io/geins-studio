@@ -39,39 +39,21 @@ const { customerApi } = useGeinsRepository();
 const { getColumns, orderAndFilterColumns, getBasicCellStyle } =
   useColumns<ReachRow>();
 
-const {
-  items,
-  total,
-  pending,
-  error,
-  searchInput,
-  search,
-  pagination,
-  refresh,
-} = useListQuery<SalesRepAccount, Record<string, never>>({
-  key: `sales-rep-reach-${useId()}`,
-  fetcher: async ({ page, pageSize, search }) => {
-    const id = props.saved?._id;
-    if (!id) return pagedToBatchResult<SalesRepAccount>(undefined);
-    return pagedToBatchResult(
-      await customerApi.salesRep
-        .id(id)
-        .accounts.query({ page, pageSize, ...(search && { search }) }),
-    );
-  },
-  defaults: { filters: {}, pageSize: PAGE_SIZES[0] },
-  pageSizes: PAGE_SIZES,
-});
-
-// The title counts every company, not only the ones a search finds.
-const reachCount = ref<number>();
-watch(
-  [total, pending],
-  ([count, busy]) => {
-    if (!busy && !error.value && !search.value) reachCount.value = count;
-  },
-  { immediate: true },
-);
+const { items, total, pending, error, searchInput, pagination, refresh } =
+  useListQuery<SalesRepAccount, Record<string, never>>({
+    key: `sales-rep-reach-${useId()}`,
+    fetcher: async ({ page, pageSize, search }) => {
+      const id = props.saved?._id;
+      if (!id) return pagedToBatchResult<SalesRepAccount>(undefined);
+      return pagedToBatchResult(
+        await customerApi.salesRep
+          .id(id)
+          .accounts.query({ page, pageSize, ...(search && { search }) }),
+      );
+    },
+    defaults: { filters: {}, pageSize: PAGE_SIZES[0] },
+    pageSizes: PAGE_SIZES,
+  });
 
 // A Save hands the rep and the organisation new objects; reload when what the
 // list follows changed.
@@ -140,12 +122,6 @@ const columns = computed<ColumnDef<ReachRow>[]>(() => {
   return cols;
 });
 
-const title = computed(() =>
-  reachCount.value === undefined
-    ? t('sales_organisations.reach_title')
-    : t('sales_organisations.reach_title_count', { count: reachCount.value }),
-);
-
 const emptyReason = computed(() => {
   switch (
     salesRepReachEmptyReason(props.saved, props.organization?.active !== false)
@@ -166,7 +142,7 @@ const emptyReason = computed(() => {
 
 <template>
   <ContentEditCard
-    :title="title"
+    :title="$t('sales_organisations.reach_title')"
     :description="$t('sales_organisations.rep_reach_description')"
   >
     <Feedback v-if="unsavedChanges" type="info" class="mb-4">
