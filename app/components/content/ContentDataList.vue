@@ -62,6 +62,33 @@ const _props = withDefaults(
             class="ml-0.5 inline-block size-3 align-baseline opacity-60"
           />
         </NuxtLink>
+        <TooltipProvider
+          v-else-if="
+            item.displayType === DataItemDisplayType.Badge && item.tooltip
+          "
+          :delay-duration="100"
+        >
+          <Tooltip>
+            <TooltipTrigger as-child>
+              <Badge
+                :variant="item.variant ?? 'neutral'"
+                tabindex="0"
+                class="cursor-default"
+              >
+                {{ item.displayValue || item.value }}
+              </Badge>
+            </TooltipTrigger>
+            <TooltipContent class="max-w-96">
+              {{ item.tooltip }}
+            </TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+        <Badge
+          v-else-if="item.displayType === DataItemDisplayType.Badge"
+          :variant="item.variant ?? 'neutral'"
+        >
+          {{ item.displayValue || item.value }}
+        </Badge>
         <span v-else>{{ item.value }}</span>
       </li>
     </ul>

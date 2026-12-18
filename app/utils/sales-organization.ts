@@ -1,9 +1,20 @@
 import type {
   CustomerCompany,
+  DataItemBadgeVariant,
   SalesOrganizationBase,
   SalesOrganizationDeleteCheck,
+  SalesOrganizationType,
   SalesOrganizationUpdate,
 } from '#shared/types';
+
+/** Each type's badge tone, on the list and in the summary alike. */
+export const SALES_ORGANIZATION_TYPE_VARIANTS: Record<
+  SalesOrganizationType,
+  DataItemBadgeVariant
+> = {
+  internal: 'info',
+  external: 'purple',
+};
 
 /**
  * Only sales reps keep an organisation from being deleted — the default and
