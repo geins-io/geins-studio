@@ -7,7 +7,7 @@
 - **Quick add** — [`CompanyQuickAdd`](/components/company/CompanyQuickAdd.md) over every company, leaving out the ones already picked and the ones a picked district gives (`isCoveredCompany`). A skeleton shows while the companies load.
 - **Tags** — the picked districts as "{name} ({n})", where n is the district's active companies, then "and also", then the picked companies. Each has a remove. With none: "No districts or companies selected yet."
 - **Total** — "{n} companies in total" under the box: active companies in the picked districts plus the picked ones, each once (`grantedCompanyCount`). It's counted from the loaded company rows, so it follows unsaved picks; the page summary's **Reaches** stays the saved figure.
-- **Browse** opens [`SalesOrganizationGrantPanel`](/components/sales-organization/SalesOrganizationGrantPanel.md). Its Save replaces the picks, dropping a company a picked district already gives (`dropCoveredCompanies`).
+- **Browse** opens [`SalesOrganizationGrantPanel`](/components/sales-organization/SalesOrganizationGrantPanel.md). Its Save replaces the picks, dropping a company a picked district already gives (`dropCoveredCompanies`); the panel warns about those above its Save (`coveredCompanies`). Keeping both would count the company twice, in the district and on its own.
 - A failed company load shows an inline error with **Retry** (`retry`), and Browse stays off until the companies are in.
 
 The picks are the page's draft ([`useSalesOrganizationGrants`](/composables/useSalesOrganizationGrants.md)): nothing is sent until the page's Save.

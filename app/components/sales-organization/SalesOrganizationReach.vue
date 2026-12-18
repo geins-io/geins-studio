@@ -6,15 +6,13 @@ import type { ColumnDef, Table } from '@tanstack/vue-table';
 import { LucideBuilding2, NuxtLink } from '#components';
 
 /**
- * "Can act for": every active company the organisation's own grants reach,
+ * "Covers": every active company the organisation's own grants reach,
  * as last saved, and how. Read-only and paged on the server: an organisation
  * can reach thousands. Each rep's own companies are on the rep's page.
  */
 const props = defineProps<{
   organizationId: string;
   organizationName: string;
-  /** The saved reach count, for the title; null while unknown. */
-  total: number | null;
   /** Saved state: the list follows the last save. */
   active: boolean;
   grantCount: number;
@@ -115,13 +113,6 @@ const columns: ColumnDef<SalesOrganizationAccount>[] = [
   },
 ];
 
-// A reason means none, whatever the API counts for an inactive one.
-const count = computed(() => (reason.value ? 0 : props.total));
-const title = computed(() =>
-  count.value === null
-    ? t('sales_organisations.reach_title')
-    : t('sales_organisations.reach_title_count', { count: count.value }),
-);
 const reasonDescription = computed(() =>
   reason.value === 'inactive'
     ? t('sales_organisations.reach_inactive', { name: props.organizationName })
@@ -132,7 +123,7 @@ const reasonDescription = computed(() =>
 <template>
   <ContentEditCard
     :create-mode="false"
-    :title="title"
+    :title="$t('sales_organisations.covers_title')"
     :description="
       $t('sales_organisations.reach_description', {
         name: props.organizationName,

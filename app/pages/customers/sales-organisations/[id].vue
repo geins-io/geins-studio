@@ -346,7 +346,7 @@ const fetchCounts = async () => {
   countsLoaded.value = true;
 };
 
-// "Can act for" follows the saved grants, so every save reads it again.
+// "Covers" follows the saved grants, so every save reads it again.
 const reachFetchKey = computed(
   () => `sales-organisation-${entityId.value}-reach`,
 );
@@ -1387,7 +1387,6 @@ if (!createMode.value) {
             <SalesOrganizationReach
               :organization-id="entityId"
               :organization-name="organization?.name ?? ''"
-              :total="reachCount"
               :active="organization?.active !== false"
               :grant-count="savedGrantCount"
               :unsaved-grants="grants.hasChanges.value"
