@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.9.2 - 2026-12-18
+
+### 🐛 Bug Fixes
+
+- Security — the build toolchain is updated to clear a critical advisory in Vite ([#592](https://github.com/geins-io/geins-studio/pull/592))
+
+### 🏡 Chore
+
+- Node pinned to 24.x, matching the Docker image and CI ([#592](https://github.com/geins-io/geins-studio/pull/592))
+
+### ❤️ Contributors
+
+- Patrik Nyfeldt ([@patrik-nyfeldt](https://github.com/patrik-nyfeldt))
+
 ## v0.9.1 - 2026-12-14
 
 ### 🐛 Bug Fixes
