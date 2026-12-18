@@ -1,6 +1,6 @@
 {
   "name": "geins-studio",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "author": "Geins",
   "private": true,
   "license": "MIT",
@@ -106,7 +106,7 @@
   },
   "packageManager": "pnpm@10.29.3",
   "engines": {
-    "node": ">=24.15.0"
+    "node": "^24.15.0"
   },
   "lint-staged": {
     "*.{js,mjs,cjs,ts,vue}": [
