@@ -107,6 +107,10 @@ export interface DataItem {
 export interface PlainDataItem {
   label: string;
   value: string;
+  /** Listed, but can't be picked (`FormInputSelectSearch`). */
+  disabled?: boolean;
+  /** Muted text at the end of the row, e.g. why it's disabled (`FormInputSelectSearch`). */
+  note?: string;
 }
 
 export interface NavigationItem {
