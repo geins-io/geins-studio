@@ -213,6 +213,39 @@ export function salesRepHasLogin(
   return draft.storefront || !!draft.apiUsername.trim();
 }
 
+/**
+ * The rep's name as edited, or `''`: the storefront login's, else the Studio
+ * user's (`studioUserName`). `displayName` is the API's answer to the same
+ * question, so it counts until another Studio user is picked.
+ */
+export function salesRepDraftName(
+  { saved, draft }: Pick<SalesRepEntry, 'saved' | 'draft'>,
+  studioUserName: string,
+): string {
+  const samePick = draft.apiUsername === (saved?.apiUsername ?? '');
+  return (
+    (draft.storefront && fullName(draft)) ||
+    (samePick && saved?.displayName) ||
+    studioUserName ||
+    saved?.displayName ||
+    ''
+  );
+}
+
+/**
+ * The rep's email as edited, or `''`: the storefront login's, else its Studio
+ * user's when that's in the list.
+ */
+export function salesRepEmail(
+  draft: Pick<SalesRepDraft, 'storefront' | 'email' | 'apiUsername'>,
+  studioUsers: User[],
+): string {
+  const email = draft.storefront ? draft.email.trim() : '';
+  if (email || !draft.apiUsername) return email;
+  const user = studioUsers.find((u) => u._id === draft.apiUsername);
+  return user?.email?.trim() ?? '';
+}
+
 export type SalesRepDraftIssue =
   | { path: 'firstName' | 'lastName'; code: 'required' }
   | { path: 'email'; code: 'required' | 'invalid' }

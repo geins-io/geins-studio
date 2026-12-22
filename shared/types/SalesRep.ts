@@ -167,11 +167,15 @@ export interface SalesRepRow {
   /** The entry key: the rep's id, or a draft key. */
   key: string;
   name: string;
+  /** Empty when it isn't known (`salesRepEmail`). */
+  email: string;
   /** The organisation's districts first, then the rep's own. */
   districts: { districtId: string; name: string; fromOrganization: boolean }[];
   active: boolean;
   /** Not saved yet. */
   draft: boolean;
-  /** Has a storefront login (a saved rep's user). */
+  /** Works in Studio: has a Studio user. */
+  studio: boolean;
+  /** Works in the storefront: has a storefront login, or gets one on create. */
   storefront: boolean;
 }
