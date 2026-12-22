@@ -725,9 +725,9 @@ const addNewSalesRep = () => {
   openSalesRep(salesReps.addDraft(external ? { storefront: true } : {}));
 };
 
-// A partner linked to a company can also take that company's people as reps,
-// so Add asks which. The form's link, not the saved one: Save stores the link
-// before it creates the reps (the API refuses another company's people).
+// Add asks which way in: a new person, someone at the linked company (partners
+// only) or a Studio user. The form's link, not the saved one: Save stores the
+// link before it creates the reps (the API refuses another company's people).
 const linkedCompanyId = computed(() =>
   isExternal.value ? (entityData.value?.accountId ?? '') : '',
 );
@@ -736,9 +736,11 @@ const takenSalesRepEmails = computed(() =>
 );
 const addSalesRepDialogOpen = ref(false);
 const addSalesRep = () => {
-  if (linkedCompanyId.value) addSalesRepDialogOpen.value = true;
-  else addNewSalesRep();
+  addSalesRepDialogOpen.value = true;
 };
+const studioUserPicks = computed(() =>
+  studioUsers.picksFor(salesReps.entries.value),
+);
 const confirmAddNewSalesRep = () => {
   addSalesRepDialogOpen.value = false;
   addNewSalesRep();
@@ -749,6 +751,12 @@ const addSalesRepsFromCompany = (people: SalesRepPerson[]) => {
     salesReps.addDraft(salesRepDraftFromPerson(person), {
       personEmail: person.email,
     });
+  }
+  addSalesRepDialogOpen.value = false;
+};
+const addSalesRepsFromStudio = (apiUsernames: string[]) => {
+  for (const apiUsername of apiUsernames) {
+    salesReps.addDraft(salesRepDraftFromStudioUser(apiUsername));
   }
   addSalesRepDialogOpen.value = false;
 };
@@ -1096,8 +1104,13 @@ if (!createMode.value) {
     :company-id="linkedCompanyId"
     :company-name="companyNames.get(linkedCompanyId) ?? linkedCompanyId"
     :taken-emails="takenSalesRepEmails"
+    :studio-users="studioUserPicks"
+    :studio-users-loading="studioUsers.loading.value"
+    :studio-users-error="studioUsers.error.value"
     @add-new="confirmAddNewSalesRep"
     @add-people="addSalesRepsFromCompany"
+    @add-studio-users="addSalesRepsFromStudio"
+    @load-studio-users="studioUsers.load()"
   />
   <SalesOrganizationDialogDeactivate
     v-model:open="deactivateDialogOpen"

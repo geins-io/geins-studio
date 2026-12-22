@@ -12,6 +12,7 @@ import type {
   SalesRepDraftDetails,
   SalesRepEntry,
   SalesRepPerson,
+  SalesRepPick,
   SalesRepUpdate,
   User,
 } from '#shared/types';
@@ -421,17 +422,44 @@ export function salesRepPeople(
   return people;
 }
 
-/** The people whose name or email contains `search`, case ignored. */
-export function filterSalesRepPeople(
-  people: SalesRepPerson[],
+/** The linked company's people as pick list rows, keyed by lowercase email. */
+export function salesRepPersonPicks(people: SalesRepPerson[]): SalesRepPick[] {
+  return people.map((person) => ({
+    key: person.email.toLowerCase(),
+    name: fullName(person),
+    email: person.email,
+    taken: person.taken,
+  }));
+}
+
+/**
+ * The Studio users Add sales rep offers, as pick list rows keyed by id:
+ * personal users only, marked `taken` when a rep has them
+ * (`salesRepTakenStudioUsers`).
+ */
+export function salesRepStudioPicks(
+  users: User[],
+  taken: Set<string>,
+): SalesRepPick[] {
+  return users
+    .filter((user) => user.apiUserType !== 'api')
+    .map((user) => ({
+      key: user._id,
+      name: fullName(user),
+      email: user.email?.trim() ?? '',
+      taken: taken.has(user._id),
+    }));
+}
+
+/** The rows whose name or email contains `search`, case ignored. */
+export function filterSalesRepPicks(
+  picks: SalesRepPick[],
   search: string,
-): SalesRepPerson[] {
+): SalesRepPick[] {
   const term = search.trim().toLowerCase();
-  if (!term) return people;
-  return people.filter((person) =>
-    [fullName(person), person.email].some((value) =>
-      value.toLowerCase().includes(term),
-    ),
+  if (!term) return picks;
+  return picks.filter((pick) =>
+    [pick.name, pick.email].some((value) => value.toLowerCase().includes(term)),
   );
 }
 
@@ -450,6 +478,13 @@ export function salesRepDraftFromPerson(
     lastName: person.lastName,
     phone: person.phone,
   };
+}
+
+/** A Studio user as a new rep's draft: works in Studio only, nothing typed. */
+export function salesRepDraftFromStudioUser(
+  apiUsername: string,
+): Partial<SalesRepDraft> {
+  return { storefront: false, apiUsername };
 }
 
 /**

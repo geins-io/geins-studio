@@ -1,4 +1,9 @@
-import type { PlainDataItem, SalesRepEntry, User } from '#shared/types';
+import type {
+  PlainDataItem,
+  SalesRepEntry,
+  SalesRepPick,
+  User,
+} from '#shared/types';
 import { toItems } from '#shared/utils/sales-district';
 
 export interface UseSalesRepStudioUsersOptions {
@@ -7,12 +12,16 @@ export interface UseSalesRepStudioUsersOptions {
 
 export interface UseSalesRepStudioUsersReturnType {
   users: Ref<User[]>;
+  loading: Ref<boolean>;
+  /** The last load failed, so the list or who's taken isn't known. */
+  error: Ref<boolean>;
   load: () => Promise<void>;
   nameOf: (apiUsername: string) => string;
   optionsFor: (
     entry: SalesRepEntry,
     entries: SalesRepEntry[],
   ) => PlainDataItem[];
+  picksFor: (entries: SalesRepEntry[]) => SalesRepPick[];
 }
 
 /**
@@ -31,6 +40,8 @@ export function useSalesRepStudioUsers({
   );
 
   const users = ref<User[]>([]);
+  const loading = ref(false);
+  const error = ref(false);
   const takenElsewhere = ref(new Set<string>());
 
   const fetchOtherReps = async () => {
@@ -39,10 +50,13 @@ export function useSalesRepStudioUsers({
     return reps.filter((rep) => rep.salesOrganizationId !== organizationId);
   };
 
-  // Loaded once, when a rep first opens; a failure lets the next open retry.
-  let loading: Promise<void> | undefined;
+  // Loaded once, when a rep first opens or Add sales rep offers the users; a
+  // failure lets the next call retry.
+  let request: Promise<void> | undefined;
   const load = () => {
-    loading ??= (async () => {
+    request ??= (async () => {
+      loading.value = true;
+      error.value = false;
       const [userList, otherReps] = await Promise.allSettled([
         userApi.list(),
         fetchOtherReps(),
@@ -51,7 +65,7 @@ export function useSalesRepStudioUsers({
         users.value = toItems<User>(userList.value);
       } else {
         geinsLogError('error loading Studio users:', userList.reason);
-        loading = undefined;
+        error.value = true;
       }
       if (otherReps.status === 'fulfilled') {
         takenElsewhere.value = new Set(
@@ -59,10 +73,12 @@ export function useSalesRepStudioUsers({
         );
       } else {
         geinsLogError('error loading sales reps:', otherReps.reason);
-        loading = undefined;
+        error.value = true;
       }
+      if (error.value) request = undefined;
+      loading.value = false;
     })();
-    return loading;
+    return request;
   };
 
   const nameOf = (apiUsername: string) => {
@@ -80,5 +96,11 @@ export function useSalesRepStudioUsers({
       t('sales_organisations.add_rep_taken'),
     );
 
-  return { users, load, nameOf, optionsFor };
+  const picksFor = (entries: SalesRepEntry[]) =>
+    salesRepStudioPicks(
+      users.value,
+      salesRepTakenStudioUsers(takenElsewhere.value, entries),
+    );
+
+  return { users, loading, error, load, nameOf, optionsFor, picksFor };
 }
