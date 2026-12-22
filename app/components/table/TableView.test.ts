@@ -388,15 +388,18 @@ describe('TableView — select column', () => {
   const mountSelectable = async (
     data: TreeRow[],
     props: Record<string, unknown> = {},
+    withActions = false,
   ) => {
     const selections: TreeRow[][] = [];
     const Host = defineComponent({
       setup: () => {
-        const { getColumns, orderAndFilterColumns } = useColumns<TreeRow>();
+        const { getColumns, orderAndFilterColumns, addActionsColumn } =
+          useColumns<TreeRow>();
         const selectColumns = orderAndFilterColumns(
           getColumns(data, { selectable: true }),
           ['select', 'name'],
         );
+        if (withActions) addActionsColumn(selectColumns, {}, 'delete');
         return () =>
           h(TableView<TreeRow, unknown>, {
             columns: selectColumns,
@@ -410,8 +413,54 @@ describe('TableView — select column', () => {
     const wrapper = await mountWithContext(Host);
     const checkboxes = () => wrapper.findAll('table [data-slot="checkbox"]');
     const states = () => checkboxes().map((c) => c.attributes('data-state'));
-    return { checkboxes, states, selections };
+    const disabled = () =>
+      checkboxes().map((c) => c.attributes('disabled') !== undefined);
+    return { wrapper, checkboxes, states, disabled, selections };
   };
+
+  it('tints the sticky cells at both ends of a selected row', async () => {
+    const t = await mountSelectable(rows, { selectedIds: ['1'] }, true);
+    const stickyFills = (selector: string) =>
+      t.wrapper
+        .findAll(`tbody ${selector} td.sticky`)
+        .map((cell) => (cell.classes('bg-card') ? 'card' : 'tint'));
+
+    expect(stickyFills('tr[data-state="selected"]')).toEqual(['tint', 'tint']);
+    expect(stickyFills('tr:not([data-state])')).toEqual(Array(4).fill('card'));
+  });
+
+  it('keeps a locked row as it is when the header selects and clears', async () => {
+    // Row order: b (2), a (1), c (3); a is locked and selected.
+    const t = await mountSelectable(rows, {
+      canSelectRow: (row: TreeRow) => row._id !== '1',
+      selectedIds: ['1'],
+    });
+    expect(t.states()).toEqual([
+      'unchecked',
+      'unchecked',
+      'checked',
+      'unchecked',
+    ]);
+    expect(t.disabled()).toEqual([false, false, true, false]);
+
+    await t.checkboxes()[0]!.trigger('click');
+    expect(t.states()).toEqual(['checked', 'checked', 'checked', 'checked']);
+    expect(t.selections.at(-1)?.map((r) => r._id)).toEqual(['2', '1', '3']);
+
+    await t.checkboxes()[0]!.trigger('click');
+    expect(t.states()).toEqual([
+      'unchecked',
+      'unchecked',
+      'checked',
+      'unchecked',
+    ]);
+    expect(t.selections.at(-1)?.map((r) => r._id)).toEqual(['1']);
+  });
+
+  it('disables the header when every row is locked', async () => {
+    const t = await mountSelectable(rows, { canSelectRow: () => false });
+    expect(t.disabled()).toEqual([true, true, true, true]);
+  });
 
   it('shows the header as partial, then selects the whole page', async () => {
     const t = await mountSelectable(rows);

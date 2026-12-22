@@ -3,8 +3,8 @@
 `SalesOrganizationRepCompanies` is the **Companies** card on the rep page ([`SalesOrganizationRepEdit`](/components/sales-organization/SalesOrganizationRepEdit.md)): companies the rep can act for whatever district they're in, on top of the organisation's.
 
 - A quick add over every company ([`CompanyQuickAdd`](/components/company/CompanyQuickAdd.md), from the page's [`useSalesRepGrantOptions`](/composables/useSalesRepGrantOptions.md) (`grantOptions`), loaded once for every rep). The organisation's companies are left out of it: the rep has them already.
-- Below it, the organisation's companies first, with a "From the organisation" badge and no remove; then the rep's own, each with × ("Remove {name}"). Each row reads "{name}" and "{customer number} · {district}", or the id until the companies load.
-- A read-only rep grant shows a lock and "Maintained in {source}" instead of ×, and picking it again in the quick add does nothing. The draft keeps it, and every replace-all `PUT` sends it back.
+- Below it, a [`TableView`](/components/table/TableView.md) (Simple mode), like the **Can act for** card: the organisation's companies first, with a "From the organisation" badge and a disabled ×; then the rep's own, each with × ([`TableCellDelete`](/components/table/cell/TableCellDelete.md), "Remove {name}"). Columns: **Company** (the name, or the id if it's gone from the register) and **District** (the company's district, "No district" when none). Every company shows on one page. The table skeletons while the companies load.
+- A read-only rep grant shows a lock with "Maintained in {source}" and a disabled ×, and picking it again in the quick add does nothing. The draft keeps it, and every replace-all `PUT` sends it back.
 - The description adds "Companies from {organisation} are set on its Companies tab." once the organisation has any.
 
 The rows come from `salesRepCompanyRows` (`app/utils/sales-rep.ts`). A failed company load shows inline with **Retry**. The card edits the draft's `accountIds` (`v-model`); the organisation's Save sends them ([`useSalesOrganizationReps`](/composables/useSalesOrganizationReps.md)).

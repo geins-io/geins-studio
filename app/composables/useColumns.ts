@@ -163,7 +163,10 @@ export const useColumns = <T>(): UseColumnsReturnType<T> => {
           ),
         },
         h(Checkbox, {
+          // TanStack counts only selectable rows here, so locked rows don't
+          // tick or half-tick it.
           modelValue: getPageCheckState(table),
+          disabled: !table.getRowModel().rows.some((row) => row.getCanSelect()),
           'onUpdate:model-value': (value: boolean) =>
             table.toggleAllPageRowsSelected(!!value),
           ariaLabel: $i18n.t('select_all'),
@@ -181,6 +184,7 @@ export const useColumns = <T>(): UseColumnsReturnType<T> => {
         },
         h(Checkbox, {
           modelValue: getRowCheckState(row),
+          disabled: !row.getCanSelect(),
           'onUpdate:model-value': (value: boolean) =>
             row.toggleSelected(!!value),
           ariaLabel: $i18n.t('select_row'),

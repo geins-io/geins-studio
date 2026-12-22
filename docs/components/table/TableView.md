@@ -8,8 +8,8 @@
 - Client or server data source: sort, page and search in the browser, or let the backend do it (see [Server mode](#server-mode))
 - Built-in global search with 300ms debounce and field allowlist
 - Column visibility + order persisted per user/route via cookies
-- Sticky pinned columns (left + right) with shadow indicators
-- Row selection (single + multi) with `getRowId` keyed on `_id` by default
+- Sticky pinned columns (left + right) with shadow indicators; on a selected row they take the row's tint
+- Row selection (single + multi) with `getRowId` keyed on `_id` by default, and per-row locks (see [Locked rows](#locked-rows))
 - Expandable rows with auto-expand on search match
 - Skeleton rendering while `loading` is `true` (uses [`useSkeleton`](/composables/useSkeleton))
 - Empty states for "no data", "no results matching filter", and "fetch error" with optional retry slot
@@ -296,6 +296,39 @@ selectedIds?: string[]
 
 Pre-select rows by id. Changing it from outside replaces the selection. In server mode it's also a model (`v-model:selected-ids`): the table emits `update:selectedIds` with every selected id, loaded or not.
 
+### `canSelectRow`
+
+```ts
+canSelectRow?: (row: TData) => boolean
+```
+
+Locks the rows it returns `false` for (TanStack's `enableRowSelection`). See [Locked rows](#locked-rows).
+
+#### Locked rows
+
+A locked row is one the user can see but not change, e.g. a grant that comes from somewhere else and is changed there.
+
+- Its checkbox shows its selection, disabled. Pass its id in `selectedIds` to show it ticked.
+- The header checkbox ignores it: it ticks when every free row on the page is selected, and select all or clear changes only the free rows.
+- Nothing in the table changes its selection, `clearSelection()` included (`keepLockedSelection`, `shared/utils/table-selection.ts`). Only `selectedIds` does.
+- `selection` still emits it while it's selected, so map the emit back onto the parent's own list rather than replacing it: `applyPickedIds(current, pickableIds, pickedIds)` (same file) changes only the pickable ids and keeps the list's order.
+- Keep `data` independent of the selection: a new `data` array sends a client-mode table back to page 1, so build the ticks into `selectedIds` instead.
+- The header checkbox is disabled when the page has no free row.
+- Server mode: the lock covers loaded rows only.
+
+```vue
+<TableView
+  :columns="columns"
+  :data="rows"
+  :mode="TableMode.Simple"
+  :selected-ids="rows.filter((row) => row.checked).map((row) => row._id)"
+  :can-select-row="(row) => !row.fromOrganization"
+  @selection="onSelection"
+/>
+```
+
+Ref: [`SalesOrganizationRepDistricts`](/components/sales-organization/SalesOrganizationRepDistricts.md).
+
 ### `emptyText` / `emptyDescription`
 
 ```ts
@@ -459,7 +492,7 @@ Server mode only. Every selected id, in selection order, including rows that are
 clearSelection(): void
 ```
 
-Deselects every row, including rows on other pages in server mode. Emits `selection` and, in server mode, `update:selectedIds`.
+Deselects every row, including rows on other pages in server mode. [Locked rows](#locked-rows) keep their selection. Emits `selection` and, in server mode, `update:selectedIds`.
 
 ## Slots
 

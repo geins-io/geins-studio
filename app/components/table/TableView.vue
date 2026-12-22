@@ -11,6 +11,7 @@ import {
 import { useDebounceFn } from '@vueuse/core';
 import { TableMode } from '#shared/types';
 import type { TableDataSource } from '#shared/types';
+import { keepLockedSelection } from '#shared/utils/table-selection';
 import type {
   ColumnDef,
   ColumnFiltersState,
@@ -45,6 +46,12 @@ const props = withDefaults(
     showSearch?: boolean;
     pinnedState?: ColumnPinningState | null;
     selectedIds?: string[];
+    /**
+     * Rows it refuses are locked: their checkbox shows their selection,
+     * disabled, and select all and clear leave them as they are. Only
+     * `selectedIds` changes them.
+     */
+    canSelectRow?: (row: TData) => boolean;
     emptyText?: string;
     emptyDescription?: string;
     emptyFilteredText?: string;
@@ -224,6 +231,13 @@ const selectedRows = new Map<string, TData | undefined>();
 const rowIdOf = (row: TData) => String(row[props.idColumn as keyof TData]);
 const selectedCount = ref(0);
 
+// Loaded rows only: in server mode a locked row on another page isn't known.
+const lockedRowIds = () =>
+  table
+    .getCoreRowModel()
+    .flatRows.filter((row) => !row.getCanSelect())
+    .map((row) => row.id);
+
 const syncSelectedRows = () => {
   const ids = Object.keys(rowSelection.value).filter(
     (id) => rowSelection.value[id],
@@ -374,6 +388,13 @@ const getCellClasses = (
   return `relative ${noBorderLeftClass}`;
 };
 
+// Sticky cells need a solid fill, since other columns scroll under them, so they
+// hide the row's own. This is `TableRow`'s selected `bg-muted/50` over the card.
+const getPinnedFillClasses = (column: Column<TData>, selected: boolean) =>
+  column.getIsPinned()
+    ? `transition-colors ${selected ? 'bg-[color-mix(in_srgb,var(--muted)_50%,var(--card))]' : ''}`
+    : '';
+
 const pinnedStyles = computed(() => {
   return (column: Column<TData>) => {
     const isPinned = column.getIsPinned();
@@ -502,8 +523,19 @@ const table = useVueTable({
   },
   onColumnPinningChange: (updaterOrValue) =>
     valueUpdater(updaterOrValue, columnPinningState),
+  // Skeleton rows aren't `TData`, so the parent's check never sees them.
+  enableRowSelection: (row) =>
+    showSkeleton.value || (props.canSelectRow?.(row.original) ?? true),
   onRowSelectionChange: (updaterOrValue) => {
+    const previous = rowSelection.value;
     valueUpdater(updaterOrValue, rowSelection);
+    if (props.canSelectRow) {
+      rowSelection.value = keepLockedSelection(
+        previous,
+        rowSelection.value,
+        lockedRowIds(),
+      );
+    }
 
     if (serverMode) {
       syncSelectedRows();
@@ -622,7 +654,7 @@ watch(
   { immediate: false },
 );
 
-/** Deselects every row, including rows on other pages in server mode. */
+/** Deselects every row but locked ones; in server mode, other pages' too. */
 const clearSelection = () => table.setRowSelection({});
 defineExpose({ clearSelection });
 
@@ -761,6 +793,7 @@ const hasSearchableColumns = computed(() => {
               :class="
                 cn(
                   `${getCellClasses(cell.column, false, row.index === table.getRowModel().rows.length - 1)}`,
+                  getPinnedFillClasses(cell.column, row.getIsSelected()),
                   props.dimInactiveRows &&
                     (row.original as Record<string, unknown>).active ===
                       false &&
