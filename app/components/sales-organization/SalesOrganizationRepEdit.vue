@@ -20,7 +20,7 @@ const props = withDefaults(
     /** The saved organisation: its name, and its grants every rep holds. */
     organization?: SalesOrganization;
     studioUserOptions: PlainDataItem[];
-    /** The picked Studio user's name: the title of a new rep without a storefront login. */
+    /** The picked Studio user's name: the title of a rep without a storefront login. */
     studioUserName?: string;
     /** A new rep starts with its Studio login switched on. */
     studioByDefault?: boolean;
@@ -155,12 +155,13 @@ const loginError = computed(() =>
 );
 
 const storefront = computed(() => !!form.values.storefront);
-const title = computed(() => {
-  const name = storefront.value
-    ? fullName(form.values)
-    : props.saved?.displayName || props.studioUserName;
-  return name || t('new_entity', { entityKey: 'sales_rep' });
-});
+const title = computed(
+  () =>
+    salesRepDraftName(
+      { saved: props.saved, draft: draft.value },
+      props.studioUserName,
+    ) || t('new_entity', { entityKey: 'sales_rep' }),
+);
 
 // INVITE
 // The API keeps no invite state, so "sent" only lasts this session.

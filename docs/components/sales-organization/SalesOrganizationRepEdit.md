@@ -17,7 +17,7 @@ The form follows what `POST`/`PATCH /wholesale/sales-reps` accept. The rules liv
 
 - A rep needs a storefront login, a Studio user or both. The error shows at the bottom of the Works in card once a login switch has been touched, or once Save asks.
 - The **Storefront** login can only be set on a new rep: the switch shows locked on a saved one, with a tooltip saying why. To stop someone acting as a rep, turn off **Active**.
-- The email can't change after create, so a saved rep's shows read-only. Names and email are required, and checked on blur, only with a storefront login: they live on its user. Without one, the card title shows the saved rep's `displayName`, or the picked Studio user's name on a new rep.
+- The email can't change after create, so a saved rep's shows read-only. Names and email are required, and checked on blur, only with a storefront login: they live on its user. Without one, the card title shows the saved rep's `displayName`, or the Studio user's name once one is picked (`salesRepDraftName`).
 - The **Studio** switch is view state: it can be on before a user is picked. Turning it off clears `apiUsername`.
 
 ## Invite

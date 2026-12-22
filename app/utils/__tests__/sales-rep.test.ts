@@ -20,6 +20,8 @@ import {
   salesRepDraftFromPerson,
   salesRepDraftFromStudioUser,
   salesRepDraftIssues,
+  salesRepDraftName,
+  salesRepEmail,
   salesRepGrantList,
   salesRepGrantUpdate,
   salesRepHasLogin,
@@ -69,6 +71,21 @@ const grant = (
 
 const studioOnly = () =>
   rep({ user: null, apiUsername: 'ada.studio', displayName: 'ada.studio' });
+
+const studioUser = (
+  _id: string,
+  apiUserType: User['apiUserType'] = 'personal',
+): User => ({ _id, _type: 'user', name: _id, apiUserType });
+
+const studioEntry = (
+  key: string,
+  apiUsername: string,
+  extra: Partial<SalesRepEntry> = {},
+): SalesRepEntry => ({
+  key,
+  draft: emptySalesRepDraft({ apiUsername }),
+  ...extra,
+});
 
 describe('salesRepDraftFrom', () => {
   it('reads the storefront login from the Sales Portal user', () => {
@@ -277,6 +294,69 @@ describe('salesRepDraftIssues', () => {
   });
 });
 
+describe('salesRepDraftName', () => {
+  it("takes the storefront login's name, as typed", () => {
+    const saved = rep();
+    const draft = { ...salesRepDraftFrom(saved), firstName: 'Augusta' };
+    expect(salesRepDraftName({ saved, draft }, 'Bo Ek')).toBe(
+      'Augusta Lovelace',
+    );
+  });
+
+  it("follows the Studio user without one: the API's name until another is picked", () => {
+    const saved = studioOnly();
+    const draft = salesRepDraftFrom(saved);
+    expect(salesRepDraftName({ saved, draft }, 'Ada')).toBe('ada.studio');
+    expect(
+      salesRepDraftName(
+        { saved, draft: { ...draft, apiUsername: 'bo' } },
+        'Bo Ek',
+      ),
+    ).toBe('Bo Ek');
+    expect(
+      salesRepDraftName({ saved, draft: { ...draft, apiUsername: '' } }, ''),
+    ).toBe('ada.studio');
+  });
+
+  it('is empty for a new rep with nothing filled in', () => {
+    expect(
+      salesRepDraftName(
+        { draft: emptySalesRepDraft({ storefront: true }) },
+        '',
+      ),
+    ).toBe('');
+  });
+});
+
+describe('salesRepEmail', () => {
+  const users: User[] = [
+    { ...studioUser('ada'), email: 'ada@studio.se' },
+    { ...studioUser('bo'), email: null },
+  ];
+  const email = (start: Partial<SalesRepDraft>, list = users) =>
+    salesRepEmail(emptySalesRepDraft(start), list);
+
+  it("is the storefront login's when there is one", () => {
+    const draft = { storefront: true, email: ' ada@example.com ' };
+    expect(email({ ...draft, apiUsername: 'ada' })).toBe('ada@example.com');
+  });
+
+  it("is the Studio user's otherwise, once the users are in", () => {
+    expect(email({ apiUsername: 'ada' })).toBe('ada@studio.se');
+    expect(email({ apiUsername: 'ada' }, [])).toBe('');
+    expect(email({ apiUsername: 'bo' })).toBe('');
+  });
+
+  it('shows what a draft has so far', () => {
+    expect(email({ storefront: true })).toBe('');
+    expect(email({ storefront: true, apiUsername: 'ada' })).toBe(
+      'ada@studio.se',
+    );
+    // Typed before the storefront login was switched off: it won't be saved.
+    expect(email({ email: 'typed@example.com' })).toBe('');
+  });
+});
+
 describe('isEmptySalesRepDraft', () => {
   it('ignores the switches but not a picked Studio user', () => {
     expect(isEmptySalesRepDraft(emptySalesRepDraft({ storefront: true }))).toBe(
@@ -454,21 +534,6 @@ describe('salesRepCompanyRows', () => {
   it('is empty without grants', () => {
     expect(salesRepCompanyRows(undefined, undefined, [])).toEqual([]);
   });
-});
-
-const studioUser = (
-  _id: string,
-  apiUserType: User['apiUserType'] = 'personal',
-): User => ({ _id, _type: 'user', name: _id, apiUserType });
-
-const studioEntry = (
-  key: string,
-  apiUsername: string,
-  extra: Partial<SalesRepEntry> = {},
-): SalesRepEntry => ({
-  key,
-  draft: emptySalesRepDraft({ apiUsername }),
-  ...extra,
 });
 
 describe('salesRepTakenStudioUsers', () => {
