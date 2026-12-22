@@ -112,6 +112,16 @@ export interface SalesRepPerson {
   taken: boolean;
 }
 
+/** A row of Add sales rep's pick list: a company person or a Studio user. */
+export interface SalesRepPick {
+  key: string;
+  /** Empty when only the email is known. */
+  name: string;
+  email: string;
+  /** Already a sales rep: listed, but can't be picked. */
+  taken: boolean;
+}
+
 export interface SalesRepAccountBase {
   name: string;
   /** Customer number. */
@@ -157,11 +167,15 @@ export interface SalesRepRow {
   /** The entry key: the rep's id, or a draft key. */
   key: string;
   name: string;
+  /** Empty when it isn't known (`salesRepEmail`). */
+  email: string;
   /** The organisation's districts first, then the rep's own. */
   districts: { districtId: string; name: string; fromOrganization: boolean }[];
   active: boolean;
   /** Not saved yet. */
   draft: boolean;
-  /** Has a storefront login (a saved rep's user). */
+  /** Works in Studio: has a Studio user. */
+  studio: boolean;
+  /** Works in the storefront: has a storefront login, or gets one on create. */
   storefront: boolean;
 }

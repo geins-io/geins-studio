@@ -12,6 +12,7 @@ import type {
   SalesRepDraftDetails,
   SalesRepEntry,
   SalesRepPerson,
+  SalesRepPick,
   SalesRepUpdate,
   User,
 } from '#shared/types';
@@ -212,6 +213,39 @@ export function salesRepHasLogin(
   return draft.storefront || !!draft.apiUsername.trim();
 }
 
+/**
+ * The rep's name as edited, or `''`: the storefront login's, else the Studio
+ * user's (`studioUserName`). `displayName` is the API's answer to the same
+ * question, so it counts until another Studio user is picked.
+ */
+export function salesRepDraftName(
+  { saved, draft }: Pick<SalesRepEntry, 'saved' | 'draft'>,
+  studioUserName: string,
+): string {
+  const samePick = draft.apiUsername === (saved?.apiUsername ?? '');
+  return (
+    (draft.storefront && fullName(draft)) ||
+    (samePick && saved?.displayName) ||
+    studioUserName ||
+    saved?.displayName ||
+    ''
+  );
+}
+
+/**
+ * The rep's email as edited, or `''`: the storefront login's, else its Studio
+ * user's when that's in the list.
+ */
+export function salesRepEmail(
+  draft: Pick<SalesRepDraft, 'storefront' | 'email' | 'apiUsername'>,
+  studioUsers: User[],
+): string {
+  const email = draft.storefront ? draft.email.trim() : '';
+  if (email || !draft.apiUsername) return email;
+  const user = studioUsers.find((u) => u._id === draft.apiUsername);
+  return user?.email?.trim() ?? '';
+}
+
 export type SalesRepDraftIssue =
   | { path: 'firstName' | 'lastName'; code: 'required' }
   | { path: 'email'; code: 'required' | 'invalid' }
@@ -325,45 +359,55 @@ export function salesRepCompanyRows(
 }
 
 /**
- * The Studio users a rep can pick: personal users that no other rep has. The
- * rep's own stays, whatever it is, or the next save would drop it.
+ * The Studio users that already are a rep: in another organisation
+ * (`takenElsewhere`) or among `entries`, drafts included. A rep marked for
+ * deletion frees its user: Save deletes it first.
  */
-export function salesRepStudioUsers(
-  users: User[],
-  taken: Set<string>,
-  own: string,
-): User[] {
-  return users.filter(
-    (user) =>
-      user._id === own || (user.apiUserType !== 'api' && !taken.has(user._id)),
-  );
+export function salesRepTakenStudioUsers(
+  takenElsewhere: Set<string>,
+  entries: SalesRepEntry[],
+): Set<string> {
+  const taken = new Set(takenElsewhere);
+  for (const entry of entries) {
+    if (!entry.markedForDeletion && entry.draft.apiUsername) {
+      taken.add(entry.draft.apiUsername);
+    }
+  }
+  return taken;
 }
 
+/** Name and email, so two users with the same name can be told apart. */
+const studioUserLabel = (user: User) =>
+  [...new Set([fullName(user), user.email?.trim()])]
+    .filter(Boolean)
+    .join(' · ');
+
 /**
- * The Studio picker's options for one rep: personal users no other rep has,
- * in another organisation (`takenElsewhere`) or among `entries` (drafts
- * included; a rep marked for deletion frees its user). The rep's own saved
- * user stays even when it's gone from the list, or the next save would drop
- * it — unless another entry's draft has taken it since.
+ * The Studio picker's options for one rep: the personal users, those another
+ * rep has disabled with `takenNote`. The rep's own saved user is always
+ * listed, even an API user or one gone from the list, or the next save would
+ * drop it — and never as taken, unless another entry's draft has it now.
  */
 export function salesRepStudioOptions(
   users: User[],
   takenElsewhere: Set<string>,
   entry: SalesRepEntry,
   entries: SalesRepEntry[],
-  label: (user: User) => string,
+  takenNote: string,
 ): PlainDataItem[] {
-  const taken = new Set(takenElsewhere);
-  for (const other of entries) {
-    if (other.key === entry.key || other.markedForDeletion) continue;
-    if (other.draft.apiUsername) taken.add(other.draft.apiUsername);
-  }
+  const taken = salesRepTakenStudioUsers(
+    takenElsewhere,
+    entries.filter((other) => other.key !== entry.key),
+  );
   const saved = entry.saved?.apiUsername ?? '';
   const own = saved && !taken.has(saved) ? saved : '';
-  const options = salesRepStudioUsers(users, taken, own).map((user) => ({
-    label: label(user),
-    value: user._id,
-  }));
+  const options: PlainDataItem[] = users
+    .filter((user) => user._id === own || user.apiUserType !== 'api')
+    .map((user) => ({
+      label: studioUserLabel(user),
+      value: user._id,
+      ...(taken.has(user._id) && { disabled: true, note: takenNote }),
+    }));
   if (own && !options.some((option) => option.value === own)) {
     options.push({ label: own, value: own });
   }
@@ -411,17 +455,44 @@ export function salesRepPeople(
   return people;
 }
 
-/** The people whose name or email contains `search`, case ignored. */
-export function filterSalesRepPeople(
-  people: SalesRepPerson[],
+/** The linked company's people as pick list rows, keyed by lowercase email. */
+export function salesRepPersonPicks(people: SalesRepPerson[]): SalesRepPick[] {
+  return people.map((person) => ({
+    key: person.email.toLowerCase(),
+    name: fullName(person),
+    email: person.email,
+    taken: person.taken,
+  }));
+}
+
+/**
+ * The Studio users Add sales rep offers, as pick list rows keyed by id:
+ * personal users only, marked `taken` when a rep has them
+ * (`salesRepTakenStudioUsers`).
+ */
+export function salesRepStudioPicks(
+  users: User[],
+  taken: Set<string>,
+): SalesRepPick[] {
+  return users
+    .filter((user) => user.apiUserType !== 'api')
+    .map((user) => ({
+      key: user._id,
+      name: fullName(user),
+      email: user.email?.trim() ?? '',
+      taken: taken.has(user._id),
+    }));
+}
+
+/** The rows whose name or email contains `search`, case ignored. */
+export function filterSalesRepPicks(
+  picks: SalesRepPick[],
   search: string,
-): SalesRepPerson[] {
+): SalesRepPick[] {
   const term = search.trim().toLowerCase();
-  if (!term) return people;
-  return people.filter((person) =>
-    [fullName(person), person.email].some((value) =>
-      value.toLowerCase().includes(term),
-    ),
+  if (!term) return picks;
+  return picks.filter((pick) =>
+    [pick.name, pick.email].some((value) => value.toLowerCase().includes(term)),
   );
 }
 
@@ -440,6 +511,13 @@ export function salesRepDraftFromPerson(
     lastName: person.lastName,
     phone: person.phone,
   };
+}
+
+/** A Studio user as a new rep's draft: works in Studio only, nothing typed. */
+export function salesRepDraftFromStudioUser(
+  apiUsername: string,
+): Partial<SalesRepDraft> {
+  return { storefront: false, apiUsername };
 }
 
 /**

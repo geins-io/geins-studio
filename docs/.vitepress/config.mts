@@ -1026,6 +1026,10 @@ export default defineConfig({
                 link: '/components/sales-organization/SalesOrganizationRepDialogAdd.md',
               },
               {
+                text: 'SalesOrganizationRepPickList',
+                link: '/components/sales-organization/SalesOrganizationRepPickList.md',
+              },
+              {
                 text: 'SalesOrganizationRepDialogInvite',
                 link: '/components/sales-organization/SalesOrganizationRepDialogInvite.md',
               },

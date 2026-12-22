@@ -521,9 +521,7 @@ const deactivateInstead = () => {
 
 // SALES REPS
 const salesRepName = (entry: SalesRepEntry) =>
-  (entry.draft.storefront && fullName(entry.draft)) ||
-  entry.saved?.displayName ||
-  studioUsers.nameOf(entry.draft.apiUsername) ||
+  salesRepDraftName(entry, studioUsers.nameOf(entry.draft.apiUsername)) ||
   entry.draft.email.trim() ||
   t('new_entity', { entityKey: 'sales_rep' });
 
@@ -537,6 +535,7 @@ const salesRepRows = computed<SalesRepRow[]>(() => {
   return salesReps.visibleEntries.value.map((entry) => ({
     key: entry.key,
     name: salesRepName(entry),
+    email: salesRepEmail(entry.draft, studioUsers.users.value),
     districts: [
       ...organizationIds.map((districtId) => ({
         districtId,
@@ -553,8 +552,14 @@ const salesRepRows = computed<SalesRepRow[]>(() => {
     ],
     active: entry.draft.active,
     draft: !entry.saved,
-    storefront: !!entry.saved?.user,
+    studio: !!entry.draft.apiUsername,
+    storefront: entry.draft.storefront,
   }));
+});
+
+// The Studio users' emails fill in when they arrive; the table doesn't wait.
+watch(currentTab, (tab) => {
+  if (tab === salesRepsTab) studioUsers.loadUsers();
 });
 
 const { getBasicHeaderStyle, getBasicCellStyle } = useColumns<SalesRepRow>();
@@ -574,6 +579,8 @@ const withTooltip = (trigger: VNode, content: string) =>
       h(TooltipContent, null, () => content),
     ]),
   );
+
+const noValue = () => h('span', { class: 'text-muted-foreground' }, '–');
 
 const salesRepColumns = computed<ColumnDef<SalesRepRow>[]>(() => [
   {
@@ -597,8 +604,21 @@ const salesRepColumns = computed<ColumnDef<SalesRepRow>[]>(() => [
       ),
   },
   {
+    id: 'email',
+    ...fixedSalesRepColumnSize(220),
+    header: salesRepHeader(t('email')),
+    cell: ({ table, row }) =>
+      h(
+        'div',
+        { class: getBasicCellStyle(table) },
+        row.original.email
+          ? h('span', { class: 'truncate' }, row.original.email)
+          : noValue(),
+      ),
+  },
+  {
     id: 'districts',
-    ...fixedSalesRepColumnSize(280),
+    ...fixedSalesRepColumnSize(200),
     header: salesRepHeader(t('district', 2)),
     cell: ({ table, row }) =>
       h(
@@ -635,8 +655,26 @@ const salesRepColumns = computed<ColumnDef<SalesRepRow>[]>(() => [
                   )
                 : tag;
             })
-          : h('span', { class: 'text-muted-foreground' }, '–'),
+          : noValue(),
       ),
+  },
+  {
+    id: 'worksIn',
+    ...fixedSalesRepColumnSize(160),
+    header: salesRepHeader(t('sales_organisations.rep_works_in')),
+    cell: ({ table, row }) => {
+      const places = [
+        row.original.studio && t('sales_organisations.rep_studio'),
+        row.original.storefront && t('sales_organisations.rep_storefront'),
+      ].filter((place) => place !== false);
+      return h(
+        'div',
+        { class: cn(getBasicCellStyle(table), 'gap-1') },
+        places.length
+          ? places.map((label) => h(Tag, { key: label, size: 'sm', label }))
+          : noValue(),
+      );
+    },
   },
   {
     id: 'status',
@@ -725,9 +763,9 @@ const addNewSalesRep = () => {
   openSalesRep(salesReps.addDraft(external ? { storefront: true } : {}));
 };
 
-// A partner linked to a company can also take that company's people as reps,
-// so Add asks which. The form's link, not the saved one: Save stores the link
-// before it creates the reps (the API refuses another company's people).
+// Add asks which way in: a new person, someone at the linked company (partners
+// only) or a Studio user. The form's link, not the saved one: Save stores the
+// link before it creates the reps (the API refuses another company's people).
 const linkedCompanyId = computed(() =>
   isExternal.value ? (entityData.value?.accountId ?? '') : '',
 );
@@ -736,9 +774,11 @@ const takenSalesRepEmails = computed(() =>
 );
 const addSalesRepDialogOpen = ref(false);
 const addSalesRep = () => {
-  if (linkedCompanyId.value) addSalesRepDialogOpen.value = true;
-  else addNewSalesRep();
+  addSalesRepDialogOpen.value = true;
 };
+const studioUserPicks = computed(() =>
+  studioUsers.picksFor(salesReps.entries.value),
+);
 const confirmAddNewSalesRep = () => {
   addSalesRepDialogOpen.value = false;
   addNewSalesRep();
@@ -749,6 +789,12 @@ const addSalesRepsFromCompany = (people: SalesRepPerson[]) => {
     salesReps.addDraft(salesRepDraftFromPerson(person), {
       personEmail: person.email,
     });
+  }
+  addSalesRepDialogOpen.value = false;
+};
+const addSalesRepsFromStudio = (apiUsernames: string[]) => {
+  for (const apiUsername of apiUsernames) {
+    salesReps.addDraft(salesRepDraftFromStudioUser(apiUsername));
   }
   addSalesRepDialogOpen.value = false;
 };
@@ -1096,8 +1142,13 @@ if (!createMode.value) {
     :company-id="linkedCompanyId"
     :company-name="companyNames.get(linkedCompanyId) ?? linkedCompanyId"
     :taken-emails="takenSalesRepEmails"
+    :studio-users="studioUserPicks"
+    :studio-users-loading="studioUsers.loading.value"
+    :studio-users-error="studioUsers.error.value"
     @add-new="confirmAddNewSalesRep"
     @add-people="addSalesRepsFromCompany"
+    @add-studio-users="addSalesRepsFromStudio"
+    @load-studio-users="studioUsers.load()"
   />
   <SalesOrganizationDialogDeactivate
     v-model:open="deactivateDialogOpen"

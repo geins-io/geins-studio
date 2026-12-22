@@ -1,11 +1,14 @@
 # `SalesOrganizationRepDialogAdd`
 
-`SalesOrganizationRepDialogAdd` is what **Add sales rep** opens on the Sales reps tab of a partner organisation that's linked to a company. It asks which of two ways to add a rep:
+`SalesOrganizationRepDialogAdd` is what **Add sales rep** opens on the Sales reps tab. It asks which way to add a rep:
 
-- **Add new** — Continue emits `add-new`; the host opens a new rep ([`SalesOrganizationRepEdit`](/components/sales-organization/SalesOrganizationRepEdit.md)), as Add does on any other organisation.
-- **Choose from {company}** — pick people of the linked company: one or more, or the **Everyone at {company}** row. The search sits under that row on purpose, so "Everyone" keeps meaning everyone, not everyone matching the search; only the list scrolls. A person whose email is already a rep or a draft on the page shows ticked and disabled, with **Already a sales rep**, and "Everyone" leaves them out. The button reads "Add sales rep" or "Add {count} sales reps" and emits `add-people`.
+- **Add new** — Continue emits `add-new`; the host opens a new rep ([`SalesOrganizationRepEdit`](/components/sales-organization/SalesOrganizationRepEdit.md)).
+- **Choose from {company}** — only for a partner organisation linked to a company (`companyId`): pick people of that company.
+- **Choose from your Studio users** — pick the merchant's own Studio users. They work in Studio only. A storefront login can still be switched on while the rep is a draft, but not once it's saved.
 
-The people are the company's buyers (`customerApi.company.get(companyId, { fields: ['buyers'] })`), read again on each open, offered once per email (`salesRepPeople` in `app/utils/sales-rep.ts`; the search is `filterSalesRepPeople`). The UI calls them people, not buyers. While they load the list shows skeleton rows; a failed read shows an error with Retry. A company with nobody, or with everyone already a rep, says so instead of the list.
+A picked way's list shows under its own card ([`FormInputRadioCards`](/components/form/input/FormInputRadioCards.md)'s `after` slot), as a [`SalesOrganizationRepPickList`](/components/sales-organization/SalesOrganizationRepPickList.md): one or more people, or everyone, with those already a rep locked. Switching way drops the picks. The button reads "Add sales rep" or "Add {count} sales reps" and emits `add-people` or `add-studio-users`. The dialog's body scrolls; its header and buttons stay.
+
+The company's people are its buyers (`customerApi.company.get(companyId, { fields: ['buyers'] })`), read again on each open, offered once per email (`salesRepPeople` in `app/utils/sales-rep.ts`). The UI calls them people, not buyers. The Studio users come from the host ([`useSalesRepStudioUsers`](/composables/useSalesRepStudioUsers.md)): the dialog emits `load-studio-users` when that way is picked, and on Retry.
 
 Why only a linked company: the API lets a person become a rep only of the organisation linked to their own company (another company's buyer gets 422). They keep their login and password, so a rep made this way needs no invite — the host turns each person into a draft with the storefront login, their own email, name and phone, and no Studio user (`salesRepDraftFromPerson`), and the page's Save creates it with their email as `user._id`.
 
@@ -18,22 +21,32 @@ Why only a linked company: the API lets a person become a rep only of the organi
   :company-id="linkedCompanyId"
   :company-name="companyNames.get(linkedCompanyId) ?? linkedCompanyId"
   :taken-emails="salesRepTakenEmails(salesReps.entries.value)"
+  :studio-users="studioUsers.picksFor(salesReps.entries.value)"
+  :studio-users-loading="studioUsers.loading.value"
+  :studio-users-error="studioUsers.error.value"
   @add-new="addNew"
   @add-people="addPeople"
+  @add-studio-users="addStudioUsers"
+  @load-studio-users="studioUsers.load()"
 />
 ```
 
 ## Props
 
-| Prop               | Type                       | Default | Notes                                                                              |
-| ------------------ | -------------------------- | ------- | ---------------------------------------------------------------------------------- |
-| `open`             | `boolean` (`v-model:open`) | `false` | Each open starts on Add new with nothing picked.                                   |
-| `organizationName` | `string`                   | —       |                                                                                    |
-| `companyId`        | `string`                   | —       | The organisation's linked company.                                                 |
-| `companyName`      | `string`                   | —       |                                                                                    |
-| `takenEmails`      | `Set<string>`              | —       | Lowercase storefront logins of the page's reps and drafts (`salesRepTakenEmails`). |
+| Prop                 | Type                       | Default | Notes                                                                              |
+| -------------------- | -------------------------- | ------- | ---------------------------------------------------------------------------------- |
+| `open`               | `boolean` (`v-model:open`) | `false` | Each open starts on Add new with nothing picked.                                   |
+| `organizationName`   | `string`                   | —       |                                                                                    |
+| `companyId`          | `string`                   | —       | The organisation's linked company; empty for none, which hides that way.           |
+| `companyName`        | `string`                   | —       |                                                                                    |
+| `takenEmails`        | `Set<string>`              | —       | Lowercase storefront logins of the page's reps and drafts (`salesRepTakenEmails`). |
+| `studioUsers`        | `SalesRepPick[]`           | —       | The personal Studio users, those already a rep marked `taken`.                     |
+| `studioUsersLoading` | `boolean`                  | `false` |                                                                                    |
+| `studioUsersError`   | `boolean`                  | `false` | The list, or who's already a rep, couldn't be read.                                |
 
 ## Events
 
 - `add-new` — Continue on Add new. The host closes the dialog and opens a new rep.
 - `add-people` — `(people: SalesRepPerson[])`, the people picked (never a taken one). The host adds a draft for each and closes the dialog.
+- `add-studio-users` — `(apiUsernames: string[])`, the Studio users picked (never a taken one). The host adds a draft for each (`salesRepDraftFromStudioUser`) and closes the dialog.
+- `load-studio-users` — the Studio users are needed, or Retry was clicked.

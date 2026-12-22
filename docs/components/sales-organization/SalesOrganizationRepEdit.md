@@ -1,19 +1,28 @@
 # `SalesOrganizationRepEdit`
 
-`SalesOrganizationRepEdit` is the rep page inside the sales organisation's **Sales reps** tab: a header card with the rep's name, "Sells for {organisation}" and the **Active** switch, a **Details** card (first name, last name, email, phone), a **Logins** card (**Storefront**, with the **Invite** row, and **Studio**), the rep's own **Districts** and **Companies** ([`SalesOrganizationRepDistricts`](/components/sales-organization/SalesOrganizationRepDistricts.md), [`SalesOrganizationRepCompanies`](/components/sales-organization/SalesOrganizationRepCompanies.md)), the read-only **Can act for** list ([`SalesOrganizationRepReach`](/components/sales-organization/SalesOrganizationRepReach.md)) and, once saved, a **Changelog** card. It has no Save of its own: it edits the entry's draft (`v-model:draft`), which the organisation's Save writes ([`useSalesOrganizationReps`](/composables/useSalesOrganizationReps.md)). The form holds the details; the grant cards write `districtIds` and `accountIds` to the draft themselves.
+`SalesOrganizationRepEdit` is the rep page inside the sales organisation's **Sales reps** tab: a header card with the rep's name, "Sells for {organisation}" and the **Active** switch, a **Works in** card (**Storefront**, with the person's details and the **Invite** row inside, and **Studio**, with the Studio user), the rep's own **Districts** and **Companies** ([`SalesOrganizationRepDistricts`](/components/sales-organization/SalesOrganizationRepDistricts.md), [`SalesOrganizationRepCompanies`](/components/sales-organization/SalesOrganizationRepCompanies.md)), the read-only **Can act for** list ([`SalesOrganizationRepReach`](/components/sales-organization/SalesOrganizationRepReach.md)) and, once saved, a **Changelog** card. It has no Save of its own: it edits the entry's draft (`v-model:draft`), which the organisation's Save writes ([`useSalesOrganizationReps`](/composables/useSalesOrganizationReps.md)). The form holds the details; the grant cards write `districtIds` and `accountIds` to the draft themselves.
+
+## Works in
+
+A sales rep owns no name, email or phone in the API: it points to a storefront login (the Sales Portal user, which holds them), a Studio user (`apiUsername`) or both. The card is built around where the person works:
+
+- **Storefront** — first and last name, email and phone, then a note that they're the storefront account's own, so a change here shows everywhere. On a new rep the note adds that an account with the same email becomes the rep and keeps its password, name and phone (the API ignores the typed ones). Then the Invite row.
+- **Studio** — the Studio user picker. Users who are already a rep are listed, but can't be picked. With nobody picked, a hint says the person has to be a user in Studio first; with a user and no storefront login, that the rep's name and email come from there.
+
+While the rep is inactive (on screen), a line at the top of the card says nothing in it is in use.
 
 ## Rules
 
 The form follows what `POST`/`PATCH /wholesale/sales-reps` accept. The rules live in `salesRepDraftIssues` (`app/utils/sales-rep.ts`), so the page can check a rep that isn't open before it saves; the form's Zod schema adds them as issues.
 
-- A rep needs a storefront login, a Studio user or both. The error shows under the Logins card once a login switch has been touched, or once Save asks.
-- The **Storefront** login can only be set on a new rep: the switch shows locked on a saved one, with a tooltip saying why. A new rep's storefront login is its email; if someone already has a storefront login with it, they become the rep and keep their password.
-- The email can't change after create, so a saved rep's shows read-only. Names and email are required, and checked on blur, only with a storefront login: they live on its user. Without one, Details shows the name read-only — the saved rep's `displayName`, or the picked Studio user's name on a new rep.
+- A rep needs a storefront login, a Studio user or both. The error shows at the bottom of the Works in card once a login switch has been touched, or once Save asks.
+- The **Storefront** login can only be set on a new rep: the switch shows locked on a saved one, with a tooltip saying why. To stop someone acting as a rep, turn off **Active**.
+- The email can't change after create, so a saved rep's shows read-only. Names and email are required, and checked on blur, only with a storefront login: they live on its user. Without one, the card title shows the saved rep's `displayName`, or the Studio user's name once one is picked (`salesRepDraftName`).
 - The **Studio** switch is view state: it can be on before a user is picked. Turning it off clears `apiUsername`.
 
 ## Invite
 
-Under the Storefront login, an **Invite** row. On a new rep it says to save first. On a saved rep, **Send invite** opens [`SalesOrganizationRepDialogInvite`](/components/sales-organization/SalesOrganizationRepDialogInvite.md), which sends the channel's password reset email at once, not on Save. After it goes out the row says "Sent" and the button **Send again**, for the rest of the session only: the API keeps no invite state, so there's no "Not invited" or "Last sent". The button is disabled, with the reason in the row, while the rep or its organisation is inactive, saved or on screen (`salesRepInviteBlock` in `app/utils/sales-rep.ts`): the route answers 422 to an inactive one, and an invite to someone being switched off makes no sense.
+Inside the Storefront switch, an **Invite** row. On a new rep it says to save first. On a saved rep, **Send invite** opens [`SalesOrganizationRepDialogInvite`](/components/sales-organization/SalesOrganizationRepDialogInvite.md), which sends the channel's password reset email at once, not on Save. After it goes out the row says "Sent" and the button **Send again**, for the rest of the session only: the API keeps no invite state, so there's no "Not invited" or "Last sent". The button is disabled, with the reason in the row, while the rep or its organisation is inactive, saved or on screen (`salesRepInviteBlock` in `app/utils/sales-rep.ts`): the route answers 422 to an inactive one, and an invite to someone being switched off makes no sense.
 
 A reload or Save that brings a new `saved` rep resets the form to the entry's draft.
 

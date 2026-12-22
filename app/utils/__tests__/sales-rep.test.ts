@@ -9,7 +9,7 @@ import type {
 } from '#shared/types';
 import {
   emptySalesRepDraft,
-  filterSalesRepPeople,
+  filterSalesRepPicks,
   isEmptySalesRepDraft,
   isSalesRepEntryDirty,
   salesRepCreateBody,
@@ -18,18 +18,23 @@ import {
   salesRepDistrictRows,
   salesRepDraftFrom,
   salesRepDraftFromPerson,
+  salesRepDraftFromStudioUser,
   salesRepDraftIssues,
+  salesRepDraftName,
+  salesRepEmail,
   salesRepGrantList,
   salesRepGrantUpdate,
   salesRepHasLogin,
   salesRepInviteBlock,
   salesRepPeople,
+  salesRepPersonPicks,
   salesRepReachEmptyReason,
   salesRepSavePlan,
   salesRepsToInvite,
   salesRepStudioOptions,
-  salesRepStudioUsers,
+  salesRepStudioPicks,
   salesRepTakenEmails,
+  salesRepTakenStudioUsers,
   salesRepUpdateBody,
 } from '../sales-rep';
 
@@ -66,6 +71,21 @@ const grant = (
 
 const studioOnly = () =>
   rep({ user: null, apiUsername: 'ada.studio', displayName: 'ada.studio' });
+
+const studioUser = (
+  _id: string,
+  apiUserType: User['apiUserType'] = 'personal',
+): User => ({ _id, _type: 'user', name: _id, apiUserType });
+
+const studioEntry = (
+  key: string,
+  apiUsername: string,
+  extra: Partial<SalesRepEntry> = {},
+): SalesRepEntry => ({
+  key,
+  draft: emptySalesRepDraft({ apiUsername }),
+  ...extra,
+});
 
 describe('salesRepDraftFrom', () => {
   it('reads the storefront login from the Sales Portal user', () => {
@@ -274,6 +294,69 @@ describe('salesRepDraftIssues', () => {
   });
 });
 
+describe('salesRepDraftName', () => {
+  it("takes the storefront login's name, as typed", () => {
+    const saved = rep();
+    const draft = { ...salesRepDraftFrom(saved), firstName: 'Augusta' };
+    expect(salesRepDraftName({ saved, draft }, 'Bo Ek')).toBe(
+      'Augusta Lovelace',
+    );
+  });
+
+  it("follows the Studio user without one: the API's name until another is picked", () => {
+    const saved = studioOnly();
+    const draft = salesRepDraftFrom(saved);
+    expect(salesRepDraftName({ saved, draft }, 'Ada')).toBe('ada.studio');
+    expect(
+      salesRepDraftName(
+        { saved, draft: { ...draft, apiUsername: 'bo' } },
+        'Bo Ek',
+      ),
+    ).toBe('Bo Ek');
+    expect(
+      salesRepDraftName({ saved, draft: { ...draft, apiUsername: '' } }, ''),
+    ).toBe('ada.studio');
+  });
+
+  it('is empty for a new rep with nothing filled in', () => {
+    expect(
+      salesRepDraftName(
+        { draft: emptySalesRepDraft({ storefront: true }) },
+        '',
+      ),
+    ).toBe('');
+  });
+});
+
+describe('salesRepEmail', () => {
+  const users: User[] = [
+    { ...studioUser('ada'), email: 'ada@studio.se' },
+    { ...studioUser('bo'), email: null },
+  ];
+  const email = (start: Partial<SalesRepDraft>, list = users) =>
+    salesRepEmail(emptySalesRepDraft(start), list);
+
+  it("is the storefront login's when there is one", () => {
+    const draft = { storefront: true, email: ' ada@example.com ' };
+    expect(email({ ...draft, apiUsername: 'ada' })).toBe('ada@example.com');
+  });
+
+  it("is the Studio user's otherwise, once the users are in", () => {
+    expect(email({ apiUsername: 'ada' })).toBe('ada@studio.se');
+    expect(email({ apiUsername: 'ada' }, [])).toBe('');
+    expect(email({ apiUsername: 'bo' })).toBe('');
+  });
+
+  it('shows what a draft has so far', () => {
+    expect(email({ storefront: true })).toBe('');
+    expect(email({ storefront: true, apiUsername: 'ada' })).toBe(
+      'ada@studio.se',
+    );
+    // Typed before the storefront login was switched off: it won't be saved.
+    expect(email({ email: 'typed@example.com' })).toBe('');
+  });
+});
+
 describe('isEmptySalesRepDraft', () => {
   it('ignores the switches but not a picked Studio user', () => {
     expect(isEmptySalesRepDraft(emptySalesRepDraft({ storefront: true }))).toBe(
@@ -453,80 +536,93 @@ describe('salesRepCompanyRows', () => {
   });
 });
 
-describe('salesRepStudioUsers', () => {
-  const user = (_id: string, apiUserType: User['apiUserType']): User => ({
-    _id,
-    _type: 'user',
-    name: _id,
-    apiUserType,
+describe('salesRepTakenStudioUsers', () => {
+  it("adds this page's reps and drafts to those taken elsewhere", () => {
+    const taken = salesRepTakenStudioUsers(new Set(['dee']), [
+      studioEntry('rep-1', 'ada', { saved: rep({ apiUsername: 'ada' }) }),
+      studioEntry('draft-1', 'bo'),
+      studioEntry('draft-2', ''),
+    ]);
+    expect([...taken]).toEqual(['dee', 'ada', 'bo']);
   });
-  const users = [
-    user('free', 'personal'),
-    user('taken', 'personal'),
-    user('robot', 'api'),
-    user('own', 'api'),
-  ];
 
-  it("offers free personal users plus the rep's own", () => {
-    expect(
-      salesRepStudioUsers(users, new Set(['taken', 'own']), 'own').map(
-        (u) => u._id,
-      ),
-    ).toEqual(['free', 'own']);
+  it('frees the user of a rep marked for deletion', () => {
+    const taken = salesRepTakenStudioUsers(new Set(), [
+      studioEntry('rep-1', 'ada', { markedForDeletion: true }),
+    ]);
+    expect(taken.size).toBe(0);
   });
 });
 
 describe('salesRepStudioOptions', () => {
-  const user = (_id: string, apiUserType: User['apiUserType']): User => ({
-    _id,
-    _type: 'user',
-    name: _id,
-    apiUserType,
-  });
-  const users = ['ada', 'bo', 'cy', 'dee'].map((id) => user(id, 'personal'));
-  const entry = (
-    key: string,
-    apiUsername: string,
-    extra: Partial<SalesRepEntry> = {},
-  ): SalesRepEntry => ({
-    key,
-    draft: emptySalesRepDraft({ apiUsername }),
-    ...extra,
-  });
+  const users = [
+    ...['ada', 'bo', 'cy', 'dee'].map((id) => studioUser(id)),
+    studioUser('robot', 'api'),
+  ];
+  // Every option's value, with the ones that can't be picked in brackets.
   const values = (entries: SalesRepEntry[], current: SalesRepEntry) =>
     salesRepStudioOptions(
       users,
       new Set(['dee']),
       current,
       entries,
-      (u) => u.name,
-    ).map((option) => option.value);
+      'Taken',
+    ).map((option) => (option.disabled ? `(${option.value})` : option.value));
 
-  it("leaves out users other entries have, but not the rep's own pick", () => {
-    const mine = entry('draft-1', 'ada');
-    const other = entry('draft-2', 'bo');
-    expect(values([mine, other], mine)).toEqual(['ada', 'cy']);
+  it('disables the users other reps have, saying why', () => {
+    const mine = studioEntry('draft-1', 'ada');
+    const other = studioEntry('draft-2', 'bo');
+    expect(values([mine, other], mine)).toEqual(['ada', '(bo)', 'cy', '(dee)']);
+    expect(
+      salesRepStudioOptions(users, new Set(['dee']), mine, [mine], 'Taken').at(
+        -1,
+      ),
+    ).toEqual({ label: 'dee', value: 'dee', disabled: true, note: 'Taken' });
+  });
+
+  it('labels a user with name and email, once each', () => {
+    const label = (user: User) => {
+      const mine = studioEntry('draft-1', '');
+      return salesRepStudioOptions([user], new Set(), mine, [mine], 'Taken')[0]
+        ?.label;
+    };
+    const ada = {
+      ...studioUser('ada'),
+      firstName: 'Ada',
+      lastName: 'Lovelace',
+      email: 'ada@example.com',
+    };
+    expect(label(ada)).toBe('Ada Lovelace · ada@example.com');
+    expect(label({ ...ada, email: null })).toBe('Ada Lovelace');
+    expect(label({ ...studioUser('bo@north.se'), email: 'bo@north.se' })).toBe(
+      'bo@north.se',
+    );
   });
 
   it('frees the user of a rep marked for deletion', () => {
-    const mine = entry('draft-1', '');
-    const removed = entry('rep-2', 'bo', { markedForDeletion: true });
-    expect(values([mine, removed], mine)).toEqual(['ada', 'bo', 'cy']);
+    const mine = studioEntry('draft-1', '');
+    const removed = studioEntry('rep-2', 'bo', { markedForDeletion: true });
+    expect(values([mine, removed], mine)).toEqual(['ada', 'bo', 'cy', '(dee)']);
   });
 
-  it("drops the rep's own saved user once another draft has taken it", () => {
-    const mine = entry('rep-1', '', {
+  it("disables the rep's own saved user once another draft has taken it", () => {
+    const mine = studioEntry('rep-1', '', {
       saved: rep({ _id: 'rep-1', apiUsername: 'ada' }),
     });
-    const other = entry('draft-2', 'ada');
-    expect(values([mine, other], mine)).toEqual(['bo', 'cy']);
+    const other = studioEntry('draft-2', 'ada');
+    expect(values([mine, other], mine)).toEqual(['(ada)', 'bo', 'cy', '(dee)']);
   });
 
-  it("keeps the rep's own saved user, even one gone from the list", () => {
-    const mine = entry('rep-1', 'gone', {
-      saved: rep({ _id: 'rep-1', apiUsername: 'gone' }),
-    });
-    expect(values([mine], mine)).toEqual(['ada', 'bo', 'cy', 'gone']);
+  it("always lists the rep's own saved user, even an API user or one gone from the list", () => {
+    const own = (apiUsername: string) => {
+      const mine = studioEntry('rep-1', apiUsername, {
+        saved: rep({ _id: 'rep-1', apiUsername }),
+      });
+      return values([mine], mine);
+    };
+    expect(own('ada')).toEqual(['ada', 'bo', 'cy', '(dee)']);
+    expect(own('robot')).toEqual(['ada', 'bo', 'cy', '(dee)', 'robot']);
+    expect(own('gone')).toEqual(['ada', 'bo', 'cy', '(dee)', 'gone']);
   });
 });
 
@@ -628,36 +724,85 @@ describe('salesRepPeople', () => {
   });
 });
 
-describe('filterSalesRepPeople', () => {
-  const people = salesRepPeople(
-    [
+describe('salesRepPersonPicks', () => {
+  it("keys each person by lowercase email, with no name when there's none", () => {
+    const person = { firstName: '', lastName: '', phone: '', taken: true };
+    expect(
+      salesRepPersonPicks([{ ...person, email: 'Ada@Example.com' }]),
+    ).toEqual([
       {
-        _id: 'ada@example.com',
-        _type: 'geins.wholesale_buyer',
+        key: 'ada@example.com',
+        name: '',
+        email: 'Ada@Example.com',
+        taken: true,
+      },
+    ]);
+  });
+});
+
+describe('salesRepStudioPicks', () => {
+  it('offers personal users, marking those who are a rep already', () => {
+    const users: User[] = [
+      {
+        ...studioUser('ada'),
         firstName: 'Ada',
         lastName: 'Lovelace',
+        email: 'ada@example.com',
       },
+      { ...studioUser('bo'), email: null },
+      studioUser('robot', 'api'),
+      studioUser('cy'),
+      studioUser('dee'),
+    ];
+    const taken = salesRepTakenStudioUsers(new Set(['bo']), [
+      studioEntry('draft-1', 'cy'),
+      studioEntry('rep-1', 'dee', { markedForDeletion: true }),
+    ]);
+    expect(salesRepStudioPicks(users, taken)).toEqual([
       {
-        _id: 'bo@north.se',
-        _type: 'geins.wholesale_buyer',
-        firstName: 'Bo',
-        lastName: 'Ek',
+        key: 'ada',
+        name: 'Ada Lovelace',
+        email: 'ada@example.com',
+        taken: false,
       },
-    ],
-    new Set(),
-  );
+      { key: 'bo', name: 'bo', email: '', taken: true },
+      { key: 'cy', name: 'cy', email: '', taken: true },
+      { key: 'dee', name: 'dee', email: '', taken: false },
+    ]);
+  });
+});
+
+describe('filterSalesRepPicks', () => {
+  const picks = [
+    {
+      key: 'ada',
+      name: 'Ada Lovelace',
+      email: 'ada@example.com',
+      taken: false,
+    },
+    { key: 'bo', name: 'Bo Ek', email: 'bo@north.se', taken: false },
+  ];
+  const keys = (search: string) =>
+    filterSalesRepPicks(picks, search).map((pick) => pick.key);
 
   it('matches the full name or the email, case ignored', () => {
-    expect(
-      filterSalesRepPeople(people, 'ada love').map((p) => p.email),
-    ).toEqual(['ada@example.com']);
-    expect(filterSalesRepPeople(people, ' NORTH ').map((p) => p.email)).toEqual(
-      ['bo@north.se'],
-    );
+    expect(keys('ada love')).toEqual(['ada']);
+    expect(keys(' NORTH ')).toEqual(['bo']);
   });
 
   it('keeps everyone for an empty search', () => {
-    expect(filterSalesRepPeople(people, '  ')).toHaveLength(2);
+    expect(keys('  ')).toEqual(['ada', 'bo']);
+  });
+});
+
+describe('salesRepDraftFromStudioUser', () => {
+  it('starts an active draft that works in Studio only and can be saved', () => {
+    const draft = emptySalesRepDraft(salesRepDraftFromStudioUser('ada'));
+    expect(salesRepDraftIssues(draft, { isNew: true })).toEqual([]);
+    expect(salesRepCreateBody(draft, 'org-1')).toEqual({
+      salesOrganizationId: 'org-1',
+      apiUsername: 'ada',
+    });
   });
 });
 
