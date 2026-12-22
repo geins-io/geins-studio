@@ -44,7 +44,7 @@ interface UseCompanyOrdersReturnType {
  * @property {Ref<boolean>} ordersError - True when the last order fetch failed
  * @property {ComputedRef} orderColumns - Computed column definitions for orders table
  * @property {object} columnOptionsOrders - Column configuration options for orders
- * @property {function} fetchOrders - Fetches orders from API with filtering and transformation
+ * @property {function} fetchOrders - Fetches orders from API with filtering and transformation, newest first
  * @property {function} transformOrdersForList - Transforms API orders to display format
  * @property {function} getBuyerNameByEmail - Gets buyer display name by email or returns email if not found
  */
@@ -176,8 +176,14 @@ export const useCompanyOrders = (): UseCompanyOrdersReturnType => {
       );
 
       if (ordersData.value) {
+        // The order query has no sort option, so newest first is set here.
+        const newestFirst = [...ordersData.value.items].sort(
+          (a, b) =>
+            new Date(b.dateCreated).getTime() -
+            new Date(a.dateCreated).getTime(),
+        );
         ordersList.value = transformOrdersForList(
-          ordersData.value.items,
+          newestFirst,
           allPriceLists,
           allCompanies,
           allBuyers,

@@ -46,7 +46,7 @@ await fetchOrders(
 
 ### `ordersList`
 
-A `ref` containing the list of transformed customer orders.
+A `ref` containing the list of transformed customer orders, newest first (`dateCreated`). The order query has no sort option, so `fetchOrders` sorts them.
 
 ### `ordersLoading`
 
