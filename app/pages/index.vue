@@ -40,11 +40,6 @@ const loadOrders = async () => {
     undefined,
     allCompanies.value ?? [],
   );
-
-  // Order ordersList by dateCreated descending
-  ordersList.value.sort((a, b) => {
-    return new Date(b.created).getTime() - new Date(a.created).getTime();
-  });
 };
 
 if (allCompanies.value.length === 0) {
