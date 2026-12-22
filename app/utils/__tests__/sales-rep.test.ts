@@ -9,7 +9,7 @@ import type {
 } from '#shared/types';
 import {
   emptySalesRepDraft,
-  filterSalesRepPeople,
+  filterSalesRepPicks,
   isEmptySalesRepDraft,
   isSalesRepEntryDirty,
   salesRepCreateBody,
@@ -18,16 +18,19 @@ import {
   salesRepDistrictRows,
   salesRepDraftFrom,
   salesRepDraftFromPerson,
+  salesRepDraftFromStudioUser,
   salesRepDraftIssues,
   salesRepGrantList,
   salesRepGrantUpdate,
   salesRepHasLogin,
   salesRepInviteBlock,
   salesRepPeople,
+  salesRepPersonPicks,
   salesRepReachEmptyReason,
   salesRepSavePlan,
   salesRepsToInvite,
   salesRepStudioOptions,
+  salesRepStudioPicks,
   salesRepTakenEmails,
   salesRepTakenStudioUsers,
   salesRepUpdateBody,
@@ -656,36 +659,85 @@ describe('salesRepPeople', () => {
   });
 });
 
-describe('filterSalesRepPeople', () => {
-  const people = salesRepPeople(
-    [
+describe('salesRepPersonPicks', () => {
+  it("keys each person by lowercase email, with no name when there's none", () => {
+    const person = { firstName: '', lastName: '', phone: '', taken: true };
+    expect(
+      salesRepPersonPicks([{ ...person, email: 'Ada@Example.com' }]),
+    ).toEqual([
       {
-        _id: 'ada@example.com',
-        _type: 'geins.wholesale_buyer',
+        key: 'ada@example.com',
+        name: '',
+        email: 'Ada@Example.com',
+        taken: true,
+      },
+    ]);
+  });
+});
+
+describe('salesRepStudioPicks', () => {
+  it('offers personal users, marking those who are a rep already', () => {
+    const users: User[] = [
+      {
+        ...studioUser('ada'),
         firstName: 'Ada',
         lastName: 'Lovelace',
+        email: 'ada@example.com',
       },
+      { ...studioUser('bo'), email: null },
+      studioUser('robot', 'api'),
+      studioUser('cy'),
+      studioUser('dee'),
+    ];
+    const taken = salesRepTakenStudioUsers(new Set(['bo']), [
+      studioEntry('draft-1', 'cy'),
+      studioEntry('rep-1', 'dee', { markedForDeletion: true }),
+    ]);
+    expect(salesRepStudioPicks(users, taken)).toEqual([
       {
-        _id: 'bo@north.se',
-        _type: 'geins.wholesale_buyer',
-        firstName: 'Bo',
-        lastName: 'Ek',
+        key: 'ada',
+        name: 'Ada Lovelace',
+        email: 'ada@example.com',
+        taken: false,
       },
-    ],
-    new Set(),
-  );
+      { key: 'bo', name: 'bo', email: '', taken: true },
+      { key: 'cy', name: 'cy', email: '', taken: true },
+      { key: 'dee', name: 'dee', email: '', taken: false },
+    ]);
+  });
+});
+
+describe('filterSalesRepPicks', () => {
+  const picks = [
+    {
+      key: 'ada',
+      name: 'Ada Lovelace',
+      email: 'ada@example.com',
+      taken: false,
+    },
+    { key: 'bo', name: 'Bo Ek', email: 'bo@north.se', taken: false },
+  ];
+  const keys = (search: string) =>
+    filterSalesRepPicks(picks, search).map((pick) => pick.key);
 
   it('matches the full name or the email, case ignored', () => {
-    expect(
-      filterSalesRepPeople(people, 'ada love').map((p) => p.email),
-    ).toEqual(['ada@example.com']);
-    expect(filterSalesRepPeople(people, ' NORTH ').map((p) => p.email)).toEqual(
-      ['bo@north.se'],
-    );
+    expect(keys('ada love')).toEqual(['ada']);
+    expect(keys(' NORTH ')).toEqual(['bo']);
   });
 
   it('keeps everyone for an empty search', () => {
-    expect(filterSalesRepPeople(people, '  ')).toHaveLength(2);
+    expect(keys('  ')).toEqual(['ada', 'bo']);
+  });
+});
+
+describe('salesRepDraftFromStudioUser', () => {
+  it('starts an active draft that works in Studio only and can be saved', () => {
+    const draft = emptySalesRepDraft(salesRepDraftFromStudioUser('ada'));
+    expect(salesRepDraftIssues(draft, { isNew: true })).toEqual([]);
+    expect(salesRepCreateBody(draft, 'org-1')).toEqual({
+      salesOrganizationId: 'org-1',
+      apiUsername: 'ada',
+    });
   });
 });
 

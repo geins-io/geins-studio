@@ -2,16 +2,21 @@
 import type {
   CompanyBuyer,
   SalesRepPerson,
+  SalesRepPick,
   SchemaFormFieldOption,
 } from '#shared/types';
 
 const props = defineProps<{
   organizationName: string;
-  /** The organisation's linked company, whose people it offers. */
+  /** The organisation's linked company, whose people it offers; empty for none. */
   companyId: string;
   companyName: string;
   /** Storefront logins the page's reps and drafts already use, lowercase (`salesRepTakenEmails`). */
   takenEmails: Set<string>;
+  /** The merchant's Studio users, those already a rep marked `taken`. */
+  studioUsers: SalesRepPick[];
+  studioUsersLoading?: boolean;
+  studioUsersError?: boolean;
 }>();
 const open = defineModel<boolean>('open', { default: false });
 const emit = defineEmits<{
@@ -19,6 +24,10 @@ const emit = defineEmits<{
   'add-new': [];
   /** The people picked: the host adds a draft rep for each and closes the dialog. */
   'add-people': [people: SalesRepPerson[]];
+  /** The Studio users picked, by id: the host adds a draft rep for each and closes the dialog. */
+  'add-studio-users': [apiUsernames: string[]];
+  /** The Studio users are needed, or a failed load should be retried. */
+  'load-studio-users': [];
 }>();
 
 const { t } = useI18n();
@@ -28,7 +37,7 @@ const { geinsLogError } = useGeinsLog(
 );
 
 const mode = ref('new');
-const choosing = computed(() => mode.value === 'existing');
+const choosing = computed(() => mode.value !== 'new');
 const modeOptions = computed<SchemaFormFieldOption[]>(() => [
   {
     value: 'new',
@@ -36,13 +45,23 @@ const modeOptions = computed<SchemaFormFieldOption[]>(() => [
     description: t('sales_organisations.add_rep_new_description'),
     icon: 'UserPlus',
   },
+  ...(props.companyId
+    ? [
+        {
+          value: 'existing',
+          label: t('sales_organisations.add_rep_existing', {
+            company: props.companyName,
+          }),
+          description: t('sales_organisations.add_rep_existing_description'),
+          icon: 'Building2',
+        },
+      ]
+    : []),
   {
-    value: 'existing',
-    label: t('sales_organisations.add_rep_existing', {
-      company: props.companyName,
-    }),
-    description: t('sales_organisations.add_rep_existing_description'),
-    icon: 'Building2',
+    value: 'studio',
+    label: t('sales_organisations.add_rep_studio'),
+    description: t('sales_organisations.add_rep_studio_description'),
+    icon: 'UsersRound',
   },
 ]);
 
@@ -72,7 +91,12 @@ const load = async () => {
 };
 
 const picked = ref<string[]>([]);
-const search = ref('');
+// The other list's picks don't carry over, and the Studio users load only once
+// someone asks for them.
+watch(mode, (value) => {
+  picked.value = [];
+  if (value === 'studio') emit('load-studio-users');
+});
 
 // Each open starts over and reads the company's people again.
 watch(
@@ -81,7 +105,6 @@ watch(
     if (!isOpen) return;
     mode.value = 'new';
     picked.value = [];
-    search.value = '';
     buyers.value = [];
     if (props.companyId) load();
   },
@@ -89,31 +112,28 @@ watch(
 );
 
 const people = computed(() => salesRepPeople(buyers.value, props.takenEmails));
-const free = computed(() => people.value.filter((person) => !person.taken));
-// The search narrows the list only: "Everyone" still means everyone.
-const shown = computed(() => filterSalesRepPeople(people.value, search.value));
-
-const keyOf = (person: SalesRepPerson) => person.email.toLowerCase();
-const isPicked = (person: SalesRepPerson) =>
-  picked.value.includes(keyOf(person));
-const pickedPeople = computed(() => free.value.filter(isPicked));
-const allPicked = computed(
-  () =>
-    free.value.length > 0 && pickedPeople.value.length === free.value.length,
-);
-
-const toggle = (person: SalesRepPerson, on: boolean) => {
-  const key = keyOf(person);
-  picked.value = on
-    ? [...picked.value, key]
-    : picked.value.filter((k) => k !== key);
-};
-const toggleAll = () => {
-  picked.value = allPicked.value ? [] : free.value.map(keyOf);
+const peoplePicks = computed(() => salesRepPersonPicks(people.value));
+// By key, and never a taken one: the lists can change while the dialog is open.
+const pickedKeys = computed(() => {
+  const picks = mode.value === 'studio' ? props.studioUsers : peoplePicks.value;
+  return picks
+    .filter((pick) => !pick.taken && picked.value.includes(pick.key))
+    .map((pick) => pick.key);
+});
+const add = () => {
+  if (mode.value === 'studio') {
+    emit('add-studio-users', pickedKeys.value);
+    return;
+  }
+  const keys = new Set(pickedKeys.value);
+  emit(
+    'add-people',
+    people.value.filter((person) => keys.has(person.email.toLowerCase())),
+  );
 };
 
 const addLabel = computed(() => {
-  const count = pickedPeople.value.length;
+  const count = pickedKeys.value.length;
   return count > 1
     ? t('add_nr_of_entity', { entityKey: 'sales_rep', count }, count)
     : t('add_entity', { entityKey: 'sales_rep' });
@@ -122,151 +142,85 @@ const addLabel = computed(() => {
 
 <template>
   <Dialog v-model:open="open">
-    <DialogContent class="sm:max-w-lg">
+    <!-- Only the middle scrolls, so the header and the buttons stay in view. -->
+    <DialogContent
+      class="max-h-[85vh] grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-lg"
+    >
       <DialogHeader>
         <DialogTitle>
           {{ t('add_entity', { entityKey: 'sales_rep' }) }}
         </DialogTitle>
         <DialogDescription>
           {{
-            t('sales_organisations.add_rep_description', {
-              name: organizationName,
-              company: companyName,
-            })
+            companyId
+              ? t('sales_organisations.add_rep_description', {
+                  name: organizationName,
+                  company: companyName,
+                })
+              : t('sales_organisations.add_rep_description_unlinked')
           }}
         </DialogDescription>
       </DialogHeader>
 
-      <FormInputRadioCards v-model="mode" :options="modeOptions" :columns="1" />
-
-      <template v-if="choosing">
-        <div v-if="loading" class="space-y-1 rounded-lg border px-3 py-2">
-          <div v-for="i in 3" :key="i" class="flex items-center gap-3 py-2">
-            <Skeleton class="size-4 rounded-sm" />
-            <div class="flex flex-col gap-1.5">
-              <Skeleton class="h-3.5 w-32" />
-              <Skeleton class="h-3 w-44" />
-            </div>
-          </div>
-        </div>
-        <div
-          v-else-if="error"
-          class="flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-sm"
+      <div class="-mx-1 overflow-y-auto px-1">
+        <FormInputRadioCards
+          v-model="mode"
+          :options="modeOptions"
+          :columns="1"
+          class="gap-3"
         >
-          <span class="text-destructive">
-            {{
-              t('sales_organisations.add_rep_people_error', {
-                company: companyName,
-              })
-            }}
-          </span>
-          <ButtonIcon icon="retry" variant="secondary" size="sm" @click="load">
-            {{ t('retry') }}
-          </ButtonIcon>
-        </div>
-        <p v-else-if="!people.length" class="text-muted-foreground text-sm">
-          {{
-            t('sales_organisations.add_rep_nobody', { company: companyName })
-          }}
-        </p>
-        <p v-else-if="!free.length" class="text-muted-foreground text-sm">
-          {{
-            t('sales_organisations.add_rep_all_taken', { company: companyName })
-          }}
-        </p>
-        <!-- "Everyone" and the search stay put; only the people scroll. -->
-        <div v-else class="overflow-hidden rounded-lg border">
-          <label
-            class="hover:bg-muted/50 flex cursor-pointer items-center gap-3 border-b px-3 py-2.5"
-          >
-            <Checkbox
-              :model-value="allPicked"
-              @update:model-value="toggleAll"
-            />
-            <span class="flex-1 text-sm font-medium">
-              {{
+          <template #after="{ option }">
+            <SalesOrganizationRepPickList
+              v-if="option.value === 'existing'"
+              v-model="picked"
+              :people="peoplePicks"
+              :loading="loading"
+              :error="error"
+              :all-label="
                 t('sales_organisations.add_rep_everyone', {
                   company: companyName,
                 })
-              }}
-            </span>
-            <span class="text-muted-foreground text-xs tabular-nums">
-              {{ free.length }}
-            </span>
-          </label>
-          <div class="relative border-b px-3 py-2">
-            <Input
-              size="md"
-              class="w-full pl-8"
-              :input-class="search ? 'pr-8' : ''"
-              :placeholder="t('sales_organisations.add_rep_search')"
-              :model-value="search"
-              @update:model-value="search = String($event)"
-            >
-              <template v-if="search" #icon>
-                <button
-                  type="button"
-                  class="text-muted-foreground hover:text-foreground"
-                  :aria-label="t('clear_search')"
-                  @click="search = ''"
-                >
-                  <LucideX class="size-3.5" />
-                </button>
-              </template>
-            </Input>
-            <span
-              class="absolute inset-y-0 start-3 flex items-center justify-center px-3"
-            >
-              <LucideSearch class="text-foreground size-4" aria-hidden="true" />
-            </span>
-          </div>
-          <div class="max-h-60 divide-y overflow-y-auto">
-            <p
-              v-if="!shown.length"
-              class="text-muted-foreground px-3 py-3 text-sm"
-            >
-              {{ t('sales_organisations.add_rep_no_match', { query: search }) }}
-            </p>
-            <label
-              v-for="person in shown"
-              :key="keyOf(person)"
-              :class="
-                cn(
-                  'flex items-center gap-3 px-3 py-2.5',
-                  !person.taken && 'hover:bg-muted/50 cursor-pointer',
-                )
               "
-            >
-              <Checkbox
-                :model-value="person.taken || isPicked(person)"
-                :disabled="person.taken"
-                @update:model-value="toggle(person, !!$event)"
-              />
-              <span class="min-w-0 flex-1">
-                <span v-if="fullName(person)" class="block truncate text-sm">
-                  {{ fullName(person) }}
-                </span>
-                <span class="text-muted-foreground block truncate text-xs">
-                  {{ person.email }}
-                </span>
-              </span>
-              <Badge v-if="person.taken" variant="secondary" size="sm">
-                {{ t('sales_organisations.add_rep_taken') }}
-              </Badge>
-            </label>
-          </div>
-        </div>
-      </template>
+              :empty-text="
+                t('sales_organisations.add_rep_nobody', {
+                  company: companyName,
+                })
+              "
+              :all-taken-text="
+                t('sales_organisations.add_rep_all_taken', {
+                  company: companyName,
+                })
+              "
+              :error-text="
+                t('sales_organisations.add_rep_people_error', {
+                  company: companyName,
+                })
+              "
+              @retry="load"
+            />
+            <SalesOrganizationRepPickList
+              v-else-if="option.value === 'studio'"
+              v-model="picked"
+              :people="studioUsers"
+              :loading="studioUsersLoading"
+              :error="studioUsersError"
+              :all-label="t('sales_organisations.add_rep_studio_everyone')"
+              :empty-text="t('sales_organisations.add_rep_studio_nobody')"
+              :all-taken-text="
+                t('sales_organisations.add_rep_studio_all_taken')
+              "
+              :error-text="t('sales_organisations.add_rep_studio_error')"
+              @retry="emit('load-studio-users')"
+            />
+          </template>
+        </FormInputRadioCards>
+      </div>
 
       <DialogFooter>
         <Button variant="outline" @click="open = false">
           {{ t('cancel') }}
         </Button>
-        <Button
-          v-if="choosing"
-          :disabled="!pickedPeople.length"
-          @click="emit('add-people', pickedPeople)"
-        >
+        <Button v-if="choosing" :disabled="!pickedKeys.length" @click="add">
           {{ addLabel }}
         </Button>
         <Button v-else @click="emit('add-new')">

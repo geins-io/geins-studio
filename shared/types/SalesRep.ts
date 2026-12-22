@@ -112,6 +112,16 @@ export interface SalesRepPerson {
   taken: boolean;
 }
 
+/** A row of Add sales rep's pick list: a company person or a Studio user. */
+export interface SalesRepPick {
+  key: string;
+  /** Empty when only the email is known. */
+  name: string;
+  email: string;
+  /** Already a sales rep: listed, but can't be picked. */
+  taken: boolean;
+}
+
 export interface SalesRepAccountBase {
   name: string;
   /** Customer number. */
