@@ -28,8 +28,8 @@ import {
   salesRepSavePlan,
   salesRepsToInvite,
   salesRepStudioOptions,
-  salesRepStudioUsers,
   salesRepTakenEmails,
+  salesRepTakenStudioUsers,
   salesRepUpdateBody,
 } from '../sales-rep';
 
@@ -453,80 +453,108 @@ describe('salesRepCompanyRows', () => {
   });
 });
 
-describe('salesRepStudioUsers', () => {
-  const user = (_id: string, apiUserType: User['apiUserType']): User => ({
-    _id,
-    _type: 'user',
-    name: _id,
-    apiUserType,
-  });
-  const users = [
-    user('free', 'personal'),
-    user('taken', 'personal'),
-    user('robot', 'api'),
-    user('own', 'api'),
-  ];
+const studioUser = (
+  _id: string,
+  apiUserType: User['apiUserType'] = 'personal',
+): User => ({ _id, _type: 'user', name: _id, apiUserType });
 
-  it("offers free personal users plus the rep's own", () => {
-    expect(
-      salesRepStudioUsers(users, new Set(['taken', 'own']), 'own').map(
-        (u) => u._id,
-      ),
-    ).toEqual(['free', 'own']);
+const studioEntry = (
+  key: string,
+  apiUsername: string,
+  extra: Partial<SalesRepEntry> = {},
+): SalesRepEntry => ({
+  key,
+  draft: emptySalesRepDraft({ apiUsername }),
+  ...extra,
+});
+
+describe('salesRepTakenStudioUsers', () => {
+  it("adds this page's reps and drafts to those taken elsewhere", () => {
+    const taken = salesRepTakenStudioUsers(new Set(['dee']), [
+      studioEntry('rep-1', 'ada', { saved: rep({ apiUsername: 'ada' }) }),
+      studioEntry('draft-1', 'bo'),
+      studioEntry('draft-2', ''),
+    ]);
+    expect([...taken]).toEqual(['dee', 'ada', 'bo']);
+  });
+
+  it('frees the user of a rep marked for deletion', () => {
+    const taken = salesRepTakenStudioUsers(new Set(), [
+      studioEntry('rep-1', 'ada', { markedForDeletion: true }),
+    ]);
+    expect(taken.size).toBe(0);
   });
 });
 
 describe('salesRepStudioOptions', () => {
-  const user = (_id: string, apiUserType: User['apiUserType']): User => ({
-    _id,
-    _type: 'user',
-    name: _id,
-    apiUserType,
-  });
-  const users = ['ada', 'bo', 'cy', 'dee'].map((id) => user(id, 'personal'));
-  const entry = (
-    key: string,
-    apiUsername: string,
-    extra: Partial<SalesRepEntry> = {},
-  ): SalesRepEntry => ({
-    key,
-    draft: emptySalesRepDraft({ apiUsername }),
-    ...extra,
-  });
+  const users = [
+    ...['ada', 'bo', 'cy', 'dee'].map((id) => studioUser(id)),
+    studioUser('robot', 'api'),
+  ];
+  // Every option's value, with the ones that can't be picked in brackets.
   const values = (entries: SalesRepEntry[], current: SalesRepEntry) =>
     salesRepStudioOptions(
       users,
       new Set(['dee']),
       current,
       entries,
-      (u) => u.name,
-    ).map((option) => option.value);
+      'Taken',
+    ).map((option) => (option.disabled ? `(${option.value})` : option.value));
 
-  it("leaves out users other entries have, but not the rep's own pick", () => {
-    const mine = entry('draft-1', 'ada');
-    const other = entry('draft-2', 'bo');
-    expect(values([mine, other], mine)).toEqual(['ada', 'cy']);
+  it('disables the users other reps have, saying why', () => {
+    const mine = studioEntry('draft-1', 'ada');
+    const other = studioEntry('draft-2', 'bo');
+    expect(values([mine, other], mine)).toEqual(['ada', '(bo)', 'cy', '(dee)']);
+    expect(
+      salesRepStudioOptions(users, new Set(['dee']), mine, [mine], 'Taken').at(
+        -1,
+      ),
+    ).toEqual({ label: 'dee', value: 'dee', disabled: true, note: 'Taken' });
+  });
+
+  it('labels a user with name and email, once each', () => {
+    const label = (user: User) => {
+      const mine = studioEntry('draft-1', '');
+      return salesRepStudioOptions([user], new Set(), mine, [mine], 'Taken')[0]
+        ?.label;
+    };
+    const ada = {
+      ...studioUser('ada'),
+      firstName: 'Ada',
+      lastName: 'Lovelace',
+      email: 'ada@example.com',
+    };
+    expect(label(ada)).toBe('Ada Lovelace · ada@example.com');
+    expect(label({ ...ada, email: null })).toBe('Ada Lovelace');
+    expect(label({ ...studioUser('bo@north.se'), email: 'bo@north.se' })).toBe(
+      'bo@north.se',
+    );
   });
 
   it('frees the user of a rep marked for deletion', () => {
-    const mine = entry('draft-1', '');
-    const removed = entry('rep-2', 'bo', { markedForDeletion: true });
-    expect(values([mine, removed], mine)).toEqual(['ada', 'bo', 'cy']);
+    const mine = studioEntry('draft-1', '');
+    const removed = studioEntry('rep-2', 'bo', { markedForDeletion: true });
+    expect(values([mine, removed], mine)).toEqual(['ada', 'bo', 'cy', '(dee)']);
   });
 
-  it("drops the rep's own saved user once another draft has taken it", () => {
-    const mine = entry('rep-1', '', {
+  it("disables the rep's own saved user once another draft has taken it", () => {
+    const mine = studioEntry('rep-1', '', {
       saved: rep({ _id: 'rep-1', apiUsername: 'ada' }),
     });
-    const other = entry('draft-2', 'ada');
-    expect(values([mine, other], mine)).toEqual(['bo', 'cy']);
+    const other = studioEntry('draft-2', 'ada');
+    expect(values([mine, other], mine)).toEqual(['(ada)', 'bo', 'cy', '(dee)']);
   });
 
-  it("keeps the rep's own saved user, even one gone from the list", () => {
-    const mine = entry('rep-1', 'gone', {
-      saved: rep({ _id: 'rep-1', apiUsername: 'gone' }),
-    });
-    expect(values([mine], mine)).toEqual(['ada', 'bo', 'cy', 'gone']);
+  it("always lists the rep's own saved user, even an API user or one gone from the list", () => {
+    const own = (apiUsername: string) => {
+      const mine = studioEntry('rep-1', apiUsername, {
+        saved: rep({ _id: 'rep-1', apiUsername }),
+      });
+      return values([mine], mine);
+    };
+    expect(own('ada')).toEqual(['ada', 'bo', 'cy', '(dee)']);
+    expect(own('robot')).toEqual(['ada', 'bo', 'cy', '(dee)', 'robot']);
+    expect(own('gone')).toEqual(['ada', 'bo', 'cy', '(dee)', 'gone']);
   });
 });
 

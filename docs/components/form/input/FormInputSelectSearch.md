@@ -7,6 +7,7 @@
 - Portaled dropdown via reka-ui `ComboboxPortal` — escapes parent overflow/clip issues
 - Optional `disableTeleport` switches to inline `position`, useful inside dialogs/sheets
 - Built-in search filter, empty state, "select…" placeholder via i18n
+- Items can be `disabled`, with a `note` saying why
 - Hidden autocomplete-bridge `<input>` so browser autofill still hits the model
 - `string` model bound via `defineModel<string>()`
 
@@ -42,6 +43,20 @@ dataSet: PlainDataItem[]
 ```
 
 Selectable items with `{ value, label }` shape. It may load after the value: the selection picks up the item's label when it arrives.
+
+An item with `disabled` is listed but can't be picked. `note` is muted text at the end of the row; the search matches the label only.
+
+```ts
+const users: PlainDataItem[] = [
+  { value: 'ada', label: 'Ada Lovelace' },
+  {
+    value: 'bo',
+    label: 'Bo Ek',
+    disabled: true,
+    note: t('sales_organisations.add_rep_taken'),
+  },
+];
+```
 
 ### `entityKey`
 
@@ -85,6 +100,8 @@ The selected value (matches one of `dataSet[i].value`).
 interface PlainDataItem {
   value: string;
   label: string;
+  disabled?: boolean;
+  note?: string;
 }
 ```
 

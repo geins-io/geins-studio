@@ -17,13 +17,14 @@ export interface UseSalesRepStudioUsersReturnType {
 
 /**
  * The Studio users a sales rep's Studio login is picked from: the merchant's
- * users (`userApi.list()`), less the ones another rep has — in another
+ * users (`userApi.list()`), with the ones another rep has disabled — in another
  * organisation (one read of every rep) or in this one's entries, drafts
  * included.
  */
 export function useSalesRepStudioUsers({
   salesOrganizationId,
 }: UseSalesRepStudioUsersOptions): UseSalesRepStudioUsersReturnType {
+  const { t } = useI18n();
   const { userApi, customerApi } = useGeinsRepository();
   const { geinsLogError } = useGeinsLog(
     'composables/customers/useSalesRepStudioUsers',
@@ -76,7 +77,7 @@ export function useSalesRepStudioUsers({
       takenElsewhere.value,
       entry,
       entries,
-      fullName,
+      t('sales_organisations.add_rep_taken'),
     );
 
   return { users, load, nameOf, optionsFor };

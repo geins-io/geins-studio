@@ -223,9 +223,21 @@ const handleKeyDown = () => {
         </ComboboxEmpty>
 
         <ComboboxGroup class="max-h-75 overflow-auto">
-          <ComboboxItem v-for="item in dataSet" :key="item.value" :value="item">
+          <ComboboxItem
+            v-for="item in dataSet"
+            :key="item.value"
+            :value="item"
+            :text-value="item.label"
+            :disabled="item.disabled"
+          >
             {{ item.label }}
 
+            <span
+              v-if="item.note"
+              class="text-muted-foreground ml-auto shrink-0 text-xs"
+            >
+              {{ item.note }}
+            </span>
             <ComboboxItemIndicator>
               <LucideCheck :class="cn('ml-auto size-4')" />
             </ComboboxItemIndicator>

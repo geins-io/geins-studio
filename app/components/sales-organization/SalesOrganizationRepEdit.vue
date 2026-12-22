@@ -20,7 +20,7 @@ const props = withDefaults(
     /** The saved organisation: its name, and its grants every rep holds. */
     organization?: SalesOrganization;
     studioUserOptions: PlainDataItem[];
-    /** The picked Studio user's name: a rep without a storefront login shows it. */
+    /** The picked Studio user's name: the title of a new rep without a storefront login. */
     studioUserName?: string;
     /** A new rep starts with its Studio login switched on. */
     studioByDefault?: boolean;
@@ -161,18 +161,6 @@ const title = computed(() => {
     : props.saved?.displayName || props.studioUserName;
   return name || t('new_entity', { entityKey: 'sales_rep' });
 });
-const readOnlyName = computed(
-  () => props.saved?.displayName || props.studioUserName,
-);
-
-const storefrontDescription = computed(() => {
-  if (isNew.value) return t('sales_organisations.rep_storefront_description');
-  return storefront.value
-    ? t('sales_organisations.rep_storefront_saved_on', {
-        email: draft.value.email,
-      })
-    : t('sales_organisations.rep_storefront_saved_off');
-});
 
 // INVITE
 // The API keeps no invite state, so "sent" only lasts this session.
@@ -266,114 +254,18 @@ defineExpose({ validate });
       </FormField>
     </ContentEditCard>
 
-    <ContentEditCard :title="$t('details')">
-      <FormGridWrap>
-        <template v-if="storefront">
-          <FormGrid design="1+1">
-            <FormField
-              v-slot="{ componentField }"
-              name="firstName"
-              :validate-on-blur="true"
-              keep-value
-            >
-              <FormItem>
-                <FormLabel>{{ $t('person.first_name') }}</FormLabel>
-                <FormControl>
-                  <Input v-bind="componentField" type="text" />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            </FormField>
-            <FormField
-              v-slot="{ componentField }"
-              name="lastName"
-              :validate-on-blur="true"
-              keep-value
-            >
-              <FormItem>
-                <FormLabel>{{ $t('person.last_name') }}</FormLabel>
-                <FormControl>
-                  <Input v-bind="componentField" type="text" />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            </FormField>
-          </FormGrid>
-          <FormGrid design="1+1">
-            <FormField
-              v-if="isNew"
-              v-slot="{ componentField }"
-              name="email"
-              :validate-on-blur="true"
-              keep-value
-            >
-              <FormItem>
-                <FormLabel>{{ $t('email') }}</FormLabel>
-                <FormControl>
-                  <Input
-                    v-bind="componentField"
-                    type="email"
-                    autocomplete="off"
-                  />
-                </FormControl>
-                <FormDescription>
-                  {{ $t('sales_organisations.rep_email_description') }}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
-            </FormField>
-            <FormField v-else name="email" keep-value>
-              <FormItem>
-                <FormLabel>{{ $t('email') }}</FormLabel>
-                <FormControl>
-                  <Input :model-value="draft.email" type="email" disabled />
-                </FormControl>
-                <FormDescription>
-                  {{ $t('sales_organisations.rep_email_locked') }}
-                </FormDescription>
-              </FormItem>
-            </FormField>
-            <FormField
-              v-slot="{ componentField }"
-              name="phone"
-              :validate-on-blur="true"
-              keep-value
-            >
-              <FormItem>
-                <FormLabel :optional="true">{{ $t('person.phone') }}</FormLabel>
-                <FormControl>
-                  <Input v-bind="componentField" type="tel" />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            </FormField>
-          </FormGrid>
-        </template>
-        <FormGrid v-else design="1">
-          <FormField name="readOnlyName">
-            <FormItem>
-              <FormLabel>{{ $t('name') }}</FormLabel>
-              <FormControl>
-                <Input :model-value="readOnlyName" type="text" disabled />
-              </FormControl>
-              <FormDescription>
-                {{ $t('sales_organisations.rep_details_need_storefront') }}
-              </FormDescription>
-            </FormItem>
-          </FormField>
-        </FormGrid>
-      </FormGridWrap>
-    </ContentEditCard>
-
     <ContentEditCard
-      :title="$t('sales_organisations.rep_logins')"
-      :description="$t('sales_organisations.rep_logins_description')"
+      :title="$t('sales_organisations.rep_works_in')"
+      :description="$t('sales_organisations.rep_works_in_description')"
     >
       <div class="flex flex-col gap-4">
+        <p v-if="!draft.active" class="text-muted-foreground text-sm">
+          {{ $t('sales_organisations.rep_works_in_paused') }}
+        </p>
         <FormField v-slot="{ value, handleChange }" name="storefront">
           <ContentSwitch
             :label="$t('sales_organisations.rep_storefront')"
-            :description="storefrontDescription"
+            :description="$t('sales_organisations.rep_storefront_description')"
             :locked="!isNew"
             :disabled-tooltip="$t('sales_organisations.rep_storefront_locked')"
             :checked="value"
@@ -385,9 +277,105 @@ defineExpose({ validate });
             "
           >
             <div class="flex flex-col gap-4">
-              <p v-if="isNew" class="text-muted-foreground text-sm">
-                {{ $t('sales_organisations.rep_storefront_existing') }}
-              </p>
+              <FormGridWrap>
+                <FormGrid design="1+1">
+                  <FormField
+                    v-slot="{ componentField }"
+                    name="firstName"
+                    :validate-on-blur="true"
+                    keep-value
+                  >
+                    <FormItem>
+                      <FormLabel>{{ $t('person.first_name') }}</FormLabel>
+                      <FormControl>
+                        <Input v-bind="componentField" type="text" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  </FormField>
+                  <FormField
+                    v-slot="{ componentField }"
+                    name="lastName"
+                    :validate-on-blur="true"
+                    keep-value
+                  >
+                    <FormItem>
+                      <FormLabel>{{ $t('person.last_name') }}</FormLabel>
+                      <FormControl>
+                        <Input v-bind="componentField" type="text" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  </FormField>
+                </FormGrid>
+                <FormGrid design="1+1">
+                  <FormField
+                    v-if="isNew"
+                    v-slot="{ componentField }"
+                    name="email"
+                    :validate-on-blur="true"
+                    keep-value
+                  >
+                    <FormItem>
+                      <FormLabel>{{ $t('email') }}</FormLabel>
+                      <FormControl>
+                        <Input
+                          v-bind="componentField"
+                          type="email"
+                          autocomplete="off"
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        {{ $t('sales_organisations.rep_email_description') }}
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  </FormField>
+                  <FormField v-else name="email" keep-value>
+                    <FormItem>
+                      <FormLabel>{{ $t('email') }}</FormLabel>
+                      <FormControl>
+                        <Input
+                          :model-value="draft.email"
+                          type="email"
+                          disabled
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        {{ $t('sales_organisations.rep_email_locked') }}
+                      </FormDescription>
+                    </FormItem>
+                  </FormField>
+                  <FormField
+                    v-slot="{ componentField }"
+                    name="phone"
+                    :validate-on-blur="true"
+                    keep-value
+                  >
+                    <FormItem>
+                      <FormLabel :optional="true">
+                        {{ $t('person.phone') }}
+                      </FormLabel>
+                      <FormControl>
+                        <Input v-bind="componentField" type="tel" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  </FormField>
+                </FormGrid>
+              </FormGridWrap>
+              <Feedback type="info">
+                <template #title>
+                  {{ $t('sales_organisations.rep_account_note_title') }}
+                </template>
+                <template #description>
+                  {{
+                    isNew
+                      ? $t('sales_organisations.rep_account_note_new')
+                      : $t('sales_organisations.rep_account_note')
+                  }}
+                </template>
+              </Feedback>
               <div
                 class="bg-background flex items-center gap-4 rounded-lg border px-3 py-2.5"
               >
@@ -424,7 +412,9 @@ defineExpose({ validate });
         >
           <FormField v-slot="{ componentField }" name="apiUsername">
             <FormItem>
-              <FormLabel>{{ $t('user') }}</FormLabel>
+              <FormLabel>
+                {{ $t('sales_organisations.rep_studio_user') }}
+              </FormLabel>
               <FormControl>
                 <FormInputSelectSearch
                   :data-set="studioUserOptions"
@@ -433,8 +423,11 @@ defineExpose({ validate });
                   @update:model-value="componentField['onUpdate:modelValue']"
                 />
               </FormControl>
-              <FormDescription>
-                {{ $t('sales_organisations.rep_studio_user_description') }}
+              <FormDescription v-if="!componentField.modelValue">
+                {{ $t('sales_organisations.rep_studio_user_none') }}
+              </FormDescription>
+              <FormDescription v-else-if="!storefront">
+                {{ $t('sales_organisations.rep_studio_user_source') }}
               </FormDescription>
               <FormMessage />
             </FormItem>

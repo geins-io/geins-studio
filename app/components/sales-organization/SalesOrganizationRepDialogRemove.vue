@@ -31,6 +31,9 @@ const emit = defineEmits<{ confirm: [] }>();
             {{ $t('sales_organisations.remove_rep_login') }}
           </span>
           <span class="block">
+            {{ $t('sales_organisations.remove_rep_deactivate') }}
+          </span>
+          <span class="block">
             {{ $t('sales_organisations.remove_rep_on_save') }}
           </span>
         </AlertDialogDescription>
