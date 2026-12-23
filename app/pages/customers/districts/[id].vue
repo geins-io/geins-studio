@@ -512,6 +512,7 @@ if (!createMode.value) {
                 </NuxtLink>
               </Button>
               <Button
+                type="submit"
                 :loading="loading"
                 :disabled="!formValid || loading"
                 @click="handleCreate"
