@@ -27,7 +27,7 @@ export interface UseSalesDistrictDeleteReturnType {
 }
 
 /**
- * Delete flow for a district, shared by the list's row menu and the panel.
+ * Delete flow for a district, shared by the list's row menu and its page.
  * It picks the right dialog before opening it: refused (read-only, companies
  * placed, a rep's read-only grant) or a confirm that says who loses it.
  */

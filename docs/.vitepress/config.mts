@@ -199,6 +199,10 @@ export default defineConfig({
                 link: '/composables/useSalesDistrictDelete.md',
               },
               {
+                text: 'useSalesDistrictCompanies',
+                link: '/composables/useSalesDistrictCompanies.md',
+              },
+              {
                 text: 'useCompanySales',
                 link: '/composables/useCompanySales.md',
               },
@@ -1076,10 +1080,6 @@ export default defineConfig({
             text: 'District',
             collapsed: true,
             items: [
-              {
-                text: 'DistrictPanel',
-                link: '/components/district/DistrictPanel.md',
-              },
               {
                 text: 'DistrictCompanies',
                 link: '/components/district/DistrictCompanies.md',
