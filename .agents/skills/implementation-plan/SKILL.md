@@ -30,8 +30,9 @@ LLMs producing implementation plans tend to fail in predictable ways:
 3. **Architecture drift** — following textbook patterns instead of the repo's actual patterns
 4. **Missing pre-flight** — jumping to code without checking issue state, branch strategy, or blocking dependencies
 5. **Scope creep by detail** — listing speculative endpoints that look thorough but are largely wrong
+6. **Hand-rolling** — building a one-off part because the design shows it, when a shared component does the job
 
-This skill prevents all five by enforcing a strict sequence: orient -> gather facts -> plan -> scope -> verify.
+This skill prevents all six by enforcing a strict sequence: orient -> gather facts -> plan -> scope -> verify.
 
 ## Before you start
 
@@ -81,7 +82,8 @@ This is the most important phase. Read the actual codebase to understand:
 **Specification check:**
 - If the feature involves an API: find the OpenAPI spec, GraphQL schema, or endpoint documentation.
   Derive types and contracts from the spec, not from imagination.
-- If the feature involves a UI: find design files, component libraries, or existing similar screens.
+- If the feature involves a UI: find design files, component libraries, or existing similar screens. Then match every part of
+  the design to an existing component (`geins-ui-components` → "Which component for what").
 - If the feature involves data: find the schema, migrations pattern, and existing model conventions.
 
 **The spec-first rule:** If the issue requires external contracts (API specs, schemas, protocols)
@@ -110,6 +112,10 @@ convention each one demonstrates.
 ### 2. [Next component/file group]
 ...
 
+## UI parts
+For UI work: each part → the component it uses → existing / extend / new → who decided. A new or one-off part
+without a recorded decision goes under Open questions, and is asked before any code is written.
+
 ## Wiring
 How the new code connects to the existing app (registration, exports, imports, config).
 
@@ -135,6 +141,7 @@ Before presenting the plan, verify it against these criteria:
 - [ ] Registration/wiring steps are explicit and match the repo's actual wiring mechanism
 - [ ] The "Will NOT do" section exists and is specific
 - [ ] No placeholder types or "we'll figure this out later" hand-waving
+- [ ] Every UI part names its component, and no new or one-off part lacks the user's decision
 - [ ] If external specs are needed and unavailable, this is flagged as a blocker
 - [ ] Verification steps include the repo's actual lint/typecheck/test commands
 

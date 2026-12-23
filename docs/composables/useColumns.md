@@ -223,6 +223,22 @@ linkColumns: {
 }
 ```
 
+### `iconColumns`
+
+Set up a column of type `icon`. Give one `icon` for every row, or `resolveIcon` to pick the icon and an optional class per row. Add `entityKey` (or a raw `url`) with `idField` to make the icon a link. Without an `iconColumns` entry the cell is empty.
+
+**Example**
+
+```ts
+columnTypes: { kind: 'icon' },
+iconColumns: {
+  kind: {
+    resolveIcon: (row) =>
+      row.external ? { icon: LucideGlobe } : { icon: LucideBuilding2 },
+  },
+},
+```
+
 ## Properties and Methods
 
 ### `getBasicHeaderStyle`
@@ -291,6 +307,10 @@ Adds a new column to existing column definitions.
   - `columns`: Existing column definitions array
   - `column`: New column definition to add
 - **Returns**: Updated columns array with the new column
+
+:::warning Never write a whole column set by hand
+Build every table's columns with `getColumns`, and add or override only the column it can't make. That keeps headers, padding and cell styles the same in every table. ESLint catches the common form: an array with two or more hand-written columns. A special cell that a second table needs becomes a shared [column type](#column-types).
+:::
 
 ### `addActionsColumn`
 
@@ -373,8 +393,9 @@ When no specific `columnTypes` are provided, the system automatically infers typ
 - Keys exactly named **channels** are inferred as `channels`
 - Keys exactly named **tags** are inferred as `tags`
 - Keys exactly named **active** or **status** are inferred as `status`
-- Keys exactly named **product** (when the data has `articleNumber`) are inferred as `product`
 - All other keys default to `default` type (which handles strings, booleans, and arrays in a graceful manner)
+
+`product` and every other type below is never inferred: set it in `columnTypes`.
 
 ### Column Types Overview
 
@@ -384,19 +405,24 @@ When no specific `columnTypes` are provided, the system automatically infers typ
 | `product`             | Displays product info (image, name, article number) using `TableCellProduct`                                   |
 | `currency`            | Expects object with `price` and `currency` properties, displays formatted currency                             |
 | `percentage`          | Read-only number with a `%` prefix, in the same prefixed layout as `currency` (`TableCellCurrency`)            |
-| `price`               | Simple number formatting as currency with current locale and current currency                                  |
 | `date`                | Formats to date using current locale                                                                           |
 | `image`               | Displays images as small thumbnails with alt text                                                              |
 | `link`                | Creates clickable links — internal via NuxtLink or external (`<a>` with icon) via `useValueAsUrl` / `external` |
-| `expander`            | Expander button for hierarchical rows, shows chevron icon for expand/collapse                                  |
 | `channels`            | Displays channel IDs as badge components with channel names using `TableCellChannels`                          |
 | `tags`                | Displays string arrays as tag badge components using `TableCellTags`                                           |
 | `status`              | Shows status indicators for string or boolean values using `TableCellStatus`                                   |
 | `tooltip`             | Text with hover tooltip functionality using `TableCellTooltip`                                                 |
+| `code`                | Monospace code snippet using `TableCellCode`                                                                   |
+| `flag`                | Country flag with a label using `TableCellFlag`                                                                |
+| `icon`                | Icon per column or per row, set up in [`iconColumns`](#iconcolumns)                                            |
+| `filesize`            | Number of bytes as a readable file size                                                                        |
+| `switch`              | Toggle in the row using `TableCellSwitch`                                                                      |
 | `editable-string`     | Inline editable text field using `TableCellEditable`                                                           |
 | `editable-number`     | Inline editable number input using `TableCellEditable`                                                         |
 | `editable-currency`   | Inline editable currency input with formatting using `TableCellEditable`                                       |
 | `editable-percentage` | Inline editable percentage input using `TableCellEditable`                                                     |
+
+The type also has `price` and `number`, which `getColumns` doesn't format: they show the plain value. Use `currency` for money. The expander, checkbox and actions columns come from `addExpandingColumn`, `selectable` and `addActionsColumn`, not from `columnTypes`.
 
 ### Editable Columns
 
@@ -512,6 +538,7 @@ interface ColumnOptions<T> {
   defaultColumns?: StringKeyOf<T>[];
   columnCellProps?: Partial<Record<StringKeyOf<T>, Record<string, unknown>>>;
   linkColumns?: Partial<Record<StringKeyOf<T>, LinkColumnConfig<T>>>;
+  iconColumns?: Partial<Record<StringKeyOf<T>, IconColumnConfig<T>>>;
   columnSizes?: Partial<Record<StringKeyOf<T>, number>>;
 }
 
@@ -528,6 +555,18 @@ interface LinkColumnConfig<T> {
   external?: boolean;
 }
 
+interface IconColumnConfig<T> {
+  /** Static icon for all rows */
+  icon?: Component;
+  /** Derive icon + optional CSS class from the row data */
+  resolveIcon?: (row: T) => { icon: Component; class?: string } | undefined;
+  /** Registry entity key; the link is `entityEditUrl(entityKey, row[idField])` */
+  entityKey?: EntityKeyWithRoute;
+  /** Raw URL template (`/path/{id}`) or static URL, for non-registry links */
+  url?: string;
+  idField?: StringKeyOf<T>;
+}
+
 type StringKeyOf<T> = Extract<keyof T, string>;
 
 type EditableColumnType = 'string' | 'number' | 'currency' | 'percentage';
@@ -535,10 +574,13 @@ type EditableColumnType = 'string' | 'number' | 'currency' | 'percentage';
 export type ColumnType =
   | 'default'
   | 'currency'
+  | 'percentage'
   | 'price'
   | 'date'
   | 'number'
+  | 'filesize'
   | 'image'
+  | 'icon'
   | 'link'
   | 'select'
   | 'actions'
@@ -546,9 +588,11 @@ export type ColumnType =
   | 'channels'
   | 'tags'
   | 'status'
+  | 'code'
   | 'tooltip'
   | 'product'
-  | 'boolean'
+  | 'flag'
+  | 'switch'
   | `editable-${EditableColumnType}`;
 ```
 

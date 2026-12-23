@@ -38,4 +38,4 @@ Geins Studio is built with **[shadcn-vue](https://www.shadcn-vue.com/)** and is 
 
 ### Design
 
-Feature designs are the UX prototypes in the [`studio-prototypes`](https://github.com/geins-io/studio-prototypes) repo (`src/prototypes/workspace/{area}/{feature}/*.jsx`). Build from the prototype and match its layout, states and copy.
+Feature designs are the UX prototypes in the [`studio-prototypes`](https://github.com/geins-io/studio-prototypes) repo (`src/prototypes/workspace/{area}/{feature}/*.jsx`). The prototype decides content, flow, states and copy. Studio's shared components decide how each part looks and works, and win where the two differ; report those differences so the prototype can follow.
