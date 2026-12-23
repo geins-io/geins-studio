@@ -85,7 +85,7 @@ Saved lists in the order the company returns them, then drafts. An entry's `key`
 visibleEntries: ComputedRef<CompanyPriceListEntry[]>;
 ```
 
-`entries` without those marked for deletion. The table rows, the free slots (`getFreeCompanyPriceListSlots`) and the opened sub views read it, so a marked list is hidden, frees its channel and currency, and its sub view closes.
+`entries` without those marked for deletion. The table rows, the free slots (`getFreeCompanyPriceListSlots`) and the opened sub-pages read it, so a marked list is hidden, frees its channel and currency, and its sub-page closes.
 
 ### `hasChanges`
 
@@ -95,13 +95,21 @@ hasChanges: ComputedRef<boolean>;
 
 Any entry dirty by `isCompanyPriceListEntryDirty`: a draft, a list marked for deletion, an `active` that differs from the saved list, or edited content (even while the list is inactive). Read-only (ERP) lists never are. Pass it to `useEntityEdit` as `externalChanges`.
 
+### `loaded`
+
+```ts
+loaded: Ref<boolean>;
+```
+
+Whether `merge` has run, i.e. the company's lists are in. [`useSubPage`](/composables/useSubPage) waits for it before it drops an unknown id from the URL.
+
 ### `merge`
 
 ```ts
 merge: (lists: CustomerPriceList[]) => string[];
 ```
 
-Takes in the company's own lists on every load and reload — `parseEntityData` runs again whenever the company reloads, e.g. after the buyer panel closes. Entries are matched by `_id` and get the server fields; an unsaved switch change, edited content, a deletion mark and drafts survive. Only a new `useCompanyPriceLists` (a page load, or leaving without saving) starts clean. Returns the keys of entries whose list is gone (e.g. taken over by an ERP import, which gives it a new id), so the page can close their sub view.
+Takes in the company's own lists on every load and reload — `parseEntityData` runs again whenever the company reloads, e.g. after the buyer panel closes. Entries are matched by `_id` and get the server fields; an unsaved switch change, edited content, a deletion mark and drafts survive. Only a new `useCompanyPriceLists` (a page load, or leaving without saving) starts clean. Returns the keys of entries whose list is gone (e.g. taken over by an ERP import, which gives it a new id), so the page can close their sub-page.
 
 ### `addDraft` / `removeDraft`
 

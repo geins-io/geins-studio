@@ -1,6 +1,6 @@
 # `CompanyPriceListAddDialog`
 
-`CompanyPriceListAddDialog` picks the channel and currency of a new company price list, and optionally a shared list to start from. It creates nothing: on Continue it emits the slot (and the source's id), and the company page adds an unsaved draft to [`useCompanyPriceLists`](/composables/useCompanyPriceLists) and opens its sub view. "Save company" creates the list.
+`CompanyPriceListAddDialog` picks the channel and currency of a new company price list, and optionally a shared list to start from. It creates nothing: on Continue it emits the slot (and the source's id), and the company page adds an unsaved draft to [`useCompanyPriceLists`](/composables/useCompanyPriceLists) and opens its sub-page. "Save company" creates the list.
 
 ## Features
 

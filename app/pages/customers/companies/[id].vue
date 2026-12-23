@@ -217,6 +217,7 @@ const {
   entries: companyPriceLists,
   visibleEntries: visibleCompanyPriceLists,
   hasChanges: companyPriceListHasChanges,
+  loaded: companyPriceListsLoaded,
   merge: mergeCompanyPriceLists,
   addDraft: addCompanyPriceListDraft,
   loadSource: loadCompanyPriceListSource,
@@ -719,7 +720,7 @@ const buyerPriceListOptions = computed<CustomerPriceList[]>(() => {
 // COMPANY SET PRICES
 // =====================================================================================
 // Intent: The company's own account price lists (one per channel and currency), held by
-// useCompanyPriceLists and shown as a table. Each row opens a sub view of the Pricing tab
+// useCompanyPriceLists and shown as a table. Each row opens a sub-page of the Pricing tab
 // with that list's CompanyPriceListEditor: editable for a Studio-managed list, read-only
 // for an ERP import's (`readOnly`). "Save company" saves them (saveCompanyPriceLists).
 
@@ -962,45 +963,18 @@ const deleteCompanyPriceList = (row: CompanyPriceListRow) => {
   else markCompanyPriceListForDeletion(row.key);
 };
 
-// Sub views: an opened list's editor stays mounted (hidden behind the table or
-// another list), so its edits survive going back. Keyed by the entry key, never
-// the `_id`, so a draft's editor isn't remounted once "Save company" creates it.
-const openedCompanyPriceListKeys = ref<string[]>([]);
-const activeCompanyPriceListKey = ref<string>();
-// A sub view's "Back to pricing" link (h-9 + gap-4) pushes its first card down,
-// so the summary toggle moves with it.
-const companyPriceListSubViewToggleClass = computed(() =>
-  currentTab.value === 2 && activeCompanyPriceListKey.value
-    ? '@2xl:top-17'
-    : undefined,
-);
-const openedCompanyPriceLists = computed(() =>
-  visibleCompanyPriceLists.value.filter((entry) =>
-    openedCompanyPriceListKeys.value.includes(entry.key),
-  ),
-);
-const openCompanyPriceList = (key: string) => {
-  if (!openedCompanyPriceListKeys.value.includes(key)) {
-    openedCompanyPriceListKeys.value.push(key);
-  }
-  activeCompanyPriceListKey.value = key;
-};
-// A list that's gone (a removed draft, one marked for deletion, or one an ERP
-// import took over) drops its sub view, or the tab would show neither the table
-// nor an editor.
-watch(visibleCompanyPriceLists, (entries) => {
-  const keys = entries.map((entry) => entry.key);
-  openedCompanyPriceListKeys.value = openedCompanyPriceListKeys.value.filter(
-    (key) => keys.includes(key),
-  );
-  if (!keys.includes(activeCompanyPriceListKey.value ?? '')) {
-    activeCompanyPriceListKey.value = undefined;
-  }
-});
-// Leaving the Pricing tab closes its sub view, so coming back lands on the table.
-// The tab stays in KeepAlive, so the opened editors and their edits survive.
-watch(currentTab, (tab) => {
-  if (tab !== 2) activeCompanyPriceListKey.value = undefined;
+// Sub-pages: an opened list's editor replaces the tables, with the list in the
+// URL (`?tab=2&price-list=`). It stays mounted, so its edits survive going back.
+const {
+  activeKey: activeCompanyPriceListKey,
+  openedEntries: openedCompanyPriceLists,
+  open: openCompanyPriceList,
+  close: closeCompanyPriceList,
+} = useSubPage({
+  param: 'price-list',
+  tab: 2,
+  entries: visibleCompanyPriceLists,
+  loaded: companyPriceListsLoaded,
 });
 
 interface CompanyPriceEditorHandle {
@@ -1507,10 +1481,7 @@ if (!createMode.value) {
       </ContentHeader>
     </template>
     <form @submit.prevent>
-      <ContentEditMain
-        :show-sidebar="showSidebar"
-        :sidebar-toggle-class="companyPriceListSubViewToggleClass"
-      >
+      <ContentEditMain :show-sidebar="showSidebar">
         <KeepAlive>
           <ContentEditMainContent
             v-if="currentTab === 0"
@@ -2018,20 +1989,13 @@ if (!createMode.value) {
                 </div>
               </ContentEditCard>
             </div>
-            <div
+            <ContentEditSubPage
               v-for="entry in openedCompanyPriceLists"
-              v-show="activeCompanyPriceListKey === entry.key"
               :key="entry.key"
-              class="flex flex-col gap-4"
+              :open="activeCompanyPriceListKey === entry.key"
+              :back-label="$t('customers.back_to_pricing')"
+              @back="closeCompanyPriceList"
             >
-              <Button
-                variant="link"
-                class="gap-1.5 self-start no-underline"
-                @click="activeCompanyPriceListKey = undefined"
-              >
-                <LucideArrowLeft class="size-4" />
-                {{ $t('customers.back_to_pricing') }}
-              </Button>
               <CompanyPriceListEditor
                 :ref="setCompanyPriceEditor(entry.key)"
                 v-model:content="entry.content"
@@ -2041,7 +2005,7 @@ if (!createMode.value) {
                 :seed="companyPriceListSeed(entry)"
                 :active="entry.active"
               />
-            </div>
+            </ContentEditSubPage>
           </ContentEditMainContent>
         </KeepAlive>
         <KeepAlive>
