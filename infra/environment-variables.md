@@ -53,11 +53,11 @@ These are **sensitive values** that must be kept secret. They are encrypted by G
 
 These are **non-sensitive configuration values** visible in the repository settings.
 
-| Variable      | Default   | Description          | Options                                    |
-| ------------- | --------- | -------------------- | ------------------------------------------ |
-| `BASE_URL`    | _(empty)_ | Application base URL | Any valid URL                              |
-| `GEINS_DEBUG` | `false`   | Enable debug mode    | `true`, `false`                            |
-| `LOG_LEVEL`   | `info`    | Server log verbosity | `debug`, `info`, `warn`, `error`, `silent` |
+| Variable      | Default   | Description                                               | Options                                    |
+| ------------- | --------- | --------------------------------------------------------- | ------------------------------------------ |
+| `BASE_URL`    | _(empty)_ | Host for links back to the app; unset, the request's host | Any valid URL                              |
+| `GEINS_DEBUG` | `false`   | Enable debug mode                                         | `true`, `false`                            |
+| `LOG_LEVEL`   | `info`    | Server log verbosity                                      | `debug`, `info`, `warn`, `error`, `silent` |
 
 ### Notes on Variables
 
@@ -107,7 +107,7 @@ Studio also runs as a `nuxtjs-web` app in Litium Cloud, next to the Azure and Ve
 | App configuration key                      | Maps to                                                               | Required |
 | ------------------------------------------ | --------------------------------------------------------------------- | :------: |
 | `NUXT_PUBLIC_API_URL`                      | `runtimeConfig.public.apiUrl`                                         |    ✅    |
-| `NUXT_PUBLIC_BASE_URL`                     | `runtimeConfig.public.baseUrl`                                        |    ✅    |
+| `NUXT_PUBLIC_BASE_URL`                     | `runtimeConfig.public.baseUrl` (unset: links use the request's host)  |          |
 | `NUXT_APP_SECRET`                          | `runtimeConfig.appSecret` (≥ 32 chars)                                |    ✅    |
 | `NUXT_PRIVATE_SALES_PORTAL_WEBHOOK_SECRET` | `runtimeConfig.private.*` (skips the sales-portal refresh when unset) |          |
 | `NUXT_PUBLIC_APP_ID`                       | `runtimeConfig.public.appId`                                          |          |

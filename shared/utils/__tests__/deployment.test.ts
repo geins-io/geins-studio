@@ -56,7 +56,7 @@ describe('getBaseUrl', () => {
     process.env.VERCEL_ENV = 'preview';
     // Missing VERCEL_TARGET_ENV
     process.env.VERCEL_BRANCH_URL = 'my-branch.vercel.app';
-    expect(getBaseUrl()).toBe('http://localhost:3000');
+    expect(getBaseUrl()).toBe('');
   });
 
   it('returns BASE_URL when set', () => {
@@ -64,8 +64,8 @@ describe('getBaseUrl', () => {
     expect(getBaseUrl()).toBe('https://studio.geins.io');
   });
 
-  it('returns localhost fallback when no env vars are set', () => {
-    expect(getBaseUrl()).toBe('http://localhost:3000');
+  it('is empty when no env vars are set', () => {
+    expect(getBaseUrl()).toBe('');
   });
 
   it('returns BASE_URL in production even with VERCEL set', () => {
@@ -76,9 +76,9 @@ describe('getBaseUrl', () => {
     expect(getBaseUrl()).toBe('https://studio.geins.io');
   });
 
-  it('falls back to localhost in production without BASE_URL', () => {
+  it('is empty in production without BASE_URL', () => {
     process.env.VERCEL_TARGET_ENV = 'production';
-    expect(getBaseUrl()).toBe('http://localhost:3000');
+    expect(getBaseUrl()).toBe('');
   });
 });
 

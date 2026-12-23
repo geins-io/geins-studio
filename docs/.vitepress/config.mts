@@ -121,6 +121,7 @@ export default defineConfig({
               { text: 'useGeinsLog', link: '/composables/useGeinsLog.md' },
               { text: 'useLucideIcon', link: '/composables/useLucideIcon.md' },
               { text: 'useAppLayout', link: '/composables/useAppLayout.md' },
+              { text: 'useAppUrl', link: '/composables/useAppUrl.md' },
               {
                 text: 'useBackgroundJobs',
                 link: '/composables/useBackgroundJobs.md',
