@@ -6,7 +6,18 @@
 - **Choose from {company}** — only for a partner organisation linked to a company (`companyId`): pick people of that company.
 - **Choose from your Studio users** — pick the merchant's own Studio users. They work in Studio only. A storefront login can still be switched on while the rep is a draft, but not once it's saved.
 
-A picked way's list shows under its own card ([`FormInputRadioCards`](/components/form/input/FormInputRadioCards.md)'s `after` slot), as a [`SalesOrganizationRepPickList`](/components/sales-organization/SalesOrganizationRepPickList.md): one or more people, or everyone, with those already a rep locked. Switching way drops the picks. The button reads "Add sales rep" or "Add {count} sales reps" and emits `add-people` or `add-studio-users`. The dialog's body scrolls; its header and buttons stay.
+A picked way's list shows under its own card ([`FormInputRadioCards`](/components/form/input/FormInputRadioCards.md)'s `after` slot). Switching way drops the picks. The button reads "Add sales rep" or "Add {count} sales reps" and emits `add-people` or `add-studio-users`.
+
+## The list
+
+Both lists are a [`FormInputPickList`](/components/form/input/FormInputPickList.md) of name and email.
+
+- Someone who is already a rep (`taken`) is a locked option: ticked, disabled, with **Already a sales rep**. They are never among the picks.
+- "Everyone at {company}" or "Every Studio user" picks everyone who isn't a rep yet. During a search that row picks only the people who match.
+- With nobody in the list, or everyone a rep already, one muted line says so instead.
+- After a failed load the list shows only its error with Retry, and nobody counts as picked, since who's already a rep may be unknown.
+
+## Where the people come from
 
 The company's people are its buyers (`customerApi.company.get(companyId, { fields: ['buyers'] })`), read again on each open, offered once per email (`salesRepPeople` in `app/utils/sales-rep.ts`). The UI calls them people, not buyers. The Studio users come from the host ([`useSalesRepStudioUsers`](/composables/useSalesRepStudioUsers.md)): the dialog emits `load-studio-users` when that way is picked, and on Retry.
 

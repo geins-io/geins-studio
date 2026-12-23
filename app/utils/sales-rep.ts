@@ -484,18 +484,6 @@ export function salesRepStudioPicks(
     }));
 }
 
-/** The rows whose name or email contains `search`, case ignored. */
-export function filterSalesRepPicks(
-  picks: SalesRepPick[],
-  search: string,
-): SalesRepPick[] {
-  const term = search.trim().toLowerCase();
-  if (!term) return picks;
-  return picks.filter((pick) =>
-    [pick.name, pick.email].some((value) => value.toLowerCase().includes(term)),
-  );
-}
-
 /**
  * A person from the linked company as a new rep's draft. Create links their
  * existing user, so they keep their login and password: storefront on, no

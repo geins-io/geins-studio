@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type {
   CompanyBuyer,
+  PickListOption,
   SalesRepPerson,
   SalesRepPick,
   SchemaFormFieldOption,
@@ -113,13 +114,56 @@ watch(
 
 const people = computed(() => salesRepPeople(buyers.value, props.takenEmails));
 const peoplePicks = computed(() => salesRepPersonPicks(people.value));
+const list = computed(() =>
+  mode.value === 'studio'
+    ? {
+        entityKey: 'user',
+        picks: props.studioUsers,
+        loading: props.studioUsersLoading,
+        error: props.studioUsersError,
+        everyoneText: t('sales_organisations.add_rep_studio_everyone'),
+        nobodyText: t('sales_organisations.add_rep_studio_nobody'),
+        allTakenText: t('sales_organisations.add_rep_studio_all_taken'),
+      }
+    : {
+        entityKey: 'sales_organisations.person',
+        picks: peoplePicks.value,
+        loading: loading.value,
+        error: error.value,
+        everyoneText: t('sales_organisations.add_rep_everyone', {
+          company: props.companyName,
+        }),
+        nobodyText: t('sales_organisations.add_rep_nobody', {
+          company: props.companyName,
+        }),
+        allTakenText: t('sales_organisations.add_rep_all_taken', {
+          company: props.companyName,
+        }),
+      },
+);
+// After a failed load who's taken may be unknown, so nobody counts as picked.
+const picks = computed(() => (list.value.error ? [] : list.value.picks));
+const pickOptions = computed<PickListOption[]>(() =>
+  picks.value.map((pick) => ({
+    value: pick.key,
+    label: pick.name || pick.email,
+    description: pick.name ? pick.email : undefined,
+    locked: pick.taken,
+    note: pick.taken ? t('sales_organisations.add_rep_taken') : undefined,
+  })),
+);
+const retry = () => {
+  if (mode.value === 'studio') emit('load-studio-users');
+  else load();
+};
+
 // By key, and never a taken one: the lists can change while the dialog is open.
-const pickedKeys = computed(() => {
-  const picks = mode.value === 'studio' ? props.studioUsers : peoplePicks.value;
-  return picks
+const pickedKeys = computed(() =>
+  picks.value
     .filter((pick) => !pick.taken && picked.value.includes(pick.key))
-    .map((pick) => pick.key);
-});
+    .map((pick) => pick.key),
+);
+
 const add = () => {
   if (mode.value === 'studio') {
     emit('add-studio-users', pickedKeys.value);
@@ -169,48 +213,18 @@ const addLabel = computed(() => {
           :columns="1"
           class="gap-3"
         >
-          <template #after="{ option }">
-            <SalesOrganizationRepPickList
-              v-if="option.value === 'existing'"
+          <template #after>
+            <FormInputPickList
+              v-if="choosing"
               v-model="picked"
-              :people="peoplePicks"
-              :loading="loading"
-              :error="error"
-              :all-label="
-                t('sales_organisations.add_rep_everyone', {
-                  company: companyName,
-                })
-              "
-              :empty-text="
-                t('sales_organisations.add_rep_nobody', {
-                  company: companyName,
-                })
-              "
-              :all-taken-text="
-                t('sales_organisations.add_rep_all_taken', {
-                  company: companyName,
-                })
-              "
-              :error-text="
-                t('sales_organisations.add_rep_people_error', {
-                  company: companyName,
-                })
-              "
-              @retry="load"
-            />
-            <SalesOrganizationRepPickList
-              v-else-if="option.value === 'studio'"
-              v-model="picked"
-              :people="studioUsers"
-              :loading="studioUsersLoading"
-              :error="studioUsersError"
-              :all-label="t('sales_organisations.add_rep_studio_everyone')"
-              :empty-text="t('sales_organisations.add_rep_studio_nobody')"
-              :all-taken-text="
-                t('sales_organisations.add_rep_studio_all_taken')
-              "
-              :error-text="t('sales_organisations.add_rep_studio_error')"
-              @retry="emit('load-studio-users')"
+              :entity-key="list.entityKey"
+              :options="pickOptions"
+              :loading="list.loading"
+              :error="list.error"
+              :all-label="list.everyoneText"
+              :empty-text="list.nobodyText"
+              :all-locked-text="list.allTakenText"
+              @retry="retry"
             />
           </template>
         </FormInputRadioCards>
