@@ -29,6 +29,15 @@ onMounted(() => {
   }
 });
 
+// Tab changes replace, but a sub-page pushes, so browser Back and Forward can
+// land on an entry with another tab.
+watch(
+  () => route.query?.tab,
+  (tab) => {
+    currentTab.value = typeof tab === 'string' ? parseInt(tab) : 0;
+  },
+);
+
 // Watch for changes on currentTab and update the URL query without pushing a new history entry.
 watch(currentTab, async (value) => {
   // Additional safety checks for hot reload
