@@ -6,6 +6,7 @@ import {
   pagedToBatchResult,
   formatSalesSource,
   getDistrictDeleteBlock,
+  districtHolderRows,
   organizationsHoldingDistrict,
   toItems,
   NO_DISTRICT,
@@ -44,6 +45,24 @@ const grant = (_id: string, readOnly = false) => ({
   readOnly,
 });
 
+const organization = (
+  _id: string,
+  districts: SalesOrganization['districts'],
+): SalesOrganization => ({
+  _id,
+  _type: 'geins.wholesale_sales_organization',
+  name: _id,
+  type: 'external',
+  active: true,
+  isDefault: false,
+  districts,
+  accounts: [],
+  tags: [],
+  salesRepVisibility: 'own',
+  createdAt: '',
+  modifiedAt: '',
+});
+
 describe('getDistrictDeleteBlock', () => {
   it('allows an empty district nobody holds read-only', () => {
     expect(getDistrictDeleteBlock(district(), { reps: [] })).toBeNull();
@@ -80,24 +99,6 @@ describe('getDistrictDeleteBlock', () => {
 });
 
 describe('organizationsHoldingDistrict', () => {
-  const organization = (
-    _id: string,
-    districts: SalesOrganization['districts'],
-  ): SalesOrganization => ({
-    _id,
-    _type: 'geins.wholesale_sales_organization',
-    name: _id,
-    type: 'external',
-    active: true,
-    isDefault: false,
-    districts,
-    accounts: [],
-    tags: [],
-    salesRepVisibility: 'own',
-    createdAt: '',
-    modifiedAt: '',
-  });
-
   it('keeps only organisations granted the district', () => {
     const result = organizationsHoldingDistrict(
       [
@@ -108,6 +109,44 @@ describe('organizationsHoldingDistrict', () => {
       'd1',
     );
     expect(result.map((o) => o._id)).toEqual(['o1']);
+  });
+});
+
+describe('districtHolderRows', () => {
+  it('lists the organisations first, each linked to its page', () => {
+    const rows = districtHolderRows({
+      organizations: [organization('o1', [])],
+      reps: [rep([])],
+    });
+    expect(rows).toEqual([
+      {
+        _id: 'organization-o1',
+        name: 'o1',
+        type: 'sales_organisation',
+        salesOrganization: '',
+        active: true,
+        url: '/customers/sales-organisations/o1',
+      },
+      {
+        _id: 'rep-r1',
+        name: 'Anna Berg',
+        type: 'sales_rep',
+        salesOrganization: 'Internal',
+        active: true,
+        url: '/customers/sales-organisations/o1?tab=1&rep=r1',
+      },
+    ]);
+  });
+
+  it('names a rep without a display name by its Studio user, then its id', () => {
+    const names = districtHolderRows({
+      organizations: [],
+      reps: [
+        { ...rep([]), displayName: '', apiUsername: 'anna@example.com' },
+        { ...rep([]), displayName: '' },
+      ],
+    }).map((row) => row.name);
+    expect(names).toEqual(['anna@example.com', 'r1']);
   });
 });
 
