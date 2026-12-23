@@ -6,7 +6,7 @@
 
 A sales rep owns no name, email or phone in the API: it points to a storefront login (the Sales Portal user, which holds them), a Studio user (`apiUsername`) or both. The card is built around where the person works:
 
-- **Storefront** — first and last name, email and phone, then a note that they're the storefront account's own, so a change here shows everywhere. On a new rep the note adds that an account with the same email becomes the rep and keeps its password, name and phone (the API ignores the typed ones). Then the Invite row.
+- **Storefront** — a note that the details are the storefront account's own, so a change here shows everywhere, then first and last name, email and phone. On a new rep the note adds that an account with the same email becomes the rep and keeps its password, name and phone (the API ignores the typed ones). Last comes the Invite row.
 - **Studio** — the Studio user picker. Users who are already a rep are listed, but can't be picked. With nobody picked, a hint says the person has to be a user in Studio first; with a user and no storefront login, that the rep's name and email come from there.
 
 While the rep is inactive (on screen), a line at the top of the card says nothing in it is in use.
@@ -22,7 +22,7 @@ The form follows what `POST`/`PATCH /wholesale/sales-reps` accept. The rules liv
 
 ## Invite
 
-Inside the Storefront switch, an **Invite** row. On a new rep it says to save first. On a saved rep, **Send invite** opens [`SalesOrganizationRepDialogInvite`](/components/sales-organization/SalesOrganizationRepDialogInvite.md), which sends the channel's password reset email at once, not on Save. After it goes out the row says "Sent" and the button **Send again**, for the rest of the session only: the API keeps no invite state, so there's no "Not invited" or "Last sent". The button is disabled, with the reason in the row, while the rep or its organisation is inactive, saved or on screen (`salesRepInviteBlock` in `app/utils/sales-rep.ts`): the route answers 422 to an inactive one, and an invite to someone being switched off makes no sense.
+Inside the Storefront switch, below the fields, an **Invite** row: an outlined `Item` with an icon, the title, a line of text and the send button on the right. On a new rep the text says to save first, and there's no button. On a saved rep, **Send invite** opens [`SalesOrganizationRepDialogInvite`](/components/sales-organization/SalesOrganizationRepDialogInvite.md), which sends the channel's password reset email at once, not on Save. After it goes out the row says "Sent" and the button **Send again**, for the rest of the session only: the API keeps no invite state, so there's no "Not invited" or "Last sent". The button is disabled, with the reason in the row, while the rep or its organisation is inactive, saved or on screen (`salesRepInviteBlock` in `app/utils/sales-rep.ts`): the route answers 422 to an inactive one, and an invite to someone being switched off makes no sense.
 
 A reload or Save that brings a new `saved` rep resets the form to the entry's draft.
 
