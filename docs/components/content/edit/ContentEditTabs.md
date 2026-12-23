@@ -9,6 +9,7 @@
 - Two-way `v-model:current-tab` (numeric index)
 - URL query sync: writes `?tab=N` on change, reads it on mount, removes the query when index `0` is selected
 - Replaces the route (no new history entry) so back/forward isn't polluted
+- Follows `?tab=` when browser Back or Forward changes it, since a sub-page ([`useSubPage`](/composables/useSubPage)) does push an entry
 
 ## Usage
 

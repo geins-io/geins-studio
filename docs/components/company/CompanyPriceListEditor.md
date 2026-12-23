@@ -1,6 +1,6 @@
 # `CompanyPriceListEditor`
 
-`CompanyPriceListEditor` edits a company's own (Studio-managed) price list: global rules, product selection and the company price grid. An ERP-managed (`readOnly`) list opens in it read-only. It hosts a [`usePriceListEditor`](/composables/usePriceListEditor) instance and renders it with [`PriceListEditor`](/components/price-list/PriceListEditor). The company page shows it in a sub view of the Pricing tab, and "Save company" saves what it edits.
+`CompanyPriceListEditor` edits a company's own (Studio-managed) price list: global rules, product selection and the company price grid. An ERP-managed (`readOnly`) list opens in it read-only. It hosts a [`usePriceListEditor`](/composables/usePriceListEditor) instance and renders it with [`PriceListEditor`](/components/price-list/PriceListEditor). The company page shows it in a sub-page of the Pricing tab, and "Save company" saves what it edits.
 
 It's the per-list unit: a page that offers several company lists (one per channel and currency) renders one per list, each with its own `listKey`.
 
@@ -134,4 +134,4 @@ Re-reads the header's manual and volume price counts. `afterSave` already calls 
 ## Notes
 
 - Mount it lazily and keep it mounted (`v-if` once opened, then `v-show`), so edits survive going back to the Pricing cards.
-- Consumers: `app/pages/customers/companies/[id].vue` (Pricing tab sub view).
+- Consumers: `app/pages/customers/companies/[id].vue` (Pricing tab sub-page).

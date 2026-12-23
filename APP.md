@@ -208,6 +208,7 @@ Components in `app/components/` are classified as **domain** or **infrastructure
 - `ContentAddressDisplay` — Address display (expects `AddressUpdate` type, compatible with `Address`)
 - `InputGroup` / `InputGroupAddon` / `InputGroupButton` / `InputGroupInput` / `InputGroupTextarea` — Composable input groups with `align` prop (`inline-start`, `inline-end`, `block-start`, `block-end`)
 - `ButtonGroup` / `ButtonGroupSeparator` / `ButtonGroupText` — Groups buttons with shared border radius. Supports `orientation` and nesting.
+- `ContentEditSubPage` + `useSubPage` — A page inside a tab, opened from a list and held in the URL (`?tab=1&rep=<id>`).
 - `ContentEditTabs` — Tab navigation. Accepts `string[]` or `(string | { label: string; badge?: number })[]`.
 - `ContentPriceSummary` — Price summary rows. Props: `total` (`QuotationTotal`), `currency`, `editMode?`. Uses `defineModel` for two-way binding and emits `blur`.
 
