@@ -1818,6 +1818,7 @@ if (!createMode.value) {
                 </NuxtLink>
               </Button>
               <Button
+                type="submit"
                 :loading="loading"
                 :disabled="createDisabled"
                 @click="handleCreateCompany"

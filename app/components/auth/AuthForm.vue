@@ -426,7 +426,7 @@ const backToLogin = () => {
             </FormItem>
           </FormField>
 
-          <Button class="h-9 w-full" :loading="loading">
+          <Button type="submit" class="h-9 w-full" :loading="loading">
             {{ buttonText }}
           </Button>
         </form>
@@ -453,7 +453,7 @@ const backToLogin = () => {
             </FormItem>
           </FormField>
 
-          <Button class="h-9 w-full" :loading="resetLoading">
+          <Button type="submit" class="h-9 w-full" :loading="resetLoading">
             {{ buttonText }}
           </Button>
         </form>
@@ -494,7 +494,7 @@ const backToLogin = () => {
             </FormItem>
           </FormField>
 
-          <Button class="h-9 w-full" :loading="resetLoading">
+          <Button type="submit" class="h-9 w-full" :loading="resetLoading">
             {{ buttonText }}
           </Button>
         </form>

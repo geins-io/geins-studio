@@ -472,7 +472,6 @@ if (!createMode.value) {
               }}
             </template>
           </Feedback>
-          <!-- The name's form only: around the tables too, Enter in it would press the first row's remove button. -->
           <form class="contents" @submit.prevent>
             <ContentEditCard
               :title="

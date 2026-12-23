@@ -40,7 +40,6 @@ const tagVariants = cva(
     <slot>{{ label }}</slot>
     <Button
       v-if="removable"
-      type="ghost"
       size="xs"
       class="text-foreground hover:text-negative ml-1 size-3 bg-transparent p-0 hover:bg-transparent"
       @click="emit('remove')"

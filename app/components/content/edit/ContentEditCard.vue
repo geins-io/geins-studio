@@ -57,6 +57,10 @@ const isCurrentStep = computed(() => {
   return props.createMode && props.step === props.currentStep;
 });
 
+// A finished step keeps its Next in the form, disabled. As a submit button it
+// would come first and block Enter for the steps after it.
+const nextType = computed(() => (isCurrentStep.value ? 'submit' : 'button'));
+
 const changeStep = (direction: 'previous' | 'next') => {
   emit(direction);
 };
@@ -125,6 +129,7 @@ const hasCreateView = computed(() => !!slots.create);
             </Button>
             <Button
               v-if="!lastStep"
+              :type="nextType"
               class="ml-auto"
               :disabled="!isCurrentStep"
               @click="changeStep('next')"

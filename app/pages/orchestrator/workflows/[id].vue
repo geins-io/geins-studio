@@ -1514,7 +1514,11 @@ const { summaryProps } = useEntityEditSummary({
                   {{ $t('cancel') }}
                 </NuxtLink>
               </Button>
-              <Button :loading="isSavingConfig" @click="handleCreate">
+              <Button
+                type="submit"
+                :loading="isSavingConfig"
+                @click="handleCreate"
+              >
                 {{ $t('create_entity', { entityKey }) }}
               </Button>
             </div>

@@ -51,6 +51,7 @@ const copy = async (event: Event) => {
     </TooltipProvider>
     <button
       v-if="copyable"
+      type="button"
       class="hover:bg-muted text-muted-foreground hover:text-foreground shrink-0 rounded p-1 opacity-0 transition-opacity group-hover:opacity-100"
       :title="copied ? 'Copied!' : 'Copy'"
       @click.prevent.stop="copy"

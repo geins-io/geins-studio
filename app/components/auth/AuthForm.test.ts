@@ -37,4 +37,16 @@ describe('AuthForm', () => {
     });
     expect(component.text()).toContain('auth.invalid_credentials_title');
   });
+
+  // `Button` is type="button" unless told otherwise, and then neither a click
+  // nor Enter submits.
+  it.each(['login', 'forgot-password', 'reset-password'] as const)(
+    'submits the %s form with its main button',
+    async (mode) => {
+      const component = await mountSuspended(AuthForm, { props: { mode } });
+      const submit = component.findAll('form button[type="submit"]');
+      expect(submit).toHaveLength(1);
+      expect(submit[0]?.classes()).toContain('w-full');
+    },
+  );
 });
