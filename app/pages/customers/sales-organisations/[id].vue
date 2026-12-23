@@ -1406,7 +1406,7 @@ if (!createMode.value) {
               :companies="grantCompanies.options.value"
               :companies-loading="grantCompanies.loading.value"
               :companies-error="grantCompanies.error.value"
-              :company-names="companyNames"
+              :saved-grants="organization"
               @retry="grantCompanies.load()"
             />
             <SalesOrganizationReach

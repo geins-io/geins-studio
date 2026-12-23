@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type {
   CompareCondition,
+  SelectorList,
   SelectorSelectionInternal,
 } from '#shared/types';
 import {
@@ -17,12 +18,18 @@ const props = withDefaults(
     type: SelectorSelectionType;
     entityKey: string;
     mode: SelectorMode;
-    entities: SelectorEntity[];
+    entities?: SelectorEntity[];
     selectionStrategy?: SelectorSelectionStrategy;
     /** View-only: no browse, tag removal or condition change. */
     disabled?: boolean;
+    /** The caller's own lists, instead of the entity, categories and brands. */
+    lists?: SelectorList[];
+    /** Browse shows but can't be opened, e.g. while its lists load. */
+    browseDisabled?: boolean;
+    /** What Browse warns about above Save, going by the unsaved picks. */
+    saveWarning?: (selection: SelectorSelectionInternal) => string | undefined;
   }>(),
-  {},
+  { entities: () => [] },
 );
 
 // TWO-WAY BINDING FOR SELECTION VIA V-MODEL
@@ -41,6 +48,13 @@ const selectionStrategy = toRef(props, 'selectionStrategy');
 const type = toRef(props, 'type');
 const entityIsProduct = computed(() => entityKey.value === 'product');
 const selectorOptions: Ref<SelectorSelectionOption[]> = computed(() => {
+  if (props.lists) {
+    return props.lists.map((list) => ({
+      id: list.id,
+      group: 'lists',
+      label: t(list.id, 2),
+    }));
+  }
   const options = [
     {
       id: 'product',
@@ -94,10 +108,10 @@ const selectorOptions: Ref<SelectorSelectionOption[]> = computed(() => {
 const activeConditionTypes = computed(() => {
   let active = 0;
   Object.keys(selection.value).forEach((key) => {
+    if (key === 'condition' || key === 'ids' || key === 'lists') return;
     if (
-      key !== 'condition' &&
-      key !== 'ids' &&
-      selection.value[key as keyof SelectorSelectionInternal]?.length
+      selection.value[key as Exclude<keyof SelectorSelectionInternal, 'lists'>]
+        ?.length
     ) {
       active++;
     }
@@ -134,6 +148,28 @@ const allEmpty = computed(
   () =>
     activeConditionTypes.value === 0 &&
     (!selection.value.ids || !selection.value.ids.length),
+);
+
+// THE CALLER'S OWN LISTS
+const listTagRows = computed(() =>
+  (props.lists ?? [])
+    .map((list) => ({
+      id: list.id,
+      tags: selectorListTags(list, selection.value.lists ?? {}),
+    }))
+    .filter((row) => row.tags.length),
+);
+const removeFromList = (id: SelectorList['id'], removedIds: string[]) => {
+  selection.value = {
+    ...selection.value,
+    lists: selectorListRemoved(selection.value.lists ?? {}, id, removedIds),
+  };
+};
+const showEmpty = computed(() =>
+  props.lists
+    ? !listTagRows.value.length
+    : showAllProductsTag.value &&
+      selection.value.condition !== SelectorCondition.Or,
 );
 
 // TODO: Move this to utils/composable? -----
@@ -203,9 +239,13 @@ const noSelectionLabel = computed(() => {
         :entity-key="entityKey"
         :entities="entities"
         :options="selectorOptions"
+        :lists="lists"
+        :save-warning="saveWarning"
         @save="updateSelection"
       >
-        <Button class="absolute top-3.5 right-3">{{ $t('browse') }}</Button>
+        <Button class="absolute top-3.5 right-3" :disabled="browseDisabled">
+          {{ $t('browse') }}
+        </Button>
       </SelectorPanel>
       <div
         :class="
@@ -216,13 +256,32 @@ const noSelectionLabel = computed(() => {
         "
       >
         <!-- All / No products tag -->
-        <SelectorTags
-          v-if="
-            showAllProductsTag && selection.condition !== SelectorCondition.Or
-          "
-        >
-          <SelectorTag :label="noSelectionLabel" :removable="false" />
-        </SelectorTags>
+        <slot v-if="showEmpty" name="empty">
+          <SelectorTags>
+            <SelectorTag :label="noSelectionLabel" :removable="false" />
+          </SelectorTags>
+        </slot>
+
+        <!-- The caller's own lists -->
+        <template v-for="(row, rowIndex) in listTagRows" :key="row.id">
+          <SelectorLinkingWord v-if="rowIndex > 0">
+            {{ $t('selector_ids_linking_word') }}
+          </SelectorLinkingWord>
+          <SelectorTags>
+            <SelectorTagLink
+              v-for="(tag, index) in row.tags"
+              :key="tag.key"
+              :linking-word="$t('or')"
+              :is-last="index === row.tags.length - 1"
+            >
+              <SelectorTag
+                :label="tag.label"
+                :removable="!disabled && tag.removableIds.length > 0"
+                @remove="removeFromList(row.id, tag.removableIds)"
+              />
+            </SelectorTagLink>
+          </SelectorTags>
+        </template>
 
         <!-- Categories -->
         <SelectorTags v-if="selection.categoryIds?.length">

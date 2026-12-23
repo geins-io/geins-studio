@@ -64,7 +64,7 @@ Props and examples are on each component's page in `docs/components/`.
 | Pagination for a list that isn't a table | `PaginationBar` |
 | List filters / bulk actions | `ListFilterBar` + `ListFilterSheet` / `ListBulkBar` + `ListBulkActionSheet` |
 | Quick add from a search field | `SelectorQuickAdd` (companies: `CompanyQuickAdd`) |
-| Browse and pick in a wide panel | `SelectorPanel` (products, categories, brands and SKUs today; extend it for other entities) |
+| Browse and pick in a wide panel | `SelectorPanel`, with its box `SelectorSelection` (products, categories, brands and SKUs; for other entities pass your own `lists`) |
 | Picked items as tags | `SelectorTags` + `Tag` |
 | Edit in a side panel | `PanelEdit` |
 | Address: show / form / edit in a panel | `ContentAddressDisplay` / `ContentAddressForm` / `ContentEditAddressPanel` |
