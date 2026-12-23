@@ -2,12 +2,12 @@ import { log } from './log';
 
 const logger = log('deployment.ts');
 /**
- * Gets the base URL for the application based on the current environment.
+ * Gets the base URL configured for the build's environment.
  *
- * If running in a Vercel preview environment, it constructs the URL using the VERCEL_BRANCH_URL.
- * Otherwise, it falls back to the BASE_URL environment variable or defaults to 'http://localhost:3000'.
+ * A Vercel preview gets its branch URL; otherwise BASE_URL. Without either it
+ * is empty, and `useAppUrl` links to the address the app was opened at.
  *
- * @returns The base URL string for the current environment
+ * @returns The configured base URL, or an empty string
  */
 export function getBaseUrl() {
   if (
@@ -23,10 +23,10 @@ export function getBaseUrl() {
     !process.env.BASE_URL
   ) {
     logger.geinsLogWarn(
-      `BASE_URL is not set in ${process.env.VERCEL_TARGET_ENV} environment. Falling back to default localhost URL.`,
+      `BASE_URL is not set in ${process.env.VERCEL_TARGET_ENV} environment. Links will use the request's own host.`,
     );
   }
-  return process.env.BASE_URL ?? 'http://localhost:3000';
+  return process.env.BASE_URL ?? '';
 }
 
 /**

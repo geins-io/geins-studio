@@ -24,13 +24,13 @@ cd geins-studio
 
 Create an `.env` file in the root of your project and add your variables. Below is a list of all available environment variables you can use in this project.
 
-| Variable            | Description                                                                                                                                                                                                                    | Default                 | Required      |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------- | ------------- |
-| `GEINS_API_URL`     | The URL to the Geins API                                                                                                                                                                                                       | -                       | Always        |
-| `NUXT_APP_SECRET`   | Seals the session cookie that holds the Geins tokens; at least 32 characters (`openssl rand -base64 32`). `pnpm dev` generates one if unset, builds don't                                                                      | -                       | In production |
-| `BASE_URL`          | The URL to the application                                                                                                                                                                                                     | `http://localhost:3000` | In production |
-| `GEINS_DEBUG`       | Geins debug flag                                                                                                                                                                                                               | `false`                 | Optional      |
-| `INCLUDE_DEV_PAGES` | Include the dev-only pages under `app/pages/dev/**` (e.g. `/dev/asset-picker`) in the build. Always on in `pnpm dev`; set to `true` on the QA and preview deploys, never on production — the harness copy is hardcoded English | unset                   | Optional      |
+| Variable            | Description                                                                                                                                                                                                                    | Default | Required      |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- | ------------- |
+| `GEINS_API_URL`     | The URL to the Geins API                                                                                                                                                                                                       | -       | Always        |
+| `NUXT_APP_SECRET`   | Seals the session cookie that holds the Geins tokens; at least 32 characters (`openssl rand -base64 32`). `pnpm dev` generates one if unset, builds don't                                                                      | -       | In production |
+| `BASE_URL`          | The URL links back to the application use (password reset e-mails). Unset, they use the address the app was opened at                                                                                                          | -       | Optional      |
+| `GEINS_DEBUG`       | Geins debug flag                                                                                                                                                                                                               | `false` | Optional      |
+| `INCLUDE_DEV_PAGES` | Include the dev-only pages under `app/pages/dev/**` (e.g. `/dev/asset-picker`) in the build. Always on in `pnpm dev`; set to `true` on the QA and preview deploys, never on production — the harness copy is hardcoded English | unset   | Optional      |
 
 ## Theming
 

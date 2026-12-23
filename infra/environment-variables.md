@@ -53,11 +53,11 @@ These are **sensitive values** that must be kept secret. They are encrypted by G
 
 These are **non-sensitive configuration values** visible in the repository settings.
 
-| Variable      | Default   | Description          | Options                                    |
-| ------------- | --------- | -------------------- | ------------------------------------------ |
-| `BASE_URL`    | _(empty)_ | Application base URL | Any valid URL                              |
-| `GEINS_DEBUG` | `false`   | Enable debug mode    | `true`, `false`                            |
-| `LOG_LEVEL`   | `info`    | Server log verbosity | `debug`, `info`, `warn`, `error`, `silent` |
+| Variable      | Default   | Description                                               | Options                                    |
+| ------------- | --------- | --------------------------------------------------------- | ------------------------------------------ |
+| `BASE_URL`    | _(empty)_ | Host for links back to the app; unset, the request's host | Any valid URL                              |
+| `GEINS_DEBUG` | `false`   | Enable debug mode                                         | `true`, `false`                            |
+| `LOG_LEVEL`   | `info`    | Server log verbosity                                      | `debug`, `info`, `warn`, `error`, `silent` |
 
 ### Notes on Variables
 
@@ -97,6 +97,38 @@ The `deploy.yml` workflow passes GitHub variables to Bicep, which sets these in 
 
 **Build-time** = Used during `docker build` in GitHub Actions
 **Runtime** = Used when the app runs in Azure
+
+---
+
+## Litium Cloud
+
+Studio also runs as a `nuxtjs-web` app in Litium Cloud, next to the Azure and Vercel deploys. Litium Cloud builds the uploaded source itself (`build` script, Node version from `engines`, pnpm from `packageManager`), so nothing is set at build time: every value comes from the app configuration at runtime, under the name Nuxt reads to override `runtimeConfig`.
+
+| App configuration key                      | Maps to                                                               | Required |
+| ------------------------------------------ | --------------------------------------------------------------------- | :------: |
+| `NUXT_PUBLIC_API_URL`                      | `runtimeConfig.public.apiUrl`                                         |    ✅    |
+| `NUXT_PUBLIC_BASE_URL`                     | `runtimeConfig.public.baseUrl` (unset: links use the request's host)  |          |
+| `NUXT_APP_SECRET`                          | `runtimeConfig.appSecret` (≥ 32 chars)                                |    ✅    |
+| `NUXT_PRIVATE_SALES_PORTAL_WEBHOOK_SECRET` | `runtimeConfig.private.*` (skips the sales-portal refresh when unset) |          |
+| `NUXT_PUBLIC_APP_ID`                       | `runtimeConfig.public.appId`                                          |          |
+| `NUXT_PUBLIC_DEBUG`                        | `runtimeConfig.public.debug` (client logs)                            |          |
+| `GEINS_DEBUG`                              | Server debug logs (`shared/utils/log.ts`)                             |          |
+
+- `GIT_SHA` is build-time only and isn't set there, so the `app-version` meta tag ends in `+dev`.
+- The health probes call `api/health` (`"litium-cloud"` in `package.json`).
+- Telemetry: the platform sets `OTEL_EXPORTER_OTLP_ENDPOINT` (and `OTEL_RESOURCE_ATTRIBUTES`), and `server/plugins/00.otel.ts` then exports over OTLP to Litium Insights:
+  - traces: a span per server request, with the outgoing `fetch` calls (the Geins API) as child spans;
+  - metrics: `http.server.request.duration`, `http.client.request.duration` and the Node runtime metrics (event loop, heap, GC);
+  - logs: every server `console.*` call, instead of the console, carrying the trace id of the request it was logged in.
+
+  `OTEL_SERVICE_NAME` or `service.name` in `OTEL_RESOURCE_ATTRIBUTES` names the service. `OTEL_LOGS_EXPORTER=none`, `OTEL_TRACES_EXPORTER=none` or `OTEL_METRICS_EXPORTER=none` turns one signal off (`none` for logs keeps the console); the other `OTEL_*` SDK variables apply too. Without an endpoint (Azure, Vercel, local) nothing is started.
+
+Deploy (Litium Cloud CLI, from the repo root):
+
+```bash
+litium-cloud artifact create --artifact-type nuxtjs --file-path . --subscription <subscription-id>
+litium-cloud app deploy --app <app-id> --artifact <artifact-id>
+```
 
 ---
 

@@ -47,9 +47,7 @@ const emit = defineEmits<{
 const { geinsLogError } = useGeinsLog('components/AuthForm.vue');
 const { brand, brandName } = useBrand();
 const { t } = useI18n();
-const {
-  public: { baseUrl },
-} = useRuntimeConfig();
+const { appUrl } = useAppUrl();
 const { userApi } = useGeinsRepository();
 
 // Computed mode helpers
@@ -288,7 +286,7 @@ const handleForgotPassword = async () => {
     const values = form.values as ForgotPasswordFormValues;
     await userApi.password.beginRestore(
       values.email || '',
-      `${baseUrl}/auth/reset-password?token={token}`,
+      appUrl('/auth/reset-password?token={token}'),
     );
     resetRequestSuccess.value = true;
   } catch (error) {
