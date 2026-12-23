@@ -202,8 +202,10 @@ onUnmounted(() => {
 const rowsSelectable = computed(() =>
   props.columns.some((column) => column.id === 'select'),
 );
+const rowSelectionFrom = (ids?: string[] | null): RowSelectionState =>
+  Object.fromEntries((ids ?? []).map((id) => [id, true]));
 const rowSelection = ref<RowSelectionState>(
-  props.selectedIds?.reduce((acc, _id) => ({ ...acc, [_id]: true }), {}) || {},
+  rowSelectionFrom(props.selectedIds),
 );
 watch(
   () => props.selectedIds,
@@ -211,10 +213,7 @@ watch(
     if (!newSelectedIds) {
       return;
     }
-    rowSelection.value = newSelectedIds.reduce(
-      (acc, _id) => ({ ...acc, [_id]: true }),
-      {},
-    );
+    rowSelection.value = rowSelectionFrom(newSelectedIds);
     if (serverMode) {
       syncSelectedRows();
       emitServerSelection();

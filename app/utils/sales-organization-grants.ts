@@ -81,21 +81,6 @@ export function coveredCompanies(
 }
 
 /**
- * The companies left once `districtIds` are granted: one a granted district
- * already gives is dropped. A company whose row isn't loaded is kept.
- */
-export function dropCoveredCompanies(
-  accountIds: string[],
-  districtIds: string[],
-  companies: Pick<CustomerCompanySummary, '_id' | 'salesDistrictId'>[],
-): string[] {
-  const dropped = new Set(
-    coveredCompanies(accountIds, districtIds, companies).accountIds,
-  );
-  return accountIds.filter((id) => !dropped.has(id));
-}
-
-/**
  * The active companies the grants reach, each once: the ones in the granted
  * districts plus the ones granted directly. Like the API's reach, which
  * leaves out inactive companies, but counted from the loaded rows, so it

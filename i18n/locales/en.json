@@ -911,7 +911,7 @@
     "grants_description": "The companies the sales reps in {name} can sell to. Choose whole districts, single companies, or both. Each rep can also get companies of their own.",
     "grants_empty": "No districts or companies selected yet.",
     "through_district_name": "Through {district}",
-    "only_no_district": "Only companies in no district",
+    "grants_companies_tag": "1 manually selected company | {count} manually selected companies",
     "grants_dropped_district": "1 company is already in {district} and will be removed. | {count} companies are already in {district} and will be removed.",
     "grants_dropped_districts": "{count} companies are already in the districts you picked and will be removed.",
     "internal_grant_title": "Give this to your whole sales team?",

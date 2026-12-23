@@ -4,7 +4,6 @@ import {
   addedSalesOrganizationGrants,
   coveredCompanies,
   districtCompanyCounts,
-  dropCoveredCompanies,
   grantedCompanyCount,
   salesOrganizationAccessKey,
   salesOrganizationGrantSavePlan,
@@ -117,20 +116,6 @@ describe('coveredCompanies', () => {
       districtIds: ['d1'],
       accountIds: ['a1'],
     });
-  });
-});
-
-describe('dropCoveredCompanies', () => {
-  const companies = [company('a1', 'd1'), company('a2', 'd2'), company('a3')];
-
-  it('drops companies a granted district already gives', () => {
-    expect(dropCoveredCompanies(['a1', 'a2', 'a3'], ['d1'], companies)).toEqual(
-      ['a2', 'a3'],
-    );
-  });
-
-  it('keeps a company whose row is not loaded', () => {
-    expect(dropCoveredCompanies(['a9'], ['d1'], companies)).toEqual(['a9']);
   });
 });
 

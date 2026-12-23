@@ -911,7 +911,7 @@
     "grants_description": "Företagen som säljarna i {name} kan sälja till. Välj hela distrikt, enskilda företag eller båda. Varje säljare kan också få egna företag.",
     "grants_empty": "Inga distrikt eller företag valda än.",
     "through_district_name": "Via {district}",
-    "only_no_district": "Bara företag utan distrikt",
+    "grants_companies_tag": "1 manuellt valt företag | {count} manuellt valda företag",
     "grants_dropped_district": "1 företag finns redan i {district} och tas bort. | {count} företag finns redan i {district} och tas bort.",
     "grants_dropped_districts": "{count} företag finns redan i distrikten du valt och tas bort.",
     "internal_grant_title": "Ge detta till hela säljteamet?",
