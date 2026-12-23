@@ -110,4 +110,28 @@ export default createConfigForNuxt()
       ],
     },
   })
+  .append({
+    files: ['app/**/*.{ts,vue}'],
+    ignores: [
+      '**/__tests__/**',
+      '**/*.{test,spec}.ts',
+      // Written before this rule. Remove each one when it moves to getColumns().
+      'app/components/sales-organization/SalesOrganizationGrantPanel.vue',
+      'app/components/sales-organization/SalesOrganizationReach.vue',
+      String.raw`app/pages/customers/sales-organisations/\[id\].vue`,
+    ],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          // Two or more column objects in one array: a column set written by
+          // hand. One special column among generated ones is fine.
+          selector:
+            'ArrayExpression > ObjectExpression:has(> Property[key.name=/^(cell|accessorKey|accessorFn)$/]) ~ ObjectExpression:has(> Property[key.name=/^(cell|accessorKey|accessorFn)$/])',
+          message:
+            'Build the columns with getColumns() from useColumns, then add or override only the special one (docs/composables/useColumns.md).',
+        },
+      ],
+    },
+  })
   .append(prettierConfig);

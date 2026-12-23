@@ -136,7 +136,7 @@ const { getColumns } = useColumns<Entity>()
 const columns = getColumns(rows.value, {
   includeColumns: ['name'],
 })
-const table = useTable({ data: rows, columns })
+// Template: <TableView :columns="columns" :data="rows" … />
 
 watch([data, error], ([newData, newError]) => {
   fetchError.value = Boolean(newError)

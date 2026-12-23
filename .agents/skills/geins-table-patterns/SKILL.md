@@ -5,7 +5,7 @@ description: "Patterns for building and extending tables in Geins Studio using T
 
 # Geins Studio — Table Patterns
 
-Tables in Geins Studio are built with TanStack Table wrapped by `TableView`. The main abstraction is `useColumns` + `useTable`. See `CLAUDE.md` → "Component UI Patterns - Table Patterns" for the full reference.
+Tables in Geins Studio are built with TanStack Table wrapped by `TableView`. Columns come from `useColumns` (`useTable` only builds the initial visibility state). See `APP.md` → "Table Patterns" and `docs/composables/useColumns.md` for the full reference.
 
 ## Table modes
 
@@ -55,18 +55,23 @@ Pinned popovers apply live; the sheet stages on `stage()` until "Apply filters".
 
 ## Building columns with useColumns
 
-Prefer `getColumns()` over hand-rolling `h()` calls — it handles header/cell styles, mode-awareness, and type inference automatically:
+**`getColumns()` builds every table's columns** — it handles header and cell styles, mode-awareness, and type inference, so all tables stay in line. That goes for small tables in cards and panels too. Never write a whole column set by hand. ESLint catches the common form (an array with two or more hand-written columns); columns made by a helper or `push()` slip past it and are just as wrong. For a column it can't make:
+
+1. Look for a `columnTypes` value first (`docs/composables/useColumns.md` → "Column types"): `tags`, `status`, `link`, `tooltip` and `switch` cover most.
+2. A special column → build the rest with `getColumns()`, then override that one's `cell`, or add it with `extendColumns()`.
+3. The same special cell in a second table → make it a shared column type with its own `TableCell*`.
+4. Rows that load late → pass one sample row to `getColumns()` so the columns don't wait for data.
 
 ```ts
 const { getColumns } = useColumns<RowType>()
 
 const columns = getColumns(rows, {
-  includeColumns: ['name', 'articleNumber', 'quantity', 'createdAt'],
+  includeColumns: ['name', 'quantity', 'unitPrice', 'status'],
   sortable: false, // set false for Minimal mode
   columnTypes: {
     quantity: 'editable-number',
     unitPrice: 'editable-currency',
-    status: 'badge',
+    status: 'status',
   },
   columnCellProps: {
     quantity: { onChange: handleQuantityChange, onBlur: handleBlur },
@@ -74,31 +79,34 @@ const columns = getColumns(rows, {
 })
 ```
 
-Column type inference from field names: `date*` → date formatter, `*price`/`*amount` → currency, `*image*`/`*url*` → thumbnail, `product` + `articleNumber` in data → product cell. Override via `columnTypes`.
+Column type inference from field names: `date*` → date formatter, `*price*`/`*amount*` → currency, `*image*`/`*img*`/`*thumbnail*` → thumbnail, `channels`, `tags`, and `active`/`status` → status badge. Everything else, `product` included, needs `columnTypes`.
 
 ## Editable columns
 
 Use `columnTypes` with `'editable-number'`, `'editable-string'`, `'editable-currency'`, or `'editable-percentage'`. Pass handlers via `columnCellProps`. For fully custom editable columns, render `TableCellEditable<T>` via `h()`:
 
 ```ts
+import { TableCellEditable } from '#components' // needed in script, unlike in templates
+
 let columns = getColumns(rows, {
   excludeColumns: ['customField'],
 })
 
-columns = extendColumns(columns, [
-  {
-    id: 'customField',
-    header: ({ table }) =>
-      h('div', { class: getBasicHeaderStyle(table) }, 'Label'),
-    cell: ({ row }) =>
-      h(TableCellEditable<RowType>, {
-        row: row.original,
-        field: 'customField',
-        type: 'number',
-        onChange: (currentRow, value) => handleChange(currentRow, value),
-      }),
-  },
-])
+columns = extendColumns(columns, {
+  id: 'customField',
+  header: ({ table }) =>
+    h('div', { class: getBasicHeaderStyle(table) }, t('custom_field')),
+  cell: ({ table, row, column }) =>
+    h(TableCellEditable<RowType>, {
+      table,
+      row,
+      column,
+      colKey: 'customField',
+      type: 'number',
+      className: getBasicCellStyle(table),
+      onChange: (value, row) => handleChange(value, row.original),
+    }),
+})
 ```
 
 ## Actions column
@@ -106,34 +114,31 @@ columns = extendColumns(columns, [
 Default actions are `edit`, `copy`, `delete`. Customise with `addActionsColumn`:
 
 ```ts
-addActionsColumn<RowType>(columns, {
-  availableActions: ['edit', 'copy', 'delete'],
-  onEdit: (item) => navigateTo(getEntityUrl(item._id)),
-  onCopy: async (item) => {
-    try {
-      const newEntity = await repository.copy(item._id)
-      toast({ title: t('entity_copied', { entityName: item.name }), variant: 'positive' })
-      navigateTo(getEntityUrl(newEntity._id))
-    } catch {
-      geinsLogError('Failed to copy entity', item)
-      showErrorToast(t('error_copying_entity', { entityName: item.name }))
-    }
+addActionsColumn(
+  columns,
+  {
+    onEdit: (item: RowType) => navigateTo(entityEditUrl('your_entity', item._id)),
+    onCopy: (item: RowType) => handleCopy(item),
+    onDelete: (item: RowType) => handleDelete(item._id),
+    disabledActions: (item: RowType) => (item.status !== 'draft' ? ['delete'] : []),
   },
-  onDelete: (item) => handleDelete(item._id),
-  disabledActions: (item) => item.status !== 'draft' ? ['delete'] : [],
-})
+  'actions', // or 'edit' / 'delete' for a single button
+  ['edit', 'copy', 'delete'],
+)
 ```
+
+The available actions are the fourth argument, not a prop: an `availableActions` inside the props is overwritten.
 
 `disabledActions` can be a static array or a per-row callback.
 
 ## Product cell
 
-Use the `'product'` column type (or `TableCellProduct` directly) to show image + name + article number. The row data needs `articleNumber` and `image`/`imageUrl` alongside the accessor field. Prefer the column type over manual `h()` calls.
+Use the `'product'` column type (or `TableCellProduct` directly) to show image + name + article number. The row data needs `articleNumber` and `image` (or `thumbnail`/`primaryImage`) alongside the accessor field. Prefer the column type over manual `h()` calls.
 
 ## Minimal mode — full setup
 
 ```vue
-<script setup>
+<script setup lang="ts">
 const { getColumns } = useColumns<QuotationItemRow>()
 const columns = getColumns(itemRows.value, {
   includeColumns: ['productName', 'skuId', 'quantity', 'unitPrice'],
@@ -144,11 +149,10 @@ const columns = getColumns(itemRows.value, {
     unitPrice: { onChange: handlePriceChange },
   },
 })
-const table = useTable({ data: itemRows, columns })
 </script>
 
 <template>
-  <TableView :table="table" :mode="TableMode.Minimal" />
+  <TableView :columns="columns" :data="itemRows" :mode="TableMode.Minimal" />
 </template>
 ```
 
