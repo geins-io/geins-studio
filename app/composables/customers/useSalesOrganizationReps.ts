@@ -15,6 +15,8 @@ export interface UseSalesOrganizationRepsReturnType {
   visibleEntries: ComputedRef<SalesRepEntry[]>;
   hasChanges: ComputedRef<boolean>;
   loading: Ref<boolean>;
+  /** Whether the reps have been read at least once. */
+  loaded: Ref<boolean>;
   error: Ref<boolean>;
 
   // Methods
@@ -46,6 +48,7 @@ export function useSalesOrganizationReps({
   );
   const hasChanges = computed(() => entries.value.some(isSalesRepEntryDirty));
   const loading = ref(false);
+  const loaded = ref(false);
   const error = ref(false);
 
   /** Takes in the reps after a load. Unsaved edits, removals and drafts stay. */
@@ -73,6 +76,7 @@ export function useSalesOrganizationReps({
           salesOrganizationIds: [toValue(salesOrganizationId)],
         }),
       );
+      loaded.value = true;
     } catch (err) {
       geinsLogError('error loading sales reps:', err);
       error.value = true;
@@ -194,6 +198,7 @@ export function useSalesOrganizationReps({
     visibleEntries,
     hasChanges,
     loading,
+    loaded,
     error,
     load,
     addDraft,

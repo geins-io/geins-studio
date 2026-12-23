@@ -105,6 +105,7 @@ export default defineConfig({
                 text: 'useStepManagement',
                 link: '/composables/useStepManagement.md',
               },
+              { text: 'useSubPage', link: '/composables/useSubPage.md' },
               {
                 text: 'useUnsavedChanges',
                 link: '/composables/useUnsavedChanges.md',
@@ -829,6 +830,10 @@ export default defineConfig({
                   {
                     text: 'ContentEditTabs',
                     link: '/components/content/edit/ContentEditTabs.md',
+                  },
+                  {
+                    text: 'ContentEditSubPage',
+                    link: '/components/content/edit/ContentEditSubPage.md',
                   },
                   {
                     text: 'ContentEditSummary',

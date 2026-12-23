@@ -10,7 +10,8 @@
   - `warning` → `warning` variant + `CircleAlert`
   - `info` (default) → `info` variant + `Info`
 - Filled in the type's color: background, border, text and icon come from the `--{type}-callout-*` tokens (see [Colors](/guides/ui/colors#callouts)). Content inherits the callout's text color — don't set `text-muted-foreground` inside; use `opacity-80` for secondary lines
-- Three slots: `title`, `description`, optional `actions`
+- Three slots: `description`, optional `title` and `actions`
+- Without a `title` no title element is rendered: the description keeps its regular weight and its first line sits level with the icon
 
 ## Usage
 
@@ -22,6 +23,20 @@
     <template #title>{{ $t('orders.send_blocked_title') }}</template>
     <template #description>
       {{ $t('orders.send_blocked_description') }}
+    </template>
+  </Feedback>
+</template>
+```
+
+### One line of text
+
+Leave the title out when the message is a single line or sentence, and pass it as the `description`. A lone line in `title` turns bold and doesn't line up with the icon. Use a title when there's a headline **and** something to explain under it.
+
+```vue
+<template>
+  <Feedback type="info">
+    <template #description>
+      {{ $t('sales_organisations.rep_reach_unsaved') }}
     </template>
   </Feedback>
 </template>
@@ -57,11 +72,11 @@ Drives the variant and icon.
 
 ### `title`
 
-The alert headline.
+Optional alert headline, in bold above the description. Rendered only when the slot is provided.
 
 ### `description`
 
-The alert body — supports markup (used by [`QuotationDialogStatusTransition`](/components/quotation/QuotationDialogStatusTransition) to render a bulleted block-reasons list).
+The alert body, or the whole message when there is no title — supports markup (used by [`QuotationDialogStatusTransition`](/components/quotation/QuotationDialogStatusTransition) to render a bulleted block-reasons list).
 
 ### `actions`
 
