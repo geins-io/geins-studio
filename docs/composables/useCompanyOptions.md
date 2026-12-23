@@ -1,6 +1,6 @@
 # `useCompanyOptions`
 
-Loads the companies for a picker that places or grants them: the district panel's quick add today, the sales organisation's and the sales rep's grants next. Pair it with [`CompanyQuickAdd`](/components/company/CompanyQuickAdd.md).
+Loads the companies for a picker that places or grants them: the district page's quick add today, the sales organisation's and the sales rep's grants next. Pair it with [`CompanyQuickAdd`](/components/company/CompanyQuickAdd.md).
 
 ## Features
 
@@ -9,17 +9,14 @@ Loads the companies for a picker that places or grants them: the district panel'
 - If the organisations fail to load, the companies still do: the picker marks them with the generic "Sales organisation" instead of a name
 - `filter` is the API's own: `search` (name or customer number) and `inNoSalesDistrict` (only companies in no district). A picker that already holds every company narrows them client-side instead, e.g. with `matchesCompanySearch` (`#shared/utils/company-options`)
 - Opts out of the global error toast (the query is a POST): `error` turns on instead, for an inline error with Retry
-- Drops the answer of a load that a newer `load()` or `clear()` overtook, so a panel that moves on never shows the last one's companies
+- Drops the answer of a load that a newer `load()` overtook
 
 ## Usage
 
 ```ts
-const { options: companies, loading, error, load, clear } = useCompanyOptions();
+const { options: companies, loading, error, load } = useCompanyOptions();
 
-watch(open, (value) => {
-  clear();
-  if (value) load();
-});
+onMounted(() => load());
 ```
 
 ```vue
@@ -42,7 +39,6 @@ interface UseCompanyOptionsReturnType {
   loading: Readonly<Ref<boolean>>;
   error: Readonly<Ref<boolean>>;
   load: (filter?: CustomerCompanyOptionsFilter) => Promise<void>;
-  clear: () => void;
 }
 
 interface CustomerCompanyOption extends CustomerCompanySummary {
@@ -68,5 +64,5 @@ In `#shared/utils/company-options`:
 ## Related
 
 - [`CompanyQuickAdd`](/components/company/CompanyQuickAdd.md)
-- [`DistrictPanel`](/components/district/DistrictPanel.md) — loads the district quick add's companies with it
+- [`DistrictCompanies`](/components/district/DistrictCompanies.md) — the district page loads its quick add's companies with it
 - [Customers → Company picker](/domains/customers#key-concepts)

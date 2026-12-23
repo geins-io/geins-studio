@@ -57,6 +57,7 @@ export const getNavigation = (t: (key: string) => string): NavigationItem[] => {
         {
           label: t('navigation.districts'),
           href: entityListUrl('district'),
+          childPattern: entityChildPattern('district'),
         },
       ],
     },
