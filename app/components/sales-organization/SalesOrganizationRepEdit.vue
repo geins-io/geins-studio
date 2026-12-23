@@ -278,6 +278,18 @@ defineExpose({ validate });
             "
           >
             <div class="flex flex-col gap-4">
+              <Feedback type="info">
+                <template #title>
+                  {{ $t('sales_organisations.rep_account_note_title') }}
+                </template>
+                <template #description>
+                  {{
+                    isNew
+                      ? $t('sales_organisations.rep_account_note_new')
+                      : $t('sales_organisations.rep_account_note')
+                  }}
+                </template>
+              </Feedback>
               <FormGridWrap>
                 <FormGrid design="1+1">
                   <FormField
@@ -365,43 +377,30 @@ defineExpose({ validate });
                   </FormField>
                 </FormGrid>
               </FormGridWrap>
-              <Feedback type="info">
-                <template #title>
-                  {{ $t('sales_organisations.rep_account_note_title') }}
-                </template>
-                <template #description>
-                  {{
-                    isNew
-                      ? $t('sales_organisations.rep_account_note_new')
-                      : $t('sales_organisations.rep_account_note')
-                  }}
-                </template>
-              </Feedback>
-              <div
-                class="bg-background flex items-center gap-4 rounded-lg border px-3 py-2.5"
-              >
-                <p class="text-muted-foreground min-w-0 flex-1 text-sm">
-                  <span class="text-foreground font-medium">
-                    {{ $t('invite') }}
-                  </span>
-                  · {{ inviteText }}
-                </p>
-                <ButtonIcon
-                  v-if="saved"
-                  icon="send"
-                  variant="outline"
-                  size="sm"
-                  class="shrink-0"
-                  :disabled="!!inviteBlock"
-                  @click="inviteOpen = true"
-                >
-                  {{
-                    inviteSent
-                      ? $t('sales_organisations.invite_send_again')
-                      : $t('send_entity', { entityKey: 'invite' })
-                  }}
-                </ButtonIcon>
-              </div>
+              <Item variant="outline">
+                <ItemMedia variant="icon">
+                  <LucideMail class="text-muted-foreground" />
+                </ItemMedia>
+                <ItemContent>
+                  <ItemTitle>{{ $t('invite') }}</ItemTitle>
+                  <ItemDescription>{{ inviteText }}</ItemDescription>
+                </ItemContent>
+                <ItemActions v-if="saved">
+                  <ButtonIcon
+                    icon="send"
+                    variant="secondary"
+                    size="sm"
+                    :disabled="!!inviteBlock"
+                    @click="inviteOpen = true"
+                  >
+                    {{
+                      inviteSent
+                        ? $t('sales_organisations.invite_send_again')
+                        : $t('send_entity', { entityKey: 'invite' })
+                    }}
+                  </ButtonIcon>
+                </ItemActions>
+              </Item>
             </div>
           </ContentSwitch>
         </FormField>

@@ -81,17 +81,18 @@ describe('useCompanyOptions', () => {
     expect(options.value).toEqual([]);
   });
 
-  it('drops the answer of a load that clear() overtook', async () => {
+  it('drops the answer of a load that a newer one overtook', async () => {
     let resolve!: (value: unknown) => void;
     query.mockReturnValueOnce(new Promise((r) => (resolve = r)));
-    const { options, loading, load, clear } = useCompanyOptions();
+    query.mockResolvedValueOnce(page([row('c2')]));
+    const { options, loading, load } = useCompanyOptions();
 
-    const pending = load();
-    clear();
+    const overtaken = load();
+    await load();
     resolve(page([row('c1')]));
-    await pending;
+    await overtaken;
 
-    expect(options.value).toEqual([]);
+    expect(options.value.map((company) => company._id)).toEqual(['c2']);
     expect(loading.value).toBe(false);
   });
 });

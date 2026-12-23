@@ -1,6 +1,6 @@
 # `CompanyQuickAdd`
 
-`CompanyQuickAdd` is the quick add for every picker that places or grants companies — the district panel today ([`DistrictCompanies`](/components/district/DistrictCompanies.md)), the sales organisation's and the sales rep's grants next. It's [`SelectorQuickAdd`](/components/selector/SelectorQuickAdd.md) with one way of showing a company. Load the companies with [`useCompanyOptions`](/composables/useCompanyOptions.md).
+`CompanyQuickAdd` is the quick add for every picker that places or grants companies — the district page today ([`DistrictCompanies`](/components/district/DistrictCompanies.md)), the sales organisation's and the sales rep's grants next. It's [`SelectorQuickAdd`](/components/selector/SelectorQuickAdd.md) with one way of showing a company. Load the companies with [`useCompanyOptions`](/composables/useCompanyOptions.md).
 
 ## Features
 

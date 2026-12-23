@@ -19,8 +19,6 @@ export interface UseCompanyOptionsReturnType {
   error: Readonly<Ref<boolean>>;
   /** Every page matching `filter` (or every company); replaces `options`. */
   load: (filter?: CustomerCompanyOptionsFilter) => Promise<void>;
-  /** Empties `options` and drops the answer of a load still running. */
-  clear: () => void;
 }
 
 /**
@@ -76,19 +74,11 @@ export function useCompanyOptions(): UseCompanyOptionsReturnType {
     }
   }
 
-  function clear() {
-    requestId++;
-    options.value = [];
-    loading.value = false;
-    error.value = false;
-  }
-
   return {
     // Not `readonly()`: it deep-freezes the array, which a picker's array prop rejects.
     options,
     loading: readonly(loading),
     error: readonly(error),
     load,
-    clear,
   };
 }

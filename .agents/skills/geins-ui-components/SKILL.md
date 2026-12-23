@@ -49,6 +49,7 @@ Props and examples are on each component's page in `docs/components/`.
 | Page title, actions, tabs | `ContentHeader`, `ContentActionBar`, `ContentEditTabs` |
 | Edit page layout | `ContentEditWrap` → `ContentEditMain` → `ContentEditMainContent` + `ContentEditSummary` |
 | Section on an edit page | `ContentEditCard` (`#header-action` slot) |
+| Page inside a tab, opened from a list | `ContentEditSubPage` + `useSubPage` |
 | Card elsewhere | `ContentSection`, or `ContentCard` + `ContentCardHeader` |
 | Form layout | `FormGridWrap` + `FormGrid` (`design`: `"1"`, `"1+1"`, `"1+1+1"`, `"2+1+1"`, …) |
 | Pick one from a list | `FormInputSelectSearch` (country, language and market variants exist) |

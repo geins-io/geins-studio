@@ -2,8 +2,6 @@
 const props = withDefaults(
   defineProps<{
     showSidebar?: boolean;
-    /** Extra classes for the floating summary toggle, e.g. to line it up with a card that starts lower. */
-    sidebarToggleClass?: string;
   }>(),
   {
     showSidebar: true,
@@ -46,18 +44,15 @@ const handleToggleSidebar = () => {
 };
 </script>
 <template>
-  <div class="relative">
+  <div class="group/edit-main relative">
+    <!-- An open ContentEditSubPage has its back link (h-9 + gap-4) above the
+    first card, so `group-has-data-[sub-page=open]` lowers the toggle as far. -->
     <TooltipProvider v-if="sidebarCanBeToggled">
       <Tooltip>
         <TooltipTrigger as-child>
           <button
             type="button"
-            :class="
-              cn(
-                'bg-card flex-center fixed top-1/4 right-0 z-50 h-8 w-7 rounded-l-lg border border-r-0 @2xl:absolute @2xl:top-4 @2xl:right-0 @2xl:translate-x-full @2xl:rounded-l-none @2xl:rounded-r-lg @2xl:border-r-1 @2xl:border-l-0',
-                sidebarToggleClass,
-              )
-            "
+            class="bg-card flex-center fixed top-1/4 right-0 z-50 h-8 w-7 rounded-l-lg border border-r-0 @2xl:absolute @2xl:top-4 @2xl:right-0 @2xl:translate-x-full @2xl:rounded-l-none @2xl:rounded-r-lg @2xl:border-r-1 @2xl:border-l-0 @2xl:group-has-data-[sub-page=open]/edit-main:top-17"
             @click="handleToggleSidebar"
           >
             <LucideList class="text-muted-foreground size-10 p-1" />

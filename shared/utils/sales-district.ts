@@ -1,10 +1,12 @@
 import type {
   BatchQueryResult,
   PagedResult,
+  SalesDistrictHolderRow,
   SalesDistrictHolders,
   SalesDistrictSummary,
   SalesOrganization,
 } from '#shared/types';
+import { entityEditUrl } from './entities';
 import { listParam } from './list-query';
 
 /** Why the API would refuse to delete a district. */
@@ -42,6 +44,38 @@ export function organizationsHoldingDistrict(
   return organizations.filter((organization) =>
     (organization.districts ?? []).some((grant) => grant._id === districtId),
   );
+}
+
+/**
+ * The Held by table: organisations first, then reps. A rep has no page of its
+ * own, so it links to its organisation's Sales reps tab with the rep open.
+ */
+export function districtHolderRows(
+  holders: SalesDistrictHolders,
+): SalesDistrictHolderRow[] {
+  return [
+    ...holders.organizations.map(
+      (organization): SalesDistrictHolderRow => ({
+        // An organisation and a rep can share an id.
+        _id: `organization-${organization._id}`,
+        name: organization.name,
+        type: 'sales_organisation',
+        salesOrganization: '',
+        active: organization.active,
+        url: entityEditUrl('sales_organisation', organization._id),
+      }),
+    ),
+    ...holders.reps.map(
+      (rep): SalesDistrictHolderRow => ({
+        _id: `rep-${rep._id}`,
+        name: rep.displayName || rep.apiUsername || rep._id,
+        type: 'sales_rep',
+        salesOrganization: rep.salesOrganizationName,
+        active: rep.active,
+        url: `${entityEditUrl('sales_organisation', rep.salesOrganizationId)}?tab=1&rep=${encodeURIComponent(rep._id)}`,
+      }),
+    ),
+  ];
 }
 
 /** `monitor` → `Monitor`: the API names the source system by a lowercase id. */

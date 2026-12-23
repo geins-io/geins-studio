@@ -15,6 +15,10 @@ const props = withDefaults(
   },
 );
 
+// Alert lifts the first element after the icon 3px, meant for a title. Without
+// one that's the description, which lines up with the icon as it is.
+const NO_LIFT = '[&>svg+div]:translate-y-0';
+
 const variant = computed(() => {
   switch (props.type) {
     case 'positive':
@@ -44,9 +48,9 @@ const icon = computed(() => {
 });
 </script>
 <template>
-  <Alert :variant="variant">
+  <Alert :variant="variant" :class="{ [NO_LIFT]: !$slots.title }">
     <component :is="icon" class="-mt-1 -ml-1 size-5" />
-    <AlertTitle>
+    <AlertTitle v-if="$slots.title">
       <slot name="title" />
     </AlertTitle>
     <AlertDescription>

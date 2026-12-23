@@ -1,21 +1,31 @@
 <script setup lang="ts">
 import type {
   CustomerCompanyOption,
+  EntityBase,
   SalesDistrictPlacedAccount,
 } from '#shared/types';
-import { matchesCompanySearch } from '#shared/utils/company-options';
+import { TableMode } from '#shared/types';
 import { entityEditUrl, entityListUrl } from '#shared/utils/entities';
 import {
   districtCompanyMoves,
   formatSalesSource,
+  type DistrictCompanyDiff,
 } from '#shared/utils/sales-district';
+import type { ColumnDef } from '@tanstack/vue-table';
+import {
+  ContentTextTooltip,
+  LucideBuilding2,
+  LucideLock,
+  NuxtLink,
+  TableCellDelete,
+} from '#components';
 
 /**
- * The district's companies as a picker: quick add from every company (each
- * shows its current district), remove with ×. The picked ids are panel state
- * (`v-model`); `DistrictPanel` saves the difference. A company is in at most
- * one district, so the moves and the companies left without one are named
- * before Save. Read-only placements are locked; a read-only district locks it all.
+ * The district page's Companies card: quick add from every company, then a
+ * table with remove. The picked ids are the page's draft (`v-model`), saved
+ * with the page. A company is in at most one district, so the ones that move
+ * here and the ones left without a district are named before Save. Read-only
+ * placements are locked; a read-only district locks it all.
  */
 const props = defineProps<{
   districtId: string;
@@ -23,15 +33,10 @@ const props = defineProps<{
   companies: CustomerCompanyOption[];
   /** The district's saved companies. */
   placed: SalesDistrictPlacedAccount[];
+  /** What Save adds and removes. */
+  changes: DistrictCompanyDiff;
   /** A read-only district: nothing can be added or removed. */
   readOnly?: boolean;
-  /** The saved count, shown while loading. */
-  count?: number;
-  /**
-   * Unsaved changes in the panel: links would leave the page and lose them, so
-   * they're off until Save.
-   */
-  dirty?: boolean;
   loading?: boolean;
   error?: boolean;
   /** The quick add's companies: loaded apart from the placed ones. */
@@ -42,12 +47,17 @@ const props = defineProps<{
 const picked = defineModel<string[]>({ default: () => [] });
 const emit = defineEmits<{ retry: []; 'retry-candidates': [] }>();
 
-const PAGE_SIZE = 20;
+interface CompanyRow extends Pick<EntityBase, '_id'> {
+  name: string;
+  externalId: string;
+  active: boolean;
+  /** The system that maintains the placement, when it's read-only. */
+  lockedBy: string;
+}
 
 const { t } = useI18n();
-
-const search = ref('');
-const shown = ref(PAGE_SIZE);
+const { getColumns, addActionsColumn, getBasicCellStyle } =
+  useColumns<CompanyRow>();
 
 const companiesById = computed(
   () => new Map(props.companies.map((company) => [company._id, company])),
@@ -58,7 +68,7 @@ const placedById = computed(
 
 // Placed ones fall back to their own row, in case the company list lags behind.
 const rows = computed(() =>
-  picked.value.map((id) => {
+  picked.value.map((id): CompanyRow => {
     const company = companiesById.value.get(id);
     const placement = placedById.value.get(id);
     return {
@@ -66,42 +76,110 @@ const rows = computed(() =>
       name: company?.name ?? placement?.name ?? id,
       externalId: company?.externalId ?? placement?.externalId ?? '',
       active: company?.active ?? placement?.active ?? true,
-      salesDistrictId: company?.salesDistrictId ?? '',
-      salesDistrictName: company?.salesDistrictName ?? '',
-      lockedBy: placement?.readOnly ? placement.source : undefined,
+      lockedBy: placement?.readOnly ? placement.source : '',
     };
   }),
 );
-const filteredRows = computed(() =>
-  rows.value.filter((row) => matchesCompanySearch(row, search.value)),
-);
-const visibleRows = computed(() => filteredRows.value.slice(0, shown.value));
 
+// Every company on one page: a remove hands the table a new array, and TanStack
+// would jump back to page 1.
+const pageSize = computed(() => Math.max(rows.value.length, 30));
+
+// Only what's added: the company list still names the old district of one that
+// was just saved here.
 const moving = computed(() =>
-  districtCompanyMoves(rows.value, props.districtId),
+  districtCompanyMoves(
+    props.changes.add.flatMap((id) => companiesById.value.get(id) ?? []),
+    props.districtId,
+  ),
 );
 const leaving = computed(() =>
-  props.placed.filter((company) => !picked.value.includes(company._id)),
-);
-
-watch(search, () => (shown.value = PAGE_SIZE));
-watch(
-  () => props.districtId,
-  () => {
-    search.value = '';
-    shown.value = PAGE_SIZE;
-  },
+  props.changes.remove.map((id) => placedById.value.get(id)?.name ?? id),
 );
 
 function add(id: string) {
-  if (props.readOnly || picked.value.includes(id)) return;
-  // First, so a new pick shows even behind "Show more".
+  if (picked.value.includes(id)) return;
+  // First, so a new pick shows at the top of a long table.
   picked.value = [id, ...picked.value];
 }
 function remove(id: string) {
   if (props.readOnly || placedById.value.get(id)?.readOnly) return;
   picked.value = picked.value.filter((pickedId) => pickedId !== id);
 }
+
+const maintainedIn = (source: string) =>
+  t('districts.read_only_tooltip', { source: formatSalesSource(source) });
+
+const columns = computed<ColumnDef<CompanyRow>[]>(() => {
+  // Built from a fixed row, so the columns don't wait for the companies.
+  const cols = getColumns(
+    [{ _id: '', name: '', externalId: '', active: true, lockedBy: '' }],
+    {
+      sortable: false,
+      includeColumns: ['name', 'externalId', 'active'],
+      columnTitles: {
+        name: t('company'),
+        externalId: t('customer_number'),
+        active: t('status'),
+      },
+    },
+  );
+
+  // The company link, with a lock on a placement another system maintains.
+  const nameCol = cols.find((col) => col.id === 'name');
+  if (nameCol) {
+    nameCol.cell = ({ table, row }) =>
+      h('div', { class: cn(getBasicCellStyle(table), 'gap-2') }, [
+        h(
+          NuxtLink,
+          {
+            to: entityEditUrl('company', row.original._id),
+            class: 'link-text truncate',
+          },
+          { default: () => row.original.name },
+        ),
+        row.original.lockedBy
+          ? h(
+              ContentTextTooltip,
+              { triggerClass: 'flex' },
+              {
+                default: () =>
+                  h(LucideLock, {
+                    class: 'text-muted-foreground size-3.5 shrink-0',
+                    'aria-label': maintainedIn(row.original.lockedBy),
+                  }),
+                tooltip: () => maintainedIn(row.original.lockedBy),
+              },
+            )
+          : null,
+      ]);
+  }
+
+  addActionsColumn(cols, {}, 'delete');
+  const actionsCol = cols.find((col) => col.id === 'actions');
+  if (actionsCol) {
+    // Its own cell: `addActionsColumn` gives every row the same props.
+    actionsCol.cell = ({ table, row }) =>
+      h(
+        'div',
+        {
+          class: cn(
+            getBasicCellStyle(table),
+            'justify-center px-2.5 sm:px-2.5',
+          ),
+        },
+        h(TableCellDelete<CompanyRow>, {
+          rowData: row.original,
+          disabled: props.readOnly || !!row.original.lockedBy,
+          ariaLabel: t('sales_organisations.rep_remove_company', {
+            name: row.original.name,
+          }),
+          onDelete: () => remove(row.original._id),
+        }),
+      );
+  }
+  return cols;
+});
 
 const companiesListUrl = computed(() => ({
   path: entityListUrl('company'),
@@ -119,54 +197,24 @@ const movesDescription = computed(() =>
       .join(', '),
   }),
 );
-const leavesDescription = computed(() =>
-  t('districts.leaves_description', {
-    companies: leaving.value.map((company) => company.name).join(', '),
-  }),
-);
 </script>
 
 <template>
-  <section>
-    <ContentCardHeader
-      size="md"
-      heading-level="h3"
-      :title="`${$t('company', 2)} (${loading || error ? (count ?? placed.length) : picked.length})`"
-      :description="$t('districts.companies_description')"
-    />
-
-    <div v-if="loading" class="mt-4 space-y-2">
-      <Skeleton v-for="i in 3" :key="i" class="h-11 w-full rounded-lg" />
-    </div>
-
-    <Card v-else-if="error" class="mt-4">
-      <CardContent class="p-0">
-        <Empty>
-          <EmptyHeader>
-            <EmptyMedia variant="destructive">
-              <LucideTriangleAlert />
-            </EmptyMedia>
-            <EmptyTitle>{{ $t('feedback_error') }}</EmptyTitle>
-            <EmptyDescription>{{ $t('error_try_again') }}</EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent>
-            <ButtonIcon icon="retry" variant="secondary" @click="emit('retry')">
-              {{ $t('retry') }}
-            </ButtonIcon>
-          </EmptyContent>
-        </Empty>
-      </CardContent>
-    </Card>
-
-    <template v-else>
-      <template v-if="!readOnly">
+  <ContentEditCard
+    :title="$t('company', 2)"
+    :description="$t('districts.companies_description')"
+  >
+    <div class="flex flex-col gap-4">
+      <!-- Picks need the saved companies to compare with. -->
+      <template v-if="!readOnly && !error">
+        <!-- A reload keeps the quick add in place. -->
         <Skeleton
-          v-if="candidatesLoading"
-          class="mt-4 h-10 w-full rounded-lg"
+          v-if="loading || (candidatesLoading && !companies.length)"
+          class="h-10 w-full rounded-lg"
         />
         <div
           v-else-if="candidatesError"
-          class="mt-4 flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm"
+          class="flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm"
         >
           <span class="text-muted-foreground">
             {{ $t('feedback_error') }}. {{ $t('error_try_again') }}
@@ -182,7 +230,6 @@ const leavesDescription = computed(() =>
         </div>
         <CompanyQuickAdd
           v-else
-          class="mt-4"
           :companies="companies"
           :selection="picked"
           data-test="district-company-quick-add"
@@ -191,12 +238,7 @@ const leavesDescription = computed(() =>
         />
       </template>
 
-      <Feedback
-        v-if="moving.length"
-        type="warning"
-        class="mt-4"
-        data-test="district-moves"
-      >
+      <Feedback v-if="moving.length" type="warning" data-test="district-moves">
         <template #title>
           {{
             $t('districts.moves_title', { count: moving.length }, moving.length)
@@ -207,7 +249,6 @@ const leavesDescription = computed(() =>
       <Feedback
         v-if="leaving.length"
         type="warning"
-        class="mt-4"
         data-test="district-leaves"
       >
         <template #title>
@@ -219,123 +260,43 @@ const leavesDescription = computed(() =>
             )
           }}
         </template>
-        <template #description>{{ leavesDescription }}</template>
+        <template #description>
+          {{
+            $t('districts.leaves_description', {
+              companies: leaving.join(', '),
+            })
+          }}
+        </template>
       </Feedback>
 
-      <p v-if="!picked.length" class="text-muted-foreground mt-4 text-sm">
-        {{ $t('districts.no_companies') }}
-      </p>
-
-      <template v-else>
-        <!-- Stays while a term is set, or removing below the threshold would strand the filter. -->
-        <div v-if="picked.length > PAGE_SIZE || search" class="relative mt-4">
-          <Input
-            v-model="search"
-            class="w-full pl-8"
-            :placeholder="$t('search_entity', { entityKey: 'company' }, 2)"
-          />
-          <span
-            class="absolute inset-y-0 start-0 flex items-center justify-center px-3"
-          >
-            <LucideSearch class="text-foreground size-4" aria-hidden="true" />
-          </span>
-        </div>
-
-        <p
-          v-if="!filteredRows.length"
-          class="text-muted-foreground mt-4 text-sm"
-        >
-          {{ $t('no_entity_found', { entityKey: 'company' }, 2) }}
-        </p>
-        <ul v-else class="mt-4 space-y-2">
-          <li
-            v-for="row in visibleRows"
-            :key="row._id"
-            class="flex items-center gap-3 rounded-lg border px-3 py-2 text-sm"
-          >
-            <span v-if="dirty" class="min-w-0 flex-1 truncate">
-              {{ row.name }}
-            </span>
-            <NuxtLink
-              v-else
-              :to="entityEditUrl('company', row._id)"
-              class="link-text min-w-0 flex-1 truncate"
-            >
-              {{ row.name }}
-            </NuxtLink>
-            <span
-              v-if="row.externalId"
-              class="text-muted-foreground shrink-0 text-xs"
-            >
-              {{ row.externalId }}
-            </span>
-            <Badge
-              v-if="row.salesDistrictId && row.salesDistrictId !== districtId"
-              variant="warning"
-              class="shrink-0"
-            >
-              {{
-                $t('districts.moves_from', {
-                  district: row.salesDistrictName || row.salesDistrictId,
-                })
-              }}
-            </Badge>
-            <StatusBadge v-if="!row.active" :status="false" />
-            <TooltipProvider v-if="row.lockedBy" :delay-duration="100">
-              <Tooltip>
-                <TooltipTrigger as-child>
-                  <LucideLock
-                    class="text-muted-foreground size-4 shrink-0"
-                    :aria-label="
-                      $t('districts.read_only_tooltip', {
-                        source: formatSalesSource(row.lockedBy),
-                      })
-                    "
-                  />
-                </TooltipTrigger>
-                <TooltipContent>
-                  {{
-                    $t('districts.read_only_tooltip', {
-                      source: formatSalesSource(row.lockedBy),
-                    })
-                  }}
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-            <Button
-              v-else-if="!readOnly"
-              variant="ghost"
-              size="icon"
-              class="size-7 shrink-0"
-              :aria-label="$t('remove_entity', { entityKey: 'company' })"
-              @click="remove(row._id)"
-            >
-              <LucideX class="size-3.5" aria-hidden="true" />
-            </Button>
-          </li>
-        </ul>
-        <Button
-          v-if="filteredRows.length > visibleRows.length"
-          variant="secondary"
-          size="sm"
-          class="mt-3"
-          @click="shown += PAGE_SIZE"
-        >
-          {{ $t('show_more') }}
-        </Button>
-      </template>
+      <div>
+        <TableView
+          entity-key="company"
+          :mode="TableMode.Simple"
+          :columns="columns"
+          :data="rows"
+          :page-size="pageSize"
+          :loading="loading"
+          :error="error"
+          :on-retry="() => emit('retry')"
+          :show-search="true"
+          :searchable-fields="['name', 'externalId']"
+          :empty-icon="LucideBuilding2"
+          :empty-description="$t('districts.no_companies')"
+        />
+      </div>
 
       <Button
-        v-if="placed.length && !dirty"
+        v-if="placed.length"
         as-child
         variant="secondary"
         size="sm"
-        class="mt-4"
+        class="self-start"
       >
         <NuxtLink :to="companiesListUrl" data-test="district-open-companies">
           {{ $t('districts.open_in_companies') }}
         </NuxtLink>
       </Button>
-    </template>
-  </section>
+    </div>
+  </ContentEditCard>
 </template>

@@ -8,14 +8,12 @@ import type {
   StringKeyOf,
 } from '#shared/types';
 import { salesRepLabel } from '#shared/utils/company-sales';
-import { ENTITIES } from '#shared/utils/entities';
-import { formatSalesSource } from '#shared/utils/sales-district';
+import { ENTITIES, entityEditUrl, entityNewUrl } from '#shared/utils/entities';
 import {
   companiesByDistrict,
   salesRepsByDistrict,
 } from '#shared/utils/sales-list';
 import type { ColumnDef, VisibilityState } from '@tanstack/vue-table';
-import { ContentTextTooltip, LucideLock } from '#components';
 
 type Entity = SalesDistrictSummary;
 type EntityList = SalesDistrictList;
@@ -31,6 +29,7 @@ definePageMeta({
 // GLOBAL SETUP
 const { customerApi } = useGeinsRepository();
 const entityKey = ENTITIES.district.key;
+const newEntityUrl = entityNewUrl(entityKey);
 const { fetchDistricts } = useSalesDistricts();
 const {
   open: deleteOpen,
@@ -48,14 +47,6 @@ const loading = ref(true);
 const fetchError = ref(false);
 const columns = ref<ColumnDef<EntityList>[]>([]);
 const visibilityState = ref<VisibilityState>({});
-
-const panelOpen = ref(false);
-const panelDistrict = ref<Entity>();
-
-function openPanel(district?: Entity) {
-  panelDistrict.value = district;
-  panelOpen.value = true;
-}
 
 // FETCH DATA FOR ENTITY
 /** The rows, and the reads that name their counts: `undefined` when one failed. */
@@ -118,13 +109,14 @@ const mapToListData = ({ items, reps, companies }: ListData): EntityList[] => {
   }));
 };
 
-const { getColumns, addActionsColumn, getBasicCellStyle } =
-  useColumns<EntityList>();
+const { getColumns, addActionsColumn } = useColumns<EntityList>();
 
 const buildColumns = (rows: EntityList[]): ColumnDef<EntityList>[] => {
   const columnOptions: ColumnOptions<EntityList> = {
-    includeColumns: ['name', 'companies', 'salesReps', 'externalId'],
-    columnTypes: { companies: 'tooltip', salesReps: 'tooltip' },
+    // The name's link reads the id from its (hidden) column.
+    includeColumns: ['_id', 'name', 'companies', 'salesReps', 'externalId'],
+    columnTypes: { name: 'link', companies: 'tooltip', salesReps: 'tooltip' },
+    linkColumns: { name: { entityKey, idField: '_id' } },
     sortableColumns: { salesReps: false },
     columnTitles: {
       companies: t('company', 2),
@@ -141,45 +133,11 @@ const buildColumns = (rows: EntityList[]): ColumnDef<EntityList>[] => {
       a.original.accountCount - b.original.accountCount;
   }
 
-  // The name opens the edit panel (districts have no page of their own); a
-  // lock marks the ones the source system maintains.
-  const nameCol = cols.find((col) => col.id === 'name');
-  if (nameCol) {
-    nameCol.cell = ({ table, row }) =>
-      h('div', { class: cn(getBasicCellStyle(table), 'gap-2') }, [
-        h(
-          'button',
-          {
-            type: 'button',
-            class: 'link-text truncate text-left',
-            onClick: () => openPanel(row.original),
-          },
-          row.original.name,
-        ),
-        row.original.readOnly
-          ? h(
-              ContentTextTooltip,
-              { triggerClass: 'flex' },
-              {
-                default: () =>
-                  h(LucideLock, {
-                    class: 'text-muted-foreground size-3.5',
-                    'aria-label': t('districts.read_only_title'),
-                  }),
-                tooltip: () =>
-                  t('districts.read_only_tooltip', {
-                    source: formatSalesSource(row.original.source),
-                  }),
-              },
-            )
-          : null,
-      ]);
-  }
-
   addActionsColumn(
     cols,
     {
-      onEdit: (item: EntityList) => openPanel(item),
+      onEdit: (item: EntityList) =>
+        navigateTo(entityEditUrl(entityKey, item._id)),
       onDelete: (item: EntityList) => requestDelete(item),
       // Off while another delete is being checked, so it can't be raced.
       disabledActions: (item: EntityList) =>
@@ -202,8 +160,8 @@ onMounted(() => {
       }
       fetchError.value = false;
       dataList.value = newData ? mapToListData(newData) : [];
-      // `getColumns` needs a row to read keys from, so a list that started
-      // empty gets its columns once the first district is added.
+      // `getColumns` needs a row to read keys from, so a list that failed first
+      // gets its columns once a retry brings rows.
       if (dataList.value.length && !columns.value.length) {
         columns.value = buildColumns(dataList.value);
       }
@@ -215,7 +173,7 @@ onMounted(() => {
 
 // SET COLUMN VISIBILITY STATE
 const { getVisibilityState } = useTable<EntityList>();
-const hiddenColumns: StringKeyOf<EntityList>[] = ['externalId'];
+const hiddenColumns: StringKeyOf<EntityList>[] = ['_id', 'externalId'];
 visibilityState.value = getVisibilityState(hiddenColumns);
 
 async function handleDeleteConfirm() {
@@ -235,18 +193,12 @@ const searchableFields: Array<keyof EntityList> = ['name', 'externalId'];
     :loading="deleting"
     @confirm="handleDeleteConfirm"
   />
-  <DistrictPanel
-    v-model:open="panelOpen"
-    :district="panelDistrict"
-    @saved="refresh()"
-    @deleted="refresh()"
-  />
   <ContentHeader
     :title="$t(entityKey, 2)"
     :description="$t('districts.list_description')"
   >
     <ContentActionBar>
-      <ButtonIcon icon="new" @click="openPanel()">
+      <ButtonIcon icon="new" :href="newEntityUrl">
         {{ $t('new_entity', { entityKey }) }}
       </ButtonIcon>
     </ContentActionBar>
@@ -257,14 +209,18 @@ const searchableFields: Array<keyof EntityList> = ['name', 'externalId'];
       :entity-key="entityKey"
       :columns="columns"
       :data="dataList"
-      :columns-version="2"
+      :columns-version="3"
       :init-visibility-state="visibilityState"
       :searchable-fields="searchableFields"
       :error="fetchError"
       :on-retry="refresh"
     >
       <template #empty-actions>
-        <ButtonIcon icon="new" variant="secondary" @click="openPanel()">
+        <ButtonIcon
+          icon="new"
+          variant="secondary"
+          @click="navigateTo(newEntityUrl)"
+        >
           {{ $t('create_new_entity', { entityKey }) }}
         </ButtonIcon>
       </template>

@@ -105,6 +105,7 @@ export default defineConfig({
                 text: 'useStepManagement',
                 link: '/composables/useStepManagement.md',
               },
+              { text: 'useSubPage', link: '/composables/useSubPage.md' },
               {
                 text: 'useUnsavedChanges',
                 link: '/composables/useUnsavedChanges.md',
@@ -196,6 +197,10 @@ export default defineConfig({
               {
                 text: 'useSalesDistrictDelete',
                 link: '/composables/useSalesDistrictDelete.md',
+              },
+              {
+                text: 'useSalesDistrictCompanies',
+                link: '/composables/useSalesDistrictCompanies.md',
               },
               {
                 text: 'useCompanySales',
@@ -835,6 +840,10 @@ export default defineConfig({
                     link: '/components/content/edit/ContentEditTabs.md',
                   },
                   {
+                    text: 'ContentEditSubPage',
+                    link: '/components/content/edit/ContentEditSubPage.md',
+                  },
+                  {
                     text: 'ContentEditSummary',
                     link: '/components/content/edit/ContentEditSummary.md',
                   },
@@ -1071,10 +1080,6 @@ export default defineConfig({
             text: 'District',
             collapsed: true,
             items: [
-              {
-                text: 'DistrictPanel',
-                link: '/components/district/DistrictPanel.md',
-              },
               {
                 text: 'DistrictCompanies',
                 link: '/components/district/DistrictCompanies.md',

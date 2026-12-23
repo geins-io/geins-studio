@@ -151,6 +151,14 @@ Fix: add `force-mount` and `class="data-[state=inactive]:hidden"` to every `Tabs
 
 The same rule applies to top-level page tabs that use `KeepAlive` + `v-if` — but those already stay mounted via `KeepAlive`. For Reka UI `TabsContent`, use `force-mount` + `data-[state=inactive]:hidden` instead.
 
+## Sub-pages inside a tab
+
+A record opened from a list on a tab (a sales rep, a company price list) uses `useSubPage` + `<ContentEditSubPage>`: back link, summary toggle position and the open record in the URL (`?tab=1&rep=<id>`). Never keep your own "active key" ref for it.
+
+- The URL is the only open state. To react to opening or leaving, watch `activeKey`; it also covers browser Back.
+- To open one from another tab, call only `open(key)`. Setting `currentTab` as well starts a second navigation that cancels the first.
+- Key each one by the entry's stable `key`, so a draft's form isn't remounted after Save.
+
 ## Gotcha: reactive refresh after status transitions
 
 `refresh()` from `useAsyncData` updates `data.value` but `parseAndSaveData` is only called inside `onMounted`. If the page calls `refreshEntityData` after a status transition, add a watcher inside the `if (!createMode.value)` block:

@@ -1,11 +1,12 @@
 /* eslint-disable import/order, import/first */
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { reactive } from 'vue';
 import { mountWithContext } from '../../../../test/helpers';
 
-const { replace, routeRef } = vi.hoisted(() => ({
+const { replace, routeMock } = vi.hoisted(() => ({
   replace: vi.fn(() => Promise.resolve()),
-  routeRef: {
+  routeMock: {
     query: {} as Record<string, string | string[]>,
     params: {},
     meta: {},
@@ -17,6 +18,8 @@ const { replace, routeRef } = vi.hoisted(() => ({
   },
 }));
 
+// Reactive, so a test can change the query as browser Back does.
+const routeRef = reactive(routeMock);
 mockNuxtImport('useRoute', () => () => routeRef);
 
 // Stub only `replace`; the no-op methods keep Nuxt's client plugins (which
@@ -33,7 +36,7 @@ mockNuxtImport('useRouter', () => {
     isReady: () => Promise.resolve(),
     resolve: () => ({}),
     currentRoute: {
-      value: { fullPath: '/', query: routeRef.query, matched: [], meta: {} },
+      value: { fullPath: '/', query: routeMock.query, matched: [], meta: {} },
     },
     options: {},
   });
@@ -101,5 +104,29 @@ describe('ContentEditTabs', () => {
     await flush();
 
     expect(replace).toHaveBeenCalledWith({ query: {} });
+  });
+
+  it('follows the tab when Back or Forward changes it, without navigating', async () => {
+    routeRef.query = { tab: '1' };
+    const wrapper = await mountWithContext(ContentEditTabs, {
+      props: { tabs, currentTab: 0 },
+    });
+    await flush();
+    replace.mockReset();
+    const activeTab = () =>
+      wrapper
+        .findAll('button')
+        .findIndex((button) => button.classes('border-foreground'));
+
+    routeRef.query = {};
+    await flush();
+    expect(activeTab()).toBe(0);
+
+    routeRef.query = { tab: '2', rep: 'a' };
+    await flush();
+    expect(activeTab()).toBe(2);
+    expect(replace).not.toHaveBeenCalledWith(
+      expect.objectContaining({ query: expect.anything() }),
+    );
   });
 });

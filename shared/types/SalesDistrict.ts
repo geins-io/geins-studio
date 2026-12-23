@@ -1,5 +1,6 @@
 import type {
   CreateEntity,
+  EntityBase,
   UpdateEntity,
   ResponseEntity,
   SalesOrganization,
@@ -74,4 +75,16 @@ export interface SalesDistrictAccountQuery {
 export interface SalesDistrictHolders {
   organizations: SalesOrganization[];
   reps: SalesRep[];
+}
+
+/** A row of the district page's Held by table. */
+export interface SalesDistrictHolderRow extends Pick<EntityBase, '_id'> {
+  name: string;
+  /** The holder's entity key, for its label. */
+  type: 'sales_organisation' | 'sales_rep';
+  /** The rep's organisation; empty for an organisation. */
+  salesOrganization: string;
+  active: boolean;
+  /** Where the holding is changed: the organisation's page, or the rep on it. */
+  url: string;
 }

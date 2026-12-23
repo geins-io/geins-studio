@@ -7,6 +7,7 @@
 - Two-column grid using the `--grid-cols-main` CSS custom property
 - Sidebar slot is optional — when absent, content fills the full width
 - When `showSidebar` is `false` and a sidebar slot exists, renders a floating toggle button on the right edge that opens/closes the sidebar with a scale + opacity animation
+- The toggle sits beside the first card (`@2xl:top-4`). While a [`ContentEditSubPage`](/components/content/edit/ContentEditSubPage) is open it drops below that page's back link by itself (`@2xl:top-17`, a CSS `:has()` on `data-sub-page="open"`)
 - Provides `sidebar-floating` (a computed `Ref<boolean>`) via Vue `provide` — child components like [`ContentEditSummary`](/components/content/edit/ContentEditSummary) read this to adjust max-height
 - Optional `secondary` slot rendered below the main grid
 
@@ -48,14 +49,6 @@ showSidebar?: boolean
 When `true`, the sidebar is always visible (desktop layout). When `false` and a sidebar slot is provided, the sidebar becomes toggleable via a floating button.
 
 - **Default:** `true`
-
-### `sidebarToggleClass`
-
-```ts
-sidebarToggleClass?: string
-```
-
-Extra classes merged (`cn`) onto the floating summary toggle. It sits `@2xl:top-4`, beside the first card; pass e.g. `@2xl:top-17` when the main column starts with something above that card (the company Pricing tab's sub view has a "Back to pricing" link there).
 
 ## Slots
 

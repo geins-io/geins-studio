@@ -23,9 +23,9 @@ export interface UseSalesDistrictsReturnType {
 }
 
 /**
- * Reads for the districts page and panel. The `…/query` endpoints are POSTs,
+ * Reads for the districts list and page. The `…/query` endpoints are POSTs,
  * so each call opts out of the global error toast — the callers show failures
- * inline (table error state, panel section).
+ * inline (table error state).
  */
 export function useSalesDistricts(): UseSalesDistrictsReturnType {
   const { customerApi } = useGeinsRepository();

@@ -8,7 +8,7 @@
 - **Product selection card**: a [`Selector`](/components/selector/Selector) (quick add, browse, exclude) whose list slot is the products grid — price, discount and margin cells, volume pricing and price mode.
 - **Dialogs and panels**: the four confirmation prompts (rules mode change, overwrite product prices, overwrite volume pricing, remove base rule) and the [`PriceListVolumePricingPanel`](/components/price-list/PriceListVolumePricingPanel) — editable, or view-only for a read-only list.
 - **Read-only lists**: no rules card and no `Selector` — an ERP list only has imported rows — just one card with the searchable read-only grid (its saved rows, from `query`), and an inline error state with retry when they fail to load.
-- No `FormField`s: the editor writes its draft directly, so it can sit in a lazily mounted tab or sub view.
+- No `FormField`s: the editor writes its draft directly, so it can sit in a lazily mounted tab or sub-page.
 
 ## Usage
 

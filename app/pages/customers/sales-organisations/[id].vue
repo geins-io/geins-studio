@@ -385,8 +385,8 @@ const handleSave = async () => {
       salesRepDraftIssues(entry.draft, { isNew: !entry.saved }).length > 0,
   );
   if (invalidRep) {
-    currentTab.value = salesRepsTab;
-    openSalesRep(invalidRep.key);
+    // Its URL switches the tab too.
+    await openSalesRep(invalidRep.key);
     await nextTick();
     await salesRepEditors.get(invalidRep.key)?.validate();
     return;
@@ -799,52 +799,33 @@ const addSalesRepsFromStudio = (apiUsernames: string[]) => {
   addSalesRepDialogOpen.value = false;
 };
 
-// The rep page replaces the table. Opened pages stay mounted (hidden behind
-// the table or another rep), so their form state survives going back. Keyed
-// by the entry key, which a draft keeps once Save creates it.
-const openedSalesRepKeys = ref<string[]>([]);
-const activeSalesRepKey = ref<string>();
-const openedSalesReps = computed(() =>
-  salesReps.visibleEntries.value.filter((entry) =>
-    openedSalesRepKeys.value.includes(entry.key),
-  ),
-);
-const openSalesRep = (key: string) => {
-  if (!openedSalesRepKeys.value.includes(key)) {
-    openedSalesRepKeys.value.push(key);
-  }
-  activeSalesRepKey.value = key;
-  studioUsers.load();
-};
-// Backing out of a new rep nobody filled in drops it again.
-const leaveSalesRep = () => {
-  const entry = salesReps.entries.value.find(
-    (e) => e.key === activeSalesRepKey.value,
-  );
-  if (entry && !entry.saved && isEmptySalesRepDraft(entry.draft)) {
-    salesReps.removeDraft(entry.key);
-  }
-  activeSalesRepKey.value = undefined;
-};
-// A rep that's gone (removed, or deleted elsewhere) drops its page.
-watch(salesReps.visibleEntries, (entries) => {
-  const keys = entries.map((entry) => entry.key);
-  openedSalesRepKeys.value = openedSalesRepKeys.value.filter((key) =>
-    keys.includes(key),
-  );
-  if (!keys.includes(activeSalesRepKey.value ?? '')) {
-    activeSalesRepKey.value = undefined;
+// The rep page replaces the table, with the rep in the URL (`?tab=1&rep=`).
+// Opened pages stay mounted, so their form state survives going back.
+const {
+  activeKey: activeSalesRepKey,
+  openedEntries: openedSalesReps,
+  open: openSalesRep,
+  close: closeSalesRep,
+} = useSubPage({
+  param: 'rep',
+  tab: salesRepsTab,
+  entries: salesReps.visibleEntries,
+  loaded: salesReps.loaded,
+});
+// Leaving a new rep nobody filled in drops it again, whichever way it was
+// left: the back link, browser Back or another tab.
+watch(activeSalesRepKey, (key, leftKey) => {
+  if (key) studioUsers.load();
+  const left = salesReps.entries.value.find((e) => e.key === leftKey);
+  if (left && !left.saved && isEmptySalesRepDraft(left.draft)) {
+    salesReps.removeDraft(left.key);
   }
 });
 // The after-Save toast's "Show them": the list, since there's no invite state to filter on.
 const showSalesReps = () => {
-  if (activeSalesRepKey.value) leaveSalesRep();
-  currentTab.value = salesRepsTab;
+  if (activeSalesRepKey.value) closeSalesRep();
+  else currentTab.value = salesRepsTab;
 };
-// Leaving the tab closes the rep page, so coming back lands on the list.
-watch(currentTab, (tab) => {
-  if (tab !== salesRepsTab && activeSalesRepKey.value) leaveSalesRep();
-});
 
 interface SalesRepEditorHandle {
   validate: () => Promise<boolean>;
@@ -1389,20 +1370,13 @@ if (!createMode.value) {
                 </template>
               </TableView>
             </ContentEditCard>
-            <div
+            <ContentEditSubPage
               v-for="entry in openedSalesReps"
-              v-show="activeSalesRepKey === entry.key"
               :key="entry.key"
-              class="flex flex-col gap-4"
+              :open="activeSalesRepKey === entry.key"
+              :back-label="$t('sales_organisations.back_to_sales_reps')"
+              @back="closeSalesRep"
             >
-              <ButtonIcon
-                icon="ArrowLeft"
-                variant="link"
-                class="self-start no-underline"
-                @click="leaveSalesRep"
-              >
-                {{ $t('sales_organisations.back_to_sales_reps') }}
-              </ButtonIcon>
               <SalesOrganizationRepEdit
                 :ref="setSalesRepEditor(entry.key)"
                 v-model:draft="entry.draft"
@@ -1417,7 +1391,7 @@ if (!createMode.value) {
                 :unsaved-changes="hasUnsavedChanges"
                 :grant-options="salesRepGrantOptions"
               />
-            </div>
+            </ContentEditSubPage>
           </ContentEditMainContent>
         </KeepAlive>
         <KeepAlive>

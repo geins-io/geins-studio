@@ -97,6 +97,16 @@ describe('load', () => {
     expect(visibleEntries.value.map((e) => e.key)).toEqual(['a', key]);
   });
 
+  it('counts as loaded only once a read succeeds', async () => {
+    queryAll.mockRejectedValueOnce(new Error('down'));
+    const { load, loaded } = setup();
+    await load();
+    expect(loaded.value).toBe(false);
+    queryAll.mockResolvedValueOnce([]);
+    await load();
+    expect(loaded.value).toBe(true);
+  });
+
   it('flags an error and keeps the entries when a page fails', async () => {
     queryAll.mockResolvedValueOnce([rep('a')]);
     const { entries, load, error } = setup();
