@@ -46,6 +46,19 @@
     "@lucide/vue": "^1.7.0",
     "@nuxtjs/color-mode": "4.0.0",
     "@nuxtjs/i18n": "^10.2.3",
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/context-async-hooks": "^3.2.0",
+    "@opentelemetry/core": "^3.2.0",
+    "@opentelemetry/exporter-logs-otlp-proto": "^0.303.0",
+    "@opentelemetry/exporter-metrics-otlp-proto": "^0.303.0",
+    "@opentelemetry/exporter-trace-otlp-proto": "^0.303.0",
+    "@opentelemetry/instrumentation": "^0.303.0",
+    "@opentelemetry/instrumentation-runtime-node": "^0.40.0",
+    "@opentelemetry/instrumentation-undici": "^0.37.0",
+    "@opentelemetry/resources": "^3.2.0",
+    "@opentelemetry/sdk-logs": "^3.2.0",
+    "@opentelemetry/sdk-metrics": "^3.2.0",
+    "@opentelemetry/sdk-trace": "^3.2.0",
     "@pinia/nuxt": "^0.11.1",
     "@tailwindcss/vite": "^4.3.3",
     "@tanstack/vue-table": "^8.21.3",
@@ -107,6 +120,11 @@
   "packageManager": "pnpm@10.29.3",
   "engines": {
     "node": "^24.15.0"
+  },
+  "litium-cloud": {
+    "probe_startup_path": "api/health",
+    "probe_liveness_path": "api/health",
+    "probe_readiness_path": "api/health"
   },
   "lint-staged": {
     "*.{js,mjs,cjs,ts,vue}": [

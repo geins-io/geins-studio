@@ -53,3 +53,28 @@ export function describeNetworkError(err: unknown): NetworkErrorInfo {
       : undefined,
   };
 }
+
+export interface ProblemInfo {
+  type?: string;
+  title?: string;
+  status?: number;
+  traceId?: string;
+}
+
+/**
+ * The parts of an API error response (RFC 9457 problem details) that are safe
+ * to log. `detail` and validation `errors` can repeat what the caller sent,
+ * such as an email address, so they are left out.
+ */
+export function describeProblem(data: unknown): ProblemInfo | undefined {
+  if (!data || typeof data !== 'object') return undefined;
+  const problem = data as Record<string, unknown>;
+  const text = (value: unknown) =>
+    typeof value === 'string' ? value : undefined;
+  return {
+    type: text(problem.type),
+    title: text(problem.title),
+    status: typeof problem.status === 'number' ? problem.status : undefined,
+    traceId: text(problem.traceId),
+  };
+}
