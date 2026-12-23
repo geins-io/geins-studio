@@ -589,6 +589,7 @@ function truncateValue(val: unknown): string {
         >
           <!-- Row header (always visible) -->
           <button
+            type="button"
             class="hover:bg-muted/40 flex w-full items-center gap-3 p-3 text-left transition-colors"
             @click="toggleVersion(entry.version)"
           >
