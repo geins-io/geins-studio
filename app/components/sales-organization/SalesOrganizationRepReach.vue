@@ -146,7 +146,7 @@ const emptyReason = computed(() => {
     :description="$t('sales_organisations.rep_reach_description')"
   >
     <Feedback v-if="unsavedChanges" type="info" class="mb-4">
-      <template #title>
+      <template #description>
         {{ $t('sales_organisations.rep_reach_unsaved') }}
       </template>
     </Feedback>
