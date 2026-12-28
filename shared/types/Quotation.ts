@@ -465,7 +465,7 @@ export interface Quotation extends ResponseEntity<QuotationBase> {
  */
 export interface QuotationList extends Omit<
   Quotation,
-  'items' | 'communication' | 'changelog' | 'company' | 'owner'
+  'items' | 'communication' | 'changelog' | 'company' | 'owner' | 'ourReference'
 > {
   company: string;
   products: string;
@@ -476,6 +476,7 @@ export interface QuotationList extends Omit<
   dateSent: string;
   channel: string;
   owner: string;
+  ourReference: string;
   buyer: string;
   requireConfirmation: string;
   /** The revision number as shown, e.g. "v 03" */

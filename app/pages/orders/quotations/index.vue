@@ -5,6 +5,7 @@ import type {
   QuotationBatchQueryResult,
   ColumnOptions,
   ListFilterDefinition,
+  StringKeyOf,
 } from '#shared/types';
 import { ENTITIES, entityNewUrl, entityEditUrl } from '#shared/utils/entities';
 import { matchesListFilters } from '#shared/utils/list-filter';
@@ -112,7 +113,7 @@ const versionTag = (revision?: number) =>
 // Transform raw API quotation data to list view format
 const mapToListData = (list: Entity[]): EntityList[] => {
   return list.map((item) => {
-    const { items, ...rest } = item;
+    const { items, ourReference, ...rest } = item;
     return {
       ...rest,
       version: versionTag(item.revision),
@@ -136,6 +137,7 @@ const mapToListData = (list: Entity[]): EntityList[] => {
       expirationDate: item.validTo || '',
       dateCreated: item.createdAt || '',
       channel: getChannelNameById(item.channelId) || '',
+      ourReference: quotationOurReferenceText(ourReference),
     };
   });
 };
@@ -178,6 +180,7 @@ onMounted(() => {
       quotationNumber: t('ref_number'),
       sum: t('orders.total') + ` (${t('ex_vat')})`,
       version: t('version'),
+      ourReference: t('our_reference'),
     },
     columnTypes: {
       name: 'link',
@@ -202,7 +205,6 @@ onMounted(() => {
       'settings',
       'request',
       'orderDetails',
-      'ourReference',
       'externalReference',
       'orderPublicId',
       'revision',
@@ -233,13 +235,19 @@ onMounted(() => {
   // getColumns puts Status last, so moving it to 10 pushes Version to 11
   columns.value = setColumnOrder(columns.value, 'version', 10);
   columns.value = setColumnOrder(columns.value, 'status', 10);
-  // Ref number after Name. Moved last, so Status and Version keep their
-  // neighbours; setColumnOrder removes the column first, so count without it.
-  const afterName =
-    columns.value
-      .filter((col) => col.id !== 'quotationNumber')
-      .findIndex((col) => col.id === 'name') + 1;
-  columns.value = setColumnOrder(columns.value, 'quotationNumber', afterName);
+  // Moved last, so Status and Version keep their neighbours; setColumnOrder
+  // removes the column first, so count without it.
+  const placeAfter = (
+    key: StringKeyOf<EntityList>,
+    previous: StringKeyOf<EntityList>,
+  ) => {
+    const index = columns.value
+      .filter((col) => col.id !== key)
+      .findIndex((col) => col.id === previous);
+    columns.value = setColumnOrder(columns.value, key, index + 1);
+  };
+  placeAfter('quotationNumber', 'name');
+  placeAfter('ourReference', 'owner');
 
   const versionColumn = columns.value.find((col) => col.id === 'version');
   if (versionColumn) {

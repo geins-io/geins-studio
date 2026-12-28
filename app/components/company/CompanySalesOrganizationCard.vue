@@ -52,13 +52,6 @@ const reach = computed(() => {
     :title="$t('customers.sells_for_us')"
     :description="$t('customers.sells_for_us_description')"
   >
-    <template #header-action>
-      <Button variant="secondary" as-child>
-        <NuxtLink :to="href">
-          {{ $t('open_entity', { entityKey: 'sales_organisation' }) }}
-        </NuxtLink>
-      </Button>
-    </template>
     <div class="space-y-1.5">
       <div class="flex flex-wrap items-center gap-2">
         <NuxtLink :to="href" class="external-link-text text-sm font-medium">

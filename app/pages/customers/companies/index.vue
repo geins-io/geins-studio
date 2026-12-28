@@ -6,7 +6,9 @@ import type {
   CustomerCompanyList,
   CustomerCompanyListFilters,
   ListFilterDefinition,
+  ListFilterOption,
   SalesDistrict,
+  StringKeyOf,
 } from '#shared/types';
 import {
   SELLS_FOR_US,
@@ -86,16 +88,23 @@ const mapToListData = (companies: Entity[]): EntityList[] => {
       buyers,
       priceLists,
       salesDistrict: districtLabel(company.salesDistrictId),
+      linkedSalesOrganization: salesOrganizationLabel(
+        company.salesOrganizationId,
+      ),
     };
   });
 };
 
+const salesFilters = useCompanySalesFilters();
+
 // FETCH DATA FOR ENTITY
 // Districts load alongside: names for the column, options for the filter and
-// the bulk action. A failed load leaves the list working without names.
+// the bulk action. So do the sales organisations' names, in the read their
+// filter uses. A failed load leaves the list working without names.
 const [
   { data, error, refresh },
   { data: districtsData, error: districtsError },
+  { data: salesOrganizationsData, error: salesOrganizationsError },
 ] = await Promise.all([
   useAsyncData<Entity[]>('customer-companies-list', () =>
     customerApi.company.list({
@@ -105,11 +114,22 @@ const [
   useAsyncData<SalesDistrict[]>('customer-companies-districts', () =>
     customerApi.salesDistrict.list(),
   ),
+  useAsyncData<ListFilterOption[]>(
+    'customer-companies-sales-organisations',
+    () => salesFilters.loadSalesOrganizationOptions(),
+  ),
 ]);
 watch(
   districtsError,
   (value) => {
     if (value) geinsLogError('fetching districts failed', value);
+  },
+  { immediate: true },
+);
+watch(
+  salesOrganizationsError,
+  (value) => {
+    if (value) geinsLogError('fetching sales organisations failed', value);
   },
   { immediate: true },
 );
@@ -125,12 +145,26 @@ function districtLabel(districtId?: string): string {
   return districtNames.value.get(districtId) ?? districtId;
 }
 
+const salesOrganizationNames = computed(
+  () =>
+    new Map(
+      (salesOrganizationsData.value ?? []).map(({ value, label }) => [
+        value,
+        label,
+      ]),
+    ),
+);
+function salesOrganizationLabel(organizationId?: string): string {
+  if (!organizationId) return '–';
+  return salesOrganizationNames.value.get(organizationId) ?? organizationId;
+}
+
 const { getColumns, addActionsColumn, setColumnOrder } =
   useColumns<EntityList>();
 
 onMounted(() => {
   watch(
-    [data, error, districtNames],
+    [data, error, districtNames, salesOrganizationNames],
     ([newData, newError]) => {
       if (newError) {
         fetchError.value = true;
@@ -162,6 +196,7 @@ onMounted(() => {
       active: t('status'),
       limitedProductAccess: t('customers.product_access_restricted_label'),
       salesDistrict: t('district'),
+      linkedSalesOrganization: t('customers.linked_sales_organisation'),
       exVat: t('customers.vat_not_charged'),
     },
     excludeColumns: [
@@ -183,6 +218,7 @@ onMounted(() => {
       'channels',
       'companyGroups',
       'salesReps',
+      'linkedSalesOrganization',
       'buyers',
       'priceLists',
     ],
@@ -190,8 +226,20 @@ onMounted(() => {
   // GET AND SET COLUMNS
 
   columns.value = getColumns(dataList.value, columnOptions);
-  const nameIndex = columns.value.findIndex((column) => column.id === 'name');
-  columns.value = setColumnOrder(columns.value, 'salesDistrict', nameIndex + 1);
+  // Both come after the column they follow, so removing them first doesn't
+  // shift its index.
+  const indexAfter = (key: StringKeyOf<EntityList>) =>
+    columns.value.findIndex((column) => column.id === key) + 1;
+  columns.value = setColumnOrder(
+    columns.value,
+    'salesDistrict',
+    indexAfter('name'),
+  );
+  columns.value = setColumnOrder(
+    columns.value,
+    'linkedSalesOrganization',
+    indexAfter('salesReps'),
+  );
 
   addActionsColumn(
     columns.value,
@@ -236,7 +284,6 @@ const filters = ref<CustomerCompanyListFilters>(
 );
 // The API answers the companies of one rep or organisation at a time, so these
 // filters are single.
-const salesFilters = useCompanySalesFilters();
 const SALES_FILTER_KINDS = ['salesRep', 'salesOrganization'] as const;
 const filterDefinitions = computed<
   ListFilterDefinition<CustomerCompanyListFilters>[]
@@ -448,7 +495,7 @@ async function onBulkDone(result: BulkRunResult) {
       :loading="loading || salesFilterPending"
       :entity-key="entityKey"
       :columns="columns"
-      :columns-version="2"
+      :columns-version="3"
       :data="filteredList"
       :selected-ids="selectedIds"
       :filtered="listFilters.totalActive.value > 0"

@@ -6,7 +6,6 @@
 
 - **Name and badges.** The organisation's name links to its edit page (`entityEditUrl('sales_organisation', id)`), followed by its type ([`SalesOrganizationTypeBadge`](/components/sales-organization/SalesOrganizationTypeBadge)) and, when it's inactive, an inactive `StatusBadge`.
 - **One reach line.** Its rep count (active and inactive), then the districts and companies granted to it directly: "2 sales reps. Sells to 3 districts and 1 company." With nothing at all it says "No sales reps, districts or companies yet." A `null` rep count (the count failed) leaves the reps sentence out.
-- **Open sales organisation.** A header button to the same page.
 
 ## Usage
 

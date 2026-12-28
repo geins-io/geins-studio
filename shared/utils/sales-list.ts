@@ -2,8 +2,10 @@ import type {
   CustomerCompanySummary,
   EntityBase,
   SalesGrant,
+  SalesOrganization,
   SalesRep,
 } from '#shared/types';
+import { salesRepLabel } from './company-sales';
 
 /**
  * The items under every key `keysOf` gives, in input order. An item with no
@@ -32,11 +34,35 @@ export const salesRepsByOrganization = (
     rep.salesOrganizationId ? [rep.salesOrganizationId] : [],
   );
 
-/** The reps granted each district directly; a grant through the rep's organisation doesn't count. */
-export const salesRepsByDistrict = (
-  reps: readonly SalesRep[],
-): Map<string, SalesRep[]> =>
-  groupByKeys(reps, (rep) => (rep.districts ?? []).map((grant) => grant._id));
+/**
+ * Who holds each district, by name: organisations first, then reps by
+ * `salesRepLabel`, as the district page's Held by table. Direct grants only;
+ * one through the rep's organisation doesn't count.
+ */
+export function holderNamesByDistrict(
+  organizations: readonly Pick<SalesOrganization, 'name' | 'districts'>[],
+  reps: readonly Pick<
+    SalesRep,
+    'displayName' | 'salesOrganizationName' | 'districts'
+  >[],
+): Map<string, string[]> {
+  const holders = [
+    ...organizations.map(({ name, districts }) => ({ name, districts })),
+    ...reps.map((rep) => ({
+      name: salesRepLabel(rep),
+      districts: rep.districts,
+    })),
+  ];
+  const groups = groupByKeys(holders, ({ districts }) =>
+    (districts ?? []).map((grant) => grant._id),
+  );
+  return new Map(
+    [...groups].map(([districtId, held]) => [
+      districtId,
+      held.map(({ name }) => name),
+    ]),
+  );
+}
 
 /** The companies placed in each district; a company in none is left out. */
 export const companiesByDistrict = <

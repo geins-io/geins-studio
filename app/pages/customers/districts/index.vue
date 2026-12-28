@@ -4,14 +4,15 @@ import type {
   CustomerCompanySummary,
   SalesDistrictList,
   SalesDistrictSummary,
+  SalesOrganization,
   SalesRep,
   StringKeyOf,
 } from '#shared/types';
-import { salesRepLabel } from '#shared/utils/company-sales';
 import { ENTITIES, entityEditUrl, entityNewUrl } from '#shared/utils/entities';
+import { toItems } from '#shared/utils/sales-district';
 import {
   companiesByDistrict,
-  salesRepsByDistrict,
+  holderNamesByDistrict,
 } from '#shared/utils/sales-list';
 import type { ColumnDef, VisibilityState } from '@tanstack/vue-table';
 
@@ -52,6 +53,7 @@ const visibilityState = ref<VisibilityState>({});
 /** The rows, and the reads that name their counts: `undefined` when one failed. */
 interface ListData {
   items: Entity[];
+  organizations?: SalesOrganization[];
   reps?: SalesRep[];
   companies?: CustomerCompanySummary[];
 }
@@ -64,23 +66,35 @@ function settle<T>(what: string, read: Promise<T>): Promise<T | undefined> {
   });
 }
 
-// Every company and rep once, grouped per district in the browser, in the
-// same go as the districts so the names agree with `accountCount`.
+// Every company, organisation and rep once, grouped per district in the
+// browser, in the same go as the districts so the names agree with
+// `accountCount`.
 const { data, error, refresh } = await useAsyncData<ListData>(
   'customer-districts-list',
   async () => {
-    const [items, reps, companies] = await Promise.all([
+    const [items, organizations, reps, companies] = await Promise.all([
       fetchDistricts(),
+      // A GET: never raises the global error toast.
+      settle(
+        'sales organisations',
+        customerApi.salesOrganization.list().then(toItems<SalesOrganization>),
+      ),
       settle('sales reps', customerApi.salesRep.queryAll()),
       settle('companies', customerApi.company.queryAll()),
     ]);
-    return { items, reps, companies };
+    return { items, organizations, reps, companies };
   },
 );
 
 // Fixed key order: `getColumns` lays columns out in the first row's key order.
-const mapToListData = ({ items, reps, companies }: ListData): EntityList[] => {
-  const repsByDistrict = reps && salesRepsByDistrict(reps);
+const mapToListData = ({
+  items,
+  organizations,
+  reps,
+  companies,
+}: ListData): EntityList[] => {
+  const holderNames =
+    organizations && reps && holderNamesByDistrict(organizations, reps);
   const companiesPlaced = companies && companiesByDistrict(companies);
 
   return items.map((district) => ({
@@ -94,12 +108,12 @@ const mapToListData = ({ items, reps, companies }: ListData): EntityList[] => {
       formatter: (company) => company.name,
       t,
     }),
-    // No count of its own to fall back on: a dash when the reps didn't load.
-    salesReps: createTooltip({
-      items: repsByDistrict && (repsByDistrict.get(district._id) ?? []),
-      entityKey: 'sales_rep',
-      formatter: salesRepLabel,
-      emptyMessage: repsByDistrict ? undefined : '–',
+    // No count of its own to fall back on: a dash when either read failed.
+    heldBy: createTooltip({
+      items: holderNames && (holderNames.get(district._id) ?? []),
+      entityKey: 'holder',
+      formatter: (name) => name,
+      emptyMessage: holderNames ? undefined : '–',
       t,
     }),
     accountCount: district.accountCount,
@@ -114,13 +128,13 @@ const { getColumns, addActionsColumn } = useColumns<EntityList>();
 const buildColumns = (rows: EntityList[]): ColumnDef<EntityList>[] => {
   const columnOptions: ColumnOptions<EntityList> = {
     // The name's link reads the id from its (hidden) column.
-    includeColumns: ['_id', 'name', 'companies', 'salesReps', 'externalId'],
-    columnTypes: { name: 'link', companies: 'tooltip', salesReps: 'tooltip' },
+    includeColumns: ['_id', 'name', 'companies', 'heldBy', 'externalId'],
+    columnTypes: { name: 'link', companies: 'tooltip', heldBy: 'tooltip' },
     linkColumns: { name: { entityKey, idField: '_id' } },
-    sortableColumns: { salesReps: false },
+    sortableColumns: { heldBy: false },
     columnTitles: {
       companies: t('company', 2),
-      salesReps: t('sales_rep', 2),
+      heldBy: t('districts.held_by'),
       externalId: t('customers.external_id'),
     },
   };
@@ -209,7 +223,7 @@ const searchableFields: Array<keyof EntityList> = ['name', 'externalId'];
       :entity-key="entityKey"
       :columns="columns"
       :data="dataList"
-      :columns-version="3"
+      :columns-version="4"
       :init-visibility-state="visibilityState"
       :searchable-fields="searchableFields"
       :error="fetchError"
