@@ -185,6 +185,64 @@ describe('save', () => {
   });
 });
 
+describe('awaitingInvite', () => {
+  const storefront = (email: string) => ({ storefront: true, email });
+  const emails = (reps: ReturnType<typeof setup>) =>
+    reps.awaitingInvite.value.map((e) => e.saved?.user?._id);
+
+  // One draft is created, the other's email is already a sales rep.
+  const partlyFailedSave = async () => {
+    const taken = new Set(['bo@example.com']);
+    create.mockImplementation((body: SalesRepCreate) => {
+      const email = body.user?._id ?? '';
+      if (taken.has(email)) return Promise.reject(new Error('409'));
+      return Promise.resolve(
+        rep(email, {
+          user: {
+            _id: email,
+            _type: 'geins.wholesale_sales_rep_user',
+            firstName: '',
+            lastName: '',
+            phone: '',
+          },
+        }),
+      );
+    });
+    const reps = setup();
+    reps.addDraft(storefront('ada@example.com'));
+    const failedKey = reps.addDraft(storefront('bo@example.com'));
+    const succeeded = await reps.save();
+    return { reps, failedKey, taken, succeeded };
+  };
+
+  it('keeps the created rep when the failed one is dropped, so a later save can name it', async () => {
+    const { reps, failedKey, succeeded } = await partlyFailedSave();
+    expect(succeeded).toBe(false);
+
+    reps.removeDraft(failedKey);
+    expect(reps.hasChanges.value).toBe(false);
+    expect(emails(reps)).toEqual(['ada@example.com']);
+
+    reps.settleInvites();
+    expect(emails(reps)).toEqual([]);
+  });
+
+  it('counts both after a retry that works', async () => {
+    const { reps, taken } = await partlyFailedSave();
+    taken.clear();
+    expect(await reps.save()).toBe(true);
+    expect(emails(reps)).toEqual(['ada@example.com', 'bo@example.com']);
+  });
+
+  it('leaves out a rep whose invite is sent', async () => {
+    const { reps, taken } = await partlyFailedSave();
+    reps.settleInvites(reps.awaitingInvite.value[0]!.key);
+    taken.clear();
+    await reps.save();
+    expect(emails(reps)).toEqual(['bo@example.com']);
+  });
+});
+
 describe('save grants', () => {
   it("sends a new rep's grants after its create, to the new id", async () => {
     queryAll.mockResolvedValue([]);

@@ -139,29 +139,34 @@ const columns = computed<ColumnDef<CompanyRow>[]>(() =>
 
 <template>
   <ContentEditCard :title="$t('company', 2)" :description="description">
-    <div class="flex flex-col gap-4">
-      <Skeleton v-if="loading" class="h-10 w-full rounded-lg" />
+    <template v-if="!error" #header-action>
+      <Skeleton v-if="loading" class="h-9 w-60 lg:w-96" />
       <CompanyQuickAdd
-        v-else-if="!error"
+        v-else
+        class="sm:w-60! lg:w-96!"
         :companies="offered"
         :selection="accountIds"
         data-test="rep-company-quick-add"
         @add="add"
         @remove="remove"
       />
+    </template>
 
-      <!-- TableView shows its error only without rows. -->
-      <TableView
-        v-if="error || rows.length"
-        entity-key="company"
-        :mode="TableMode.Simple"
-        :columns="columns"
-        :data="error ? [] : rows"
-        :page-size="pageSize"
-        :loading="loading"
-        :error="error"
-        :on-retry="() => companyOptions.load()"
-      />
-    </div>
+    <!-- Without rows the card is just its header. -->
+    <template v-if="error || rows.length" #default>
+      <div>
+        <!-- TableView shows its error only without rows. -->
+        <TableView
+          entity-key="company"
+          :mode="TableMode.Simple"
+          :columns="columns"
+          :data="error ? [] : rows"
+          :page-size="pageSize"
+          :loading="loading"
+          :error="error"
+          :on-retry="() => companyOptions.load()"
+        />
+      </div>
+    </template>
   </ContentEditCard>
 </template>

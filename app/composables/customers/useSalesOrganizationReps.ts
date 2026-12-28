@@ -14,6 +14,11 @@ export interface UseSalesOrganizationRepsReturnType {
   /** The entries the table shows: all but those marked for deletion. */
   visibleEntries: ComputedRef<SalesRepEntry[]>;
   hasChanges: ComputedRef<boolean>;
+  /**
+   * Reps created here that still need an invite, until `settleInvites`. They
+   * stay through a save that partly failed, so a later one can name them.
+   */
+  awaitingInvite: ComputedRef<SalesRepEntry[]>;
   loading: Ref<boolean>;
   /** Whether the reps have been read at least once. */
   loaded: Ref<boolean>;
@@ -27,6 +32,8 @@ export interface UseSalesOrganizationRepsReturnType {
   ) => string;
   removeDraft: (key: string) => void;
   markForDeletion: (key: string) => void;
+  /** The user knows about these invites: all of them, or one rep's. */
+  settleInvites: (key?: string) => void;
   save: () => Promise<boolean>;
 }
 
@@ -47,6 +54,10 @@ export function useSalesOrganizationReps({
     entries.value.filter((entry) => !entry.markedForDeletion),
   );
   const hasChanges = computed(() => entries.value.some(isSalesRepEntryDirty));
+  const createdKeys = ref(new Set<string>());
+  const awaitingInvite = computed(() =>
+    salesRepsToInvite(entries.value, createdKeys.value),
+  );
   const loading = ref(false);
   const loaded = ref(false);
   const error = ref(false);
@@ -102,6 +113,11 @@ export function useSalesOrganizationReps({
   const markForDeletion = (key: string) => {
     const entry = entries.value.find((e) => e.key === key);
     if (entry?.saved) entry.markedForDeletion = true;
+  };
+
+  const settleInvites = (key?: string) => {
+    if (key) createdKeys.value.delete(key);
+    else createdKeys.value.clear();
   };
 
   const entryByKey = (key: string) => entries.value.find((e) => e.key === key);
@@ -173,6 +189,7 @@ export function useSalesOrganizationReps({
    */
   const save = async (): Promise<boolean> => {
     const { deletes, creates, updates } = salesRepSavePlan(entries.value);
+    creates.forEach((e) => createdKeys.value.add(e.key));
     const deleted = await runPerItem(
       deletes.map((e) => e.key),
       deleteEntry,
@@ -197,6 +214,7 @@ export function useSalesOrganizationReps({
     entries,
     visibleEntries,
     hasChanges,
+    awaitingInvite,
     loading,
     loaded,
     error,
@@ -204,6 +222,7 @@ export function useSalesOrganizationReps({
     addDraft,
     removeDraft,
     markForDeletion,
+    settleInvites,
     save,
   };
 }

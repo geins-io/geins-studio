@@ -256,7 +256,7 @@ const droppedMessage = (draft: SelectorSelectionInternal) => {
     "
   >
     <template #header-action>
-      <Skeleton v-if="companiesLoading" class="h-9 w-full sm:w-60 lg:w-96" />
+      <Skeleton v-if="companiesLoading" class="h-9 w-60 lg:w-96" />
       <CompanyQuickAdd
         v-else-if="companiesLoaded"
         class="sm:w-60! lg:w-96!"

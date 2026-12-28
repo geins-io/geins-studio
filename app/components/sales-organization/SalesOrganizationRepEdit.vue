@@ -42,6 +42,7 @@ const props = withDefaults(
 );
 
 const draft = defineModel<SalesRepDraft>('draft', { required: true });
+const emit = defineEmits<{ invited: [] }>();
 
 const { t } = useI18n();
 const isNew = computed(() => !props.saved);
@@ -167,6 +168,10 @@ const title = computed(
 // The API keeps no invite state, so "sent" only lasts this session.
 const inviteOpen = ref(false);
 const inviteSent = ref(false);
+const onInviteSent = () => {
+  inviteSent.value = true;
+  emit('invited');
+};
 const inviteBlock = computed(() =>
   props.saved
     ? salesRepInviteBlock(props.saved, draft.value, props.organizationActive)
@@ -479,7 +484,7 @@ defineExpose({ validate });
       :sales-rep-id="saved._id"
       :email="saved.user._id"
       :again="inviteSent"
-      @sent="inviteSent = true"
+      @sent="onInviteSent"
     />
   </div>
 </template>

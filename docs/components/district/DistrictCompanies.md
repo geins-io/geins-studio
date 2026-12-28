@@ -1,6 +1,6 @@
 # `DistrictCompanies`
 
-`DistrictCompanies` is the Companies card on the district page (`/customers/districts/[id]`): a quick add above a table of the companies placed in the district. It only edits the picked ids — [`useSalesDistrictCompanies`](/composables/useSalesDistrictCompanies.md) loads them and saves the difference with the page's Save.
+`DistrictCompanies` is the Companies card on the district page (`/customers/districts/[id]`): a quick add beside the title and a table of the companies placed in the district. It only edits the picked ids — [`useSalesDistrictCompanies`](/composables/useSalesDistrictCompanies.md) loads them and saves the difference with the page's Save.
 
 ## Features
 
@@ -9,7 +9,7 @@
 - A company is in at most one district, so a warning names the companies that saving moves here from another district, and another names the ones left with no district
 - A read-only placement (maintained in e.g. Monitor) has a lock that names the source ([`columnLocks`](/composables/useColumns.md#columnlocks)), and its × is disabled; a read-only district hides the quick add and disables every ×
 - "Open in companies" links to the companies list filtered on the district (`?district={id}`)
-- Loading, error with Retry, and empty states — in the table for the placed companies and, separately, in the quick add's place for its companies
+- Loading, error with Retry, and empty states — in the table for the placed companies and, separately, for the quick add's companies
 
 ## Usage
 
@@ -98,7 +98,7 @@ candidatesLoading?: boolean;
 candidatesError?: boolean;
 ```
 
-The quick add's companies, loaded apart from the placed ones: a skeleton (first load only), or an inline error with Retry, in the quick add's place.
+The quick add's companies, loaded apart from the placed ones: a skeleton in the quick add's place (first load only), or no quick add and an inline error with Retry above the table.
 
 ## v-model
 
@@ -116,4 +116,4 @@ Emitted by the table's Retry button.
 
 ### `retry-candidates`
 
-Emitted by the quick add's Retry button.
+Emitted by the Retry button of the quick add's error.

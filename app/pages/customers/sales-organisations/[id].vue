@@ -176,8 +176,11 @@ const {
   externalChanges: computed(
     () => salesReps.hasChanges.value || grants.hasChanges.value,
   ),
-  // With rep or grant changes, handleSave toasts once those are saved too.
-  updateToast: () => !salesReps.hasChanges.value && !grants.hasChanges.value,
+  // With rep or grant changes, or reps to invite, saveAll gives the toast.
+  updateToast: () =>
+    !salesReps.hasChanges.value &&
+    !grants.hasChanges.value &&
+    !salesReps.awaitingInvite.value.length,
   getInitialFormValues: (data) => formValuesFrom(data),
   reshapeEntityData: (entity) => toDraft(entity),
   parseEntityData: (entity) => {
@@ -396,7 +399,8 @@ const confirmInternalGrant = async () => {
 
 // The organisation first, then its grants (only the lists that changed), then
 // its reps. A grant or rep call that fails keeps its change, so Save stays
-// enabled for a retry.
+// enabled for a retry. Its error toast is then the only one: a positive toast
+// next to it leaves open whether the save worked.
 const saveAll = async () => {
   const grantChanges = grants.hasChanges.value;
   const repChanges = salesReps.hasChanges.value;
@@ -407,33 +411,37 @@ const saveAll = async () => {
     return;
   }
   if (!grantChanges && !repChanges) {
+    if (salesReps.awaitingInvite.value.length) toastSaved();
     await refreshReach();
     return;
   }
-  const draftKeys = new Set(
-    salesReps.entries.value.filter((e) => !e.saved).map((e) => e.key),
-  );
+  let grantsSaved = true;
+  let repsSaved = true;
   loading.value = true;
   try {
     if (grantChanges) {
-      await grants.save();
+      grantsSaved = await grants.save();
       await reloadOrganization();
     }
-    if (repChanges) await salesReps.save();
+    if (repChanges) repsSaved = await salesReps.save();
   } finally {
     loading.value = false;
   }
-  // The organisation saved, so the toast is positive whatever the grants and
-  // reps did: a failed call has its own error toast.
-  const toInvite = salesRepsToInvite(salesReps.entries.value, draftKeys);
+  if (grantsSaved && repsSaved) toastSaved();
+  await Promise.all([repChanges && salesReps.load(), refreshReach()]);
+};
+
+const toastSaved = () => {
+  const inviteCount = salesReps.awaitingInvite.value.length;
+  salesReps.settleInvites();
   toast({
     title: t('entity_updated', { entityKey }),
     variant: 'positive',
-    ...(toInvite.length > 0 && {
+    ...(inviteCount > 0 && {
       description: t(
         'sales_organisations.invite_needed',
-        { count: toInvite.length },
-        toInvite.length,
+        { count: inviteCount },
+        inviteCount,
       ),
       action: () =>
         h(
@@ -446,7 +454,6 @@ const saveAll = async () => {
         ),
     }),
   });
-  await Promise.all([repChanges && salesReps.load(), refreshReach()]);
 };
 
 // The grant routes answer without the organisation, so its grants are read
@@ -1243,7 +1250,6 @@ if (!createMode.value) {
                 :on-retry="salesReps.load"
                 :empty-icon="LucideUserRound"
                 :empty-description="salesRepsEmptyDescription"
-                :init-sorting-state="[{ id: 'name', desc: false }]"
                 :pinned-state="null"
               >
                 <template #empty-actions>
@@ -1273,6 +1279,7 @@ if (!createMode.value) {
                 :organization-active="organizationActive"
                 :unsaved-changes="hasUnsavedChanges"
                 :grant-options="salesRepGrantOptions"
+                @invited="salesReps.settleInvites(entry.key)"
               />
             </ContentEditSubPage>
           </ContentEditMainContent>

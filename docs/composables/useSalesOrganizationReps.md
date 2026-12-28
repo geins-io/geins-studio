@@ -9,6 +9,7 @@ The sales organisation's reps on its **Sales reps** tab — saved reps and unsav
 - `addDraft(start?, from?)` adds a new rep and returns its key — `from.personEmail` marks a draft made from the linked company's person, who keeps their own password (`salesRepsToInvite` leaves them out); `removeDraft(key)` drops a draft; `markForDeletion(key)` hides a saved rep until Save deletes it (`visibleEntries` leaves it out).
 - `hasChanges` is true while Save has something to send (`isSalesRepEntryDirty`). Pass it to `useEntityEdit` as `externalChanges`, so the unsaved-changes indicator and the route guard cover reps.
 - `save()` follows `salesRepSavePlan`: deletes, then updates, then creates, 4 calls at a time (`runPerItem`). Deletes and updates go first because they can free an email or Studio user a draft takes — its create would answer 409. Bodies come from `salesRepCreateBody` / `salesRepUpdateBody` in `app/utils/sales-rep.ts`; an update sends only what changed, and `active` only when it changed. A rep's grants follow its own create or `PATCH`: one replace-all `PUT` per changed list (`salesRepGrantUpdate`; a new rep's only when it has any), each keeping every read-only grant, or the API answers 422. The draft keeps its grant ids through the create or `PATCH` answer, and the reload after Save brings the saved grants in. A failed call keeps its entry as it was and its error goes to the global API error toast (the repo attaches `errorContext`), so a retry re-sends only what failed. Returns whether every call succeeded.
+- `awaitingInvite` holds the reps created here that still need an invite (`salesRepsToInvite`). They stay through a save that partly failed, so the next toast that says "saved" can name them. `settleInvites()` clears the list once the toast has, and `settleInvites(key)` takes out one rep whose invite is sent.
 
 ## Usage
 
@@ -25,12 +26,11 @@ useEntityEdit({
 // Save: the organisation first, then its reps.
 await updateEntity();
 if (salesReps.hasChanges.value) {
-  const draftKeys = new Set(
-    salesReps.entries.value.filter((e) => !e.saved).map((e) => e.key),
-  );
-  await salesReps.save();
-  // A draft keeps its key once created: these still need an invite.
-  const toInvite = salesRepsToInvite(salesReps.entries.value, draftKeys);
+  // After a failure the global error toast stands alone.
+  if (await salesReps.save()) {
+    toastSaved(salesReps.awaitingInvite.value.length);
+    salesReps.settleInvites();
+  }
   await salesReps.load();
 }
 ```
@@ -46,6 +46,7 @@ interface UseSalesOrganizationRepsReturnType {
   entries: Ref<SalesRepEntry[]>;
   visibleEntries: ComputedRef<SalesRepEntry[]>;
   hasChanges: ComputedRef<boolean>;
+  awaitingInvite: ComputedRef<SalesRepEntry[]>;
   loading: Ref<boolean>;
   loaded: Ref<boolean>;
   error: Ref<boolean>;
@@ -56,6 +57,7 @@ interface UseSalesOrganizationRepsReturnType {
   ) => string;
   removeDraft: (key: string) => void;
   markForDeletion: (key: string) => void;
+  settleInvites: (key?: string) => void;
   save: () => Promise<boolean>;
 }
 ```

@@ -67,6 +67,10 @@ A saved rep's page ends with a **Changelog** card: [`ContentChangelog`](/compone
 | `unsavedChanges`     | `boolean`                           | `false`     | The page has unsaved changes: **Can act for** notes that it shows the last save.                                                                                 |
 | `grantOptions`       | `UseSalesRepGrantOptionsReturnType` | —           | Required. The company and district lists the grant cards pick from ([`useSalesRepGrantOptions`](/composables/useSalesRepGrantOptions.md)), loaded once per page. |
 
+## Events
+
+- `invited`: the rep's invite went out. The page then leaves the rep out of the "needs an invite" count in its save toast.
+
 ## Exposed
 
 - `validate(): Promise<boolean>` — validates every field and shows what's wrong. The page calls it on the rep it opens when a changed rep blocks Save.
