@@ -202,6 +202,7 @@ onMounted(() => {
       'settings',
       'request',
       'orderDetails',
+      'ourReference',
       'externalReference',
       'orderPublicId',
       'revision',

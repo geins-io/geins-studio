@@ -8,6 +8,7 @@ For a value that must come from the list, use [`FormInputSelectSearch`](/compone
 
 - Plain-text model bound via `defineModel<string | null>()`; typed text stays when you leave the field
 - Focusing, clicking, the arrow keys or the chevron open the list with **every** suggestion; it filters (case- and accent-insensitive, via reka-ui `useFilter`) only while you type
+- Works in a dialog or panel as it is: when one focuses the field as it opens, the list stays closed until you click, type or use the arrow keys, and Escape closes an open list before it closes the panel
 - Optional heading above the suggestions
 - Check mark on the suggestion whose name matches the text exactly (trimmed, case-insensitive)
 - An `Add {entity}: {text}` row at the bottom whenever the trimmed text matches no suggestion exactly — styled like `FormInputTagsSearch`'s add-new row. A prefix of a suggestion still gets the row

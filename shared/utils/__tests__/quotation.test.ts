@@ -8,6 +8,7 @@ import type {
   QuotationStatus,
 } from '#shared/types';
 import {
+  canChangeOurReference,
   canEditOrderDetails,
   canReviseQuotation,
   isAnsweredRequest,
@@ -336,6 +337,69 @@ describe('revisionSendBlock', () => {
     expect(
       revisionSendBlock({ ...draftOf('accepted', sent), revisions: undefined }),
     ).toBeUndefined();
+  });
+});
+
+describe('canChangeOurReference', () => {
+  it.each<QuotationStatus>([
+    'pending',
+    'expired',
+    'rejected',
+    'accepted',
+    'confirmed',
+  ])('changes on a sent quotation that is %s', (status) => {
+    expect(canChangeOurReference({ _id: 'q1', status })).toBe(true);
+  });
+
+  it.each<QuotationStatus>([
+    'requestDraft',
+    'requested',
+    'draft',
+    'finalized',
+    'canceled',
+    'revised',
+  ])('offers no change on %s', (status) => {
+    expect(canChangeOurReference({ _id: 'q1', status })).toBe(false);
+  });
+
+  it('offers no change on an external quotation', () => {
+    expect(
+      canChangeOurReference({
+        _id: 'q1',
+        status: 'pending',
+        externalReference,
+      }),
+    ).toBe(false);
+  });
+
+  it('offers no change on a version a later one replaced', () => {
+    expect(
+      canChangeOurReference({
+        _id: 'q1',
+        status: 'expired',
+        revisedBy: { quotationId: 'q2', quotationNumber: '2611-2-0077-02' },
+      }),
+    ).toBe(false);
+  });
+
+  it('changes on the live version while a revision draft is open', () => {
+    const version = (
+      quotationId: string,
+      revision: number,
+      status: QuotationStatus,
+    ): QuotationRevision => ({
+      quotationId,
+      quotationNumber: `2611-2-0077-0${revision}`,
+      revision,
+      status,
+    });
+    expect(
+      canChangeOurReference({
+        _id: 'q1',
+        status: 'pending',
+        revisions: [version('q2', 2, 'draft'), version('q1', 1, 'pending')],
+      }),
+    ).toBe(true);
   });
 });
 

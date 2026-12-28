@@ -379,6 +379,8 @@ export interface QuotationCreate extends CreateEntity<QuotationBase> {
   ownerId?: string;
   /** A free-text owner name, 1–200 characters. Never sent with `ownerId`. */
   ownerName?: string;
+  /** The seller's own reference person as free text, at most 200 characters */
+  ourReferenceName?: string;
   customerId?: string;
   terms?: string;
   billingAddressId?: string;
@@ -400,6 +402,11 @@ export interface QuotationUpdate extends UpdateEntity<QuotationBase> {
   ownerId?: string;
   /** A free-text owner name, 1–200 characters. Never sent with `ownerId`. */
   ownerName?: string;
+  /**
+   * The seller's own reference person as free text, at most 200 characters.
+   * `''` clears it. Leave it out when unchanged: it replaces a linked reference.
+   */
+  ourReferenceName?: string;
   customerId?: string;
   billingAddressId?: string;
   shippingAddressId?: string;
@@ -425,6 +432,12 @@ export interface Quotation extends ResponseEntity<QuotationBase> {
   orderId?: string;
   company?: QuotationCompany;
   owner?: QuotationOwner;
+  /**
+   * The seller's own reference person, with the owner's members: linked (`_id`
+   * set, `name` can be empty) or free text. Null when none is stored; it never
+   * falls back to the owner.
+   */
+  ourReference?: QuotationOwner | null;
   customer?: QuotationCustomer;
   validPaymentMethods?: QuotationValidPaymentMethod[];
   validShippingMethods?: QuotationValidShippingMethod[];
