@@ -2691,6 +2691,7 @@ definePageMeta({
                   </NuxtLink>
                 </Button>
                 <Button
+                  type="submit"
                   :loading="loading"
                   :disabled="!formValid || loading"
                   @click="createEntity"

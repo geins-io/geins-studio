@@ -7,6 +7,7 @@
 - Two modes: regular (single open card) and **create mode** (collapsible, drives a multi-step entity creation flow)
 - In create mode: shows step number prefix (`"1. Title"`), only the current step is open, future steps are dimmed and non-interactive
 - Previous / Next buttons in create mode (auto-hidden on first/last step)
+- Enter in a field presses the current step's Next. On the last step it presses the page's Create button, which needs `type="submit"`
 - Separate `create` and default slots so the same card can render different content during create vs edit
 - `header-action` slot for a trailing action button next to the title
 - Built on shadcn-vue [`Collapsible`](/components/shadcn-vue) with `unmount-on-hide="false"` so step state persists
