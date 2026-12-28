@@ -1258,6 +1258,7 @@ const salesSummary = computed<DataItem[]>(() => {
       value: salesOrganization.value.name,
       displayType: DataItemDisplayType.Link,
       href: entityEditUrl('sales_organisation', salesOrganization.value._id),
+      target: '_blank',
     });
   }
   return dataList;
