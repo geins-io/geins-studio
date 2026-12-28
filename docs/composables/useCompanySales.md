@@ -8,7 +8,7 @@ Who sells to a company, for the company page: the districts for its **District**
 - `loadDistricts()` — districts only, for the create form (reps and coverage need the company id)
 - `loadSalesOrganization(id)` — the organisation the company is (`salesOrganization.get`) and its rep count (`salesOrganizationRepCount`, `null` when the count failed), for [`CompanySalesOrganizationCard`](/components/company/CompanySalesOrganizationCard); no id clears both. Separate from `load()`, so re-reading the grants after a failed save leaves it alone
 - `companySalesReps` — `splitCompanySalesReps`: `direct` (reps whose own `accounts` hold the company), `locked` (those grants that are `readOnly`) and `throughDistrict` (coverage reps that reach it through its district instead)
-- `salesRepOptions` — picker options, each rep labelled `Name · Organisation`
+- `salesRepOptions` — picker options, each rep labelled `Name – Organisation`
 - `saveSalesReps(from, to)` — `PUT`s the added reps' grants and `DELETE`s the removed ones; `false` when any call failed (each failure raises the global error toast). Both calls are idempotent, so saving again after a partial failure is safe. Some calls may have gone through, so the caller re-runs `load()` after a failure: the page diffs the field against `companySalesReps.direct`, and tracks its unsaved changes against it too (`excludeSaveFields: ['salesReps']` + `externalChanges`), not against the load-time snapshot
 
 ## Usage

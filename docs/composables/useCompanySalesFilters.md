@@ -4,7 +4,7 @@ The companies list's **Sales rep** and **Sales organisation** filters: their opt
 
 ## Features
 
-- `loadSalesRepOptions()` — every rep (`customerApi.salesRep.queryAll`), labelled `Name · Organisation` (`salesRepFilterOptions`), as async filter-kit options. Read once and shared with `load`'s id check; a failed read is tried again on the next call
+- `loadSalesRepOptions()` — every rep (`customerApi.salesRep.queryAll`), labelled `Name – Organisation` (`salesRepFilterOptions`), as async filter-kit options. Read once and shared with `load`'s id check; a failed read is tried again on the next call
 - `loadSalesOrganizationOptions()` — every organisation (`customerApi.salesOrganization.list`), by name, read the same way
 - `load(kind, id)` — loads the companies a rep (`salesRep.id(id).accounts.queryAll()`, every page) or an organisation reaches, unless cached. It first checks the id against the options: one that's no rep or organisation (a stale link) answers `false` quietly, with no call and no toast; if the options can't be read, it loads anyway. `false` too when a call failed. An organisation reaches what its **active** reps reach (`unionAccountIds`), 4 rep queries at a time, reusing each rep's cached set, and stops at the first failed one; its own accounts query would leave out the reps' own grants. The reads suppress their own error toasts, so a failed load raises **one** global error toast (`showGlobalErrorToast`), not one per rep
 - `accountIds(kind, id)` — the loaded set, reactive; `undefined` until loaded

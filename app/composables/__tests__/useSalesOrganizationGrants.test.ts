@@ -32,6 +32,9 @@ const organization = (districtIds: string[], accountIds: string[]) => ({
   accounts: accountIds.map(grant),
 });
 
+// The page tells the user what failed, so no call raises the global toast.
+const quiet = { suppressErrorToast: true };
+
 const setup = () =>
   useSalesOrganizationGrants({ salesOrganizationId: () => 'org-1' });
 
@@ -70,9 +73,9 @@ describe('save', () => {
     const { draft, hasChanges, sync, save } = setup();
     sync(organization(['d1'], ['a1']));
     draft.value = { districtIds: ['d1', 'd2'], accountIds: ['a1'] };
-    await expect(save()).resolves.toBe(true);
+    await expect(save()).resolves.toEqual([]);
     expect(id).toHaveBeenCalledWith('org-1');
-    expect(replaceDistricts).toHaveBeenCalledWith(['d1', 'd2']);
+    expect(replaceDistricts).toHaveBeenCalledWith(['d1', 'd2'], quiet);
     expect(replaceAccounts).not.toHaveBeenCalled();
     expect(hasChanges.value).toBe(false);
   });
@@ -82,13 +85,15 @@ describe('save', () => {
     sync(organization([], []));
     draft.value = { districtIds: ['d1'], accountIds: ['a1'] };
     replaceAccounts.mockRejectedValueOnce(new Error('422'));
-    await expect(save()).resolves.toBe(false);
+    await expect(save()).resolves.toEqual([
+      { part: 'company', error: new Error('422') },
+    ]);
     expect(hasChanges.value).toBe(true);
 
     vi.clearAllMocks();
-    await expect(save()).resolves.toBe(true);
+    await expect(save()).resolves.toEqual([]);
     expect(replaceDistricts).not.toHaveBeenCalled();
-    expect(replaceAccounts).toHaveBeenCalledWith(['a1']);
+    expect(replaceAccounts).toHaveBeenCalledWith(['a1'], quiet);
     expect(hasChanges.value).toBe(false);
   });
 });

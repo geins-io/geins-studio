@@ -89,4 +89,63 @@ describe('useSalesRepStudioUsers', () => {
     expect(queryAll).toHaveBeenCalledTimes(2);
     expect(free(studioUsers)).toEqual(['ada']);
   });
+
+  it("takes the emails of other organisations' reps and of the other entries", async () => {
+    queryAll.mockResolvedValue([
+      {
+        salesOrganizationId: 'org-2',
+        apiUsername: '',
+        user: { _id: 'Cy@Example.com' },
+      },
+      { salesOrganizationId: 'org-2', apiUsername: 'bo', user: null },
+      // This organisation's come from the entries, which know who's removed.
+      {
+        salesOrganizationId: 'org-1',
+        apiUsername: '',
+        user: { _id: 'gone@example.com' },
+      },
+    ]);
+    const draft = (key: string, email: string): SalesRepEntry => ({
+      key,
+      draft: emptySalesRepDraft({ storefront: true, email }),
+    });
+    const entries = [
+      draft('draft-1', 'ada@example.com'),
+      draft('draft-2', 'di@example.com'),
+    ];
+    const studioUsers = setup();
+    await studioUsers.loadTaken();
+    expect(listUsers).not.toHaveBeenCalled();
+
+    expect([...studioUsers.takenEmails(entries)]).toEqual([
+      'cy@example.com',
+      'ada@example.com',
+      'di@example.com',
+    ]);
+    expect([...studioUsers.takenEmails(entries, 'draft-1')]).toEqual([
+      'cy@example.com',
+      'di@example.com',
+    ]);
+  });
+
+  it('reads the other reps again on request, and keeps the last answer if that fails', async () => {
+    const cy = {
+      salesOrganizationId: 'org-2',
+      apiUsername: '',
+      user: { _id: 'cy@example.com' },
+    };
+    queryAll.mockResolvedValue([cy]);
+    const studioUsers = setup();
+    await studioUsers.loadTaken();
+    await studioUsers.loadTaken();
+    expect(queryAll).toHaveBeenCalledTimes(1);
+
+    queryAll.mockRejectedValueOnce(new Error('down'));
+    await studioUsers.loadTaken({ again: true });
+    expect([...studioUsers.takenEmails([])]).toEqual(['cy@example.com']);
+
+    queryAll.mockResolvedValue([]);
+    await studioUsers.loadTaken({ again: true });
+    expect(studioUsers.takenEmails([]).size).toBe(0);
+  });
 });

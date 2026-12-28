@@ -65,7 +65,7 @@ export function findDistrictPlacement(
 export function salesRepLabel(
   rep: Pick<SalesRep, 'displayName' | 'salesOrganizationName'>,
 ): string {
-  return `${rep.displayName} · ${rep.salesOrganizationName}`;
+  return `${rep.displayName} – ${rep.salesOrganizationName}`;
 }
 
 /** The same reps, in any order: whether the Sales reps field has changes to save. */

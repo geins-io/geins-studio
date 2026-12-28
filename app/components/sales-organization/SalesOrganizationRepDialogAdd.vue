@@ -12,7 +12,7 @@ const props = defineProps<{
   /** The organisation's linked company, whose people it offers; empty for none. */
   companyId: string;
   companyName: string;
-  /** Storefront logins the page's reps and drafts already use, lowercase (`salesRepTakenEmails`). */
+  /** Storefront logins that already belong to a rep or a draft, lowercase (`useSalesRepStudioUsers().takenEmails`). */
   takenEmails: Set<string>;
   /** The merchant's Studio users, those already a rep marked `taken`. */
   studioUsers: SalesRepPick[];

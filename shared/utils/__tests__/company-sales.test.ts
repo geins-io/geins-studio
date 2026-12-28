@@ -243,8 +243,8 @@ describe('sales filter options', () => {
         { _id: 'r1', displayName: 'Anna', salesOrganizationName: 'South' },
       ]),
     ).toEqual([
-      { value: 'r1', label: 'Anna · South' },
-      { value: 'r2', label: 'Bo · North' },
+      { value: 'r1', label: 'Anna – South' },
+      { value: 'r2', label: 'Bo – North' },
     ]);
   });
 

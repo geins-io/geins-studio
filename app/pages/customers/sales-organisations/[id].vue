@@ -11,11 +11,13 @@ import {
   type SalesOrganizationCreate,
   type SalesGrant,
   type SalesOrganizationDeleteCheck,
+  type SalesOrganizationGrantSaveFailure,
   type SalesOrganizationType,
   type SalesOrganizationUpdate,
   type SalesRepEntry,
   type SalesRepPerson,
   type SalesRepRow,
+  type SalesRepSaveFailure,
   type SchemaFormFieldOption,
 } from '#shared/types';
 import { ENTITIES, entityEditUrl } from '#shared/utils/entities';
@@ -89,7 +91,8 @@ const toDraft = (
   },
 ): SalesOrganizationUpdate => ({
   _id: source._id,
-  name: source.name,
+  // Trimmed like the form's, or a name stored with spaces shows as a change.
+  name: source.name.trim(),
   type: source.type,
   active: source.active,
   accountId: source.accountId ?? '',
@@ -188,7 +191,9 @@ const {
     grants.sync(entity);
     entityLiveStatus.value = entity.active;
     breadcrumbsStore.setCurrentTitle(entityPageTitle.value);
-    form.setValues(formValuesFrom(entity));
+    // `setValues` would mark every field as validated, and turning on the
+    // company switch then shows its error before anything is picked.
+    form.resetForm({ values: formValuesFrom(entity) }, { force: true });
   },
   prepareCreateData: (formData): SalesOrganizationCreate => {
     const values = formData.default;
@@ -369,16 +374,42 @@ const activeSalesRepCount = computed(
   () => salesReps.visibleEntries.value.filter((e) => e.draft.active).length,
 );
 
-// A changed rep that can't be saved stops it all and opens, showing why.
-const handleSave = async () => {
-  const { valid } = await form.validate();
-  if (!valid) return;
-  const invalidRep = salesReps.entries.value.find(
+const salesRepIssues = (entry: SalesRepEntry) =>
+  salesRepDraftIssues(entry.draft, {
+    isNew: !entry.saved,
+    takenEmails: studioUsers.takenEmails(salesReps.entries.value, entry.key),
+  });
+const findInvalidSalesRep = () =>
+  salesReps.entries.value.find(
     (entry) =>
       !entry.markedForDeletion &&
       isSalesRepEntryDirty(entry) &&
-      salesRepDraftIssues(entry.draft, { isNew: !entry.saved }).length > 0,
+      salesRepIssues(entry).length > 0,
   );
+// A new storefront login can belong to another organisation's rep. That one may
+// be gone since the page read them, so a refusal reads them again first.
+const checkSalesReps = async () => {
+  if (salesReps.entries.value.some((e) => !e.saved && e.draft.storefront)) {
+    await studioUsers.loadTaken();
+  }
+  const invalid = findInvalidSalesRep();
+  if (!invalid || !salesRepIssues(invalid).some((i) => i.code === 'taken')) {
+    return invalid;
+  }
+  await studioUsers.loadTaken({ again: true });
+  return findInvalidSalesRep();
+};
+
+// A changed rep that can't be saved stops it all and opens, showing why.
+const handleSave = async () => {
+  const { valid } = await form.validate();
+  if (!valid) {
+    currentTab.value = 0;
+    return;
+  }
+  loading.value = true;
+  const invalidRep = await checkSalesReps();
+  loading.value = false;
   if (invalidRep) {
     // Its URL switches the tab too.
     await openSalesRep(invalidRep.key);
@@ -399,8 +430,7 @@ const confirmInternalGrant = async () => {
 
 // The organisation first, then its grants (only the lists that changed), then
 // its reps. A grant or rep call that fails keeps its change, so Save stays
-// enabled for a retry. Its error toast is then the only one: a positive toast
-// next to it leaves open whether the save worked.
+// enabled for a retry, and one toast says what wasn't saved.
 const saveAll = async () => {
   const grantChanges = grants.hasChanges.value;
   const repChanges = salesReps.hasChanges.value;
@@ -415,20 +445,65 @@ const saveAll = async () => {
     await refreshReach();
     return;
   }
-  let grantsSaved = true;
-  let repsSaved = true;
+  let grantFailures: SalesOrganizationGrantSaveFailure[] = [];
+  let repFailures: SalesRepSaveFailure[] = [];
   loading.value = true;
   try {
     if (grantChanges) {
-      grantsSaved = await grants.save();
+      grantFailures = await grants.save();
       await reloadOrganization();
     }
-    if (repChanges) repsSaved = await salesReps.save();
+    if (repChanges) repFailures = await salesReps.save();
   } finally {
     loading.value = false;
   }
-  if (grantsSaved && repsSaved) toastSaved();
+  if (grantFailures.length || repFailures.length) {
+    toastPartlySaved(grantFailures, repFailures);
+  } else {
+    toastSaved();
+  }
   await Promise.all([repChanges && salesReps.load(), refreshReach()]);
+};
+
+const toastPartlySaved = (
+  grantFailures: SalesOrganizationGrantSaveFailure[],
+  repFailures: SalesRepSaveFailure[],
+) => {
+  const { title, lines, repKeys } = salesSaveFailureText(
+    { grants: grantFailures, reps: repFailures },
+    (key) => {
+      const entry = salesReps.entries.value.find((e) => e.key === key);
+      return entry ? salesRepName(entry) : t('sales_rep');
+    },
+    t,
+  );
+  const label = t('show_entity', { entityKey: 'sales_rep' }, repKeys.length);
+  toast({
+    title,
+    description: h(
+      'div',
+      { class: 'grid gap-1' },
+      lines.map((line) => h('p', line)),
+    ),
+    variant: 'warning',
+    // There's more to read than in other toasts.
+    duration: 10_000,
+    ...(repKeys.length > 0 && {
+      action: () =>
+        h(
+          ToastAction,
+          { altText: label, onClick: () => showFailedReps(repKeys) },
+          () => label,
+        ),
+    }),
+  });
+};
+// The list for several, or for one that's gone since the reload.
+const showFailedReps = (keys: string[]) => {
+  const [key] = keys;
+  const visible = salesReps.visibleEntries.value.some((e) => e.key === key);
+  if (key && keys.length === 1 && visible) openSalesRep(key);
+  else showSalesReps();
 };
 
 const toastSaved = () => {
@@ -651,11 +726,13 @@ const linkedCompanyId = computed(() =>
   isExternal.value ? (entityData.value?.accountId ?? '') : '',
 );
 const takenSalesRepEmails = computed(() =>
-  salesRepTakenEmails(salesReps.entries.value),
+  studioUsers.takenEmails(salesReps.entries.value),
 );
 const addSalesRepDialogOpen = ref(false);
 const addSalesRep = () => {
   addSalesRepDialogOpen.value = true;
+  // For its people who are a rep in another organisation.
+  if (linkedCompanyId.value) studioUsers.loadTaken();
 };
 const studioUserPicks = computed(() =>
   studioUsers.picksFor(salesReps.entries.value),
@@ -1275,6 +1352,10 @@ if (!createMode.value) {
                   studioUsers.optionsFor(entry, salesReps.entries.value)
                 "
                 :studio-user-name="studioUsers.nameOf(entry.draft.apiUsername)"
+                :studio-users="studioUsers.users.value"
+                :taken-emails="
+                  studioUsers.takenEmails(salesReps.entries.value, entry.key)
+                "
                 :studio-by-default="organization?.type === 'internal'"
                 :organization-active="organizationActive"
                 :unsaved-changes="hasUnsavedChanges"

@@ -10,6 +10,7 @@ Keyboard-first search input for quickly adding or removing entities from a selec
 - Optional thumbnail image and numeric ID display
 - Graceful image fallback via `useGeinsImage`
 - Optional `#meta` slot per row (muted, right-aligned) for a detail such as a customer number or current district — the search matches it too, since the filter reads each row's text
+- The list is as wide as the field, but at least 32rem from the `sm` breakpoint, aligned to the field's right edge: a narrow field beside a card title still gets readable rows
 
 ## Usage
 

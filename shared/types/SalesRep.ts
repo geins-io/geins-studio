@@ -94,6 +94,18 @@ export interface SalesRepEntry {
   personEmail?: string;
 }
 
+/** A rep call of the page's Save that failed; the entry keeps its change. */
+export interface SalesRepSaveFailure {
+  /** The entry's key. */
+  key: string;
+  /**
+   * What wasn't saved: the rep, its removal, or one of its own grant lists (as
+   * the list's i18n key), when the rep itself was.
+   */
+  part: 'rep' | 'removal' | 'district' | 'company';
+  error: unknown;
+}
+
 /**
  * Body of `POST /wholesale/sales-reps/{id}/invite`: sends the channel's
  * password reset email. Without `language`, the channel's default.

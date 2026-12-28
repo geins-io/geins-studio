@@ -1,8 +1,15 @@
-import type { SalesRep, SalesRepDraft, SalesRepEntry } from '#shared/types';
+import type {
+  SalesRep,
+  SalesRepDraft,
+  SalesRepEntry,
+  SalesRepSaveFailure,
+} from '#shared/types';
 import { runPerItem } from '#shared/utils/bulk';
 
 /** The most rep calls Save has in flight at once. */
 const SAVE_CONCURRENCY = 4;
+// The page names every failed rep in one toast instead of one toast per call.
+const OWN_ERROR_TOAST = { suppressErrorToast: true };
 
 export interface UseSalesOrganizationRepsOptions {
   salesOrganizationId: MaybeRefOrGetter<string>;
@@ -34,7 +41,8 @@ export interface UseSalesOrganizationRepsReturnType {
   markForDeletion: (key: string) => void;
   /** The user knows about these invites: all of them, or one rep's. */
   settleInvites: (key?: string) => void;
-  save: () => Promise<boolean>;
+  /** Resolves to what failed, empty when everything was saved. */
+  save: () => Promise<SalesRepSaveFailure[]>;
 }
 
 /**
@@ -125,7 +133,7 @@ export function useSalesOrganizationReps({
   const deleteEntry = async (key: string) => {
     const entry = entryByKey(key);
     if (!entry?.saved) return;
-    await customerApi.salesRep.delete(entry.saved._id);
+    await customerApi.salesRep.delete(entry.saved._id, OWN_ERROR_TOAST);
     entries.value = entries.value.filter((e) => e !== entry);
   };
 
@@ -144,22 +152,42 @@ export function useSalesOrganizationReps({
     entry.saved = rep;
   };
 
-  /** The replace-all PUTs for the lists that changed; read-only grants stay in them. */
-  const writeGrants = async (entry: SalesRepEntry) => {
-    if (!entry.saved) return;
-    const update = salesRepGrantUpdate(entry.saved, entry.draft);
-    if (!update) return;
+  /**
+   * The replace-all PUTs for the lists that changed; read-only grants stay in
+   * them. The rep is stored by now, so a list that fails is reported on its
+   * own and doesn't hold back the other.
+   */
+  const writeGrants = async (
+    entry: SalesRepEntry,
+  ): Promise<SalesRepSaveFailure[]> => {
+    const update = entry.saved && salesRepGrantUpdate(entry.saved, entry.draft);
+    if (!entry.saved || !update) return [];
+    const { districtIds, accountIds } = update;
     const api = customerApi.salesRep.id(entry.saved._id);
-    if (update.districtIds) await api.districts.replace(update.districtIds);
-    if (update.accountIds) await api.accounts.replace(update.accountIds);
+    const failures: SalesRepSaveFailure[] = [];
+    if (districtIds) {
+      try {
+        await api.districts.replace(districtIds, OWN_ERROR_TOAST);
+      } catch (error) {
+        failures.push({ key: entry.key, part: 'district', error });
+      }
+    }
+    if (accountIds) {
+      try {
+        await api.accounts.replace(accountIds, OWN_ERROR_TOAST);
+      } catch (error) {
+        failures.push({ key: entry.key, part: 'company', error });
+      }
+    }
+    return failures;
   };
 
-  const writeEntry = async (key: string) => {
-    const entry = entryByKey(key);
-    if (!entry) return;
+  const writeRep = async (entry: SalesRepEntry) => {
     if (!entry.saved) {
       const created = await customerApi.salesRep.create(
         salesRepCreateBody(entry.draft, toValue(salesOrganizationId)),
+        undefined,
+        OWN_ERROR_TOAST,
       );
       // Without the new id a retry would create it twice, so the draft goes
       // and the reload brings the rep in.
@@ -171,12 +199,16 @@ export function useSalesOrganizationReps({
     } else {
       const body = salesRepUpdateBody(entry.saved, entry.draft);
       const updated = body
-        ? await customerApi.salesRep.update(entry.saved._id, body)
+        ? await customerApi.salesRep.update(
+            entry.saved._id,
+            body,
+            undefined,
+            OWN_ERROR_TOAST,
+          )
         : undefined;
       // With no body back, the reload settles the entry.
       if (updated?._id) settle(entry, updated);
     }
-    await writeGrants(entry);
   };
 
   /**
@@ -184,30 +216,46 @@ export function useSalesOrganizationReps({
    * drafts, a few at a time. Deletes and updates go first because they can
    * free an email or Studio user a draft takes (its create would answer 409).
    * A rep's grant PUTs follow its own create or PATCH. A failed call keeps its
-   * change in the entry (the global API error toast says why), so a retry
-   * re-sends only what failed. Returns whether every call succeeded.
+   * change in the entry, so a retry re-sends only what failed. No call shows
+   * the global error toast: the caller tells the user what is returned here.
    */
-  const save = async (): Promise<boolean> => {
+  const save = async (): Promise<SalesRepSaveFailure[]> => {
     const { deletes, creates, updates } = salesRepSavePlan(entries.value);
     creates.forEach((e) => createdKeys.value.add(e.key));
-    const deleted = await runPerItem(
+    const failures: SalesRepSaveFailure[] = [];
+    await runPerItem(
       deletes.map((e) => e.key),
-      deleteEntry,
+      async (key) => {
+        try {
+          await deleteEntry(key);
+        } catch (error) {
+          failures.push({ key, part: 'removal', error });
+        }
+      },
       { concurrency: SAVE_CONCURRENCY },
     );
-    const updated = await runPerItem(
-      updates.map((e) => e.key),
-      writeEntry,
-      { concurrency: SAVE_CONCURRENCY },
+    const writeEntry = async (key: string) => {
+      const entry = entryByKey(key);
+      if (!entry) return;
+      try {
+        await writeRep(entry);
+      } catch (error) {
+        failures.push({ key, part: 'rep', error });
+        return;
+      }
+      failures.push(...(await writeGrants(entry)));
+    };
+    for (const batch of [updates, creates]) {
+      await runPerItem(
+        batch.map((e) => e.key),
+        writeEntry,
+        { concurrency: SAVE_CONCURRENCY },
+      );
+    }
+    failures.forEach(({ error }) =>
+      geinsLogError('error saving sales rep:', error),
     );
-    const created = await runPerItem(
-      creates.map((e) => e.key),
-      writeEntry,
-      { concurrency: SAVE_CONCURRENCY },
-    );
-    const errors = [...deleted.errors, ...updated.errors, ...created.errors];
-    errors.forEach((err) => geinsLogError('error saving sales rep:', err));
-    return errors.length === 0;
+    return failures;
   };
 
   return {

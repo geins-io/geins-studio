@@ -19,12 +19,19 @@ export interface UseSalesRepStudioUsersReturnType {
   loadUsers: () => Promise<void>;
   /** The users and who is a rep already, for picking one. */
   load: () => Promise<void>;
+  /** Only who is a rep already, for `takenEmails`. `again` reads it anew. */
+  loadTaken: (options?: { again?: boolean }) => Promise<void>;
   nameOf: (apiUsername: string) => string;
   optionsFor: (
     entry: SalesRepEntry,
     entries: SalesRepEntry[],
   ) => PlainDataItem[];
   picksFor: (entries: SalesRepEntry[]) => SalesRepPick[];
+  /**
+   * The storefront logins that belong to a rep, lowercase: other organisations'
+   * and these entries', but not the entry with `ownKey`.
+   */
+  takenEmails: (entries: SalesRepEntry[], ownKey?: string) => Set<string>;
 }
 
 /**
@@ -46,6 +53,7 @@ export function useSalesRepStudioUsers({
   const loading = ref(false);
   const error = ref(false);
   const takenElsewhere = ref(new Set<string>());
+  const takenEmailsElsewhere = ref(new Set<string>());
   // The other organisations' reps are read, or that failed.
   const takenSettled = ref(false);
 
@@ -53,7 +61,8 @@ export function useSalesRepStudioUsers({
   // tried again on the next call. Resolves to whether it worked.
   const readOnce = (what: string, read: () => Promise<void>) => {
     let request: Promise<boolean> | undefined;
-    return () => {
+    return (again = false) => {
+      if (again) request = undefined;
       request ??= read().then(
         () => true,
         (err) => {
@@ -72,16 +81,24 @@ export function useSalesRepStudioUsers({
   const readOtherReps = readOnce('sales reps', async () => {
     const reps = await customerApi.salesRep.queryAll();
     const organizationId = toValue(salesOrganizationId);
+    const others = reps.filter(
+      (rep) => rep.salesOrganizationId !== organizationId,
+    );
     takenElsewhere.value = new Set(
-      reps
-        .filter((rep) => rep.salesOrganizationId !== organizationId)
-        .map((rep) => rep.apiUsername)
+      others.map((rep) => rep.apiUsername).filter(Boolean),
+    );
+    takenEmailsElsewhere.value = new Set(
+      others
+        .map((rep) => rep.user?._id.trim().toLowerCase() ?? '')
         .filter(Boolean),
     );
   });
 
   const loadUsers = async () => {
     await readUsers();
+  };
+  const loadTaken = async ({ again = false } = {}) => {
+    await readOtherReps(again);
   };
 
   let loaded = false;
@@ -121,14 +138,22 @@ export function useSalesRepStudioUsers({
       salesRepTakenStudioUsers(takenElsewhere.value, entries),
     );
 
+  const takenEmails = (entries: SalesRepEntry[], ownKey?: string) =>
+    new Set([
+      ...takenEmailsElsewhere.value,
+      ...salesRepTakenEmails(entries.filter((entry) => entry.key !== ownKey)),
+    ]);
+
   return {
     users,
     loading,
     error,
     loadUsers,
     load,
+    loadTaken,
     nameOf,
     optionsFor,
     picksFor,
+    takenEmails,
   };
 }

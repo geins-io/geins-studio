@@ -111,7 +111,7 @@ const activate = () => {
         <Checkbox
           :model-value="selected"
           :aria-label="$t('select_named', { name: asset.name })"
-          class="bg-white/90 shadow-xs"
+          class="bg-card/90 shadow-xs"
           @click.stop="emit('toggleSelect')"
         />
       </div>

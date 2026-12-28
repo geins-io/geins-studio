@@ -171,7 +171,7 @@ describe('useCompanySalesFilters', () => {
 
     await expect(filters.loadSalesRepOptions()).resolves.toContainEqual({
       value: 'r1',
-      label: 'Rep r1 · North',
+      label: 'Rep r1 – North',
     });
     await expect(filters.loadSalesOrganizationOptions()).resolves.toEqual([
       { value: 'org-2', label: 'East' },

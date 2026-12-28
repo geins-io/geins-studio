@@ -18,6 +18,7 @@ import {
   salesRepDistrictRows,
   salesRepDraftFrom,
   salesRepDraftFromPerson,
+  salesRepDetailsFromStudioUser,
   salesRepDraftFromStudioUser,
   salesRepDraftIssues,
   salesRepDraftName,
@@ -290,6 +291,23 @@ describe('salesRepDraftIssues', () => {
   it("leaves a saved rep's email alone: it can no longer change", () => {
     expect(
       salesRepDraftIssues({ ...storefront, email: '' }, { isNew: false }),
+    ).toEqual([]);
+  });
+
+  it("refuses another rep's email on a new rep, whatever its case", () => {
+    const takenEmails = new Set(['ada@example.com']);
+    const draft = { ...storefront, email: ' Ada@Example.com ' };
+    expect(salesRepDraftIssues(draft, { isNew: true, takenEmails })).toEqual([
+      { path: 'email', code: 'taken' },
+    ]);
+    expect(salesRepDraftIssues(draft, { isNew: false, takenEmails })).toEqual(
+      [],
+    );
+    expect(
+      salesRepDraftIssues(
+        { ...draft, storefront: false, apiUsername: 'ada.studio' },
+        { isNew: true, takenEmails },
+      ),
     ).toEqual([]);
   });
 });
@@ -632,7 +650,7 @@ describe('salesRepStudioOptions', () => {
       lastName: 'Lovelace',
       email: 'ada@example.com',
     };
-    expect(label(ada)).toBe('Ada Lovelace · ada@example.com');
+    expect(label(ada)).toBe('Ada Lovelace – ada@example.com');
     expect(label({ ...ada, email: null })).toBe('Ada Lovelace');
     expect(label({ ...studioUser('bo@north.se'), email: 'bo@north.se' })).toBe(
       'bo@north.se',
@@ -820,6 +838,54 @@ describe('salesRepDraftFromStudioUser', () => {
       salesOrganizationId: 'org-1',
       apiUsername: 'ada',
     });
+  });
+});
+
+describe('salesRepDetailsFromStudioUser', () => {
+  const blank = { firstName: '', lastName: '', email: '', phone: '' };
+  const ada: User = {
+    ...studioUser('ada'),
+    firstName: 'Ada',
+    lastName: 'Lovelace',
+    email: 'ada@example.com',
+    phoneNumber: '+46 70 000 00 00',
+  };
+  const adaDetails = {
+    firstName: 'Ada',
+    lastName: 'Lovelace',
+    email: 'ada@example.com',
+    phone: '+46 70 000 00 00',
+  };
+  const bo: User = { ...studioUser('bo'), firstName: 'Bo', email: null };
+
+  it('fills blank fields, with nothing for what Studio lacks', () => {
+    expect(salesRepDetailsFromStudioUser(blank, ada)).toEqual(adaDetails);
+    expect(salesRepDetailsFromStudioUser(blank, bo)).toEqual({
+      ...blank,
+      firstName: 'Bo',
+    });
+  });
+
+  it('keeps what is typed and fills the rest', () => {
+    const typed = { ...blank, phone: '08-123' };
+    expect(salesRepDetailsFromStudioUser(typed, ada)).toEqual({
+      ...adaDetails,
+      phone: '08-123',
+    });
+  });
+
+  it('follows another pick where the first user’s details are untouched', () => {
+    expect(salesRepDetailsFromStudioUser(adaDetails, bo, ada)).toEqual({
+      ...blank,
+      firstName: 'Bo',
+    });
+    const edited = { ...adaDetails, lastName: 'King' };
+    expect(salesRepDetailsFromStudioUser(edited, bo, ada)).toEqual({
+      ...blank,
+      firstName: 'Bo',
+      lastName: 'King',
+    });
+    expect(salesRepDetailsFromStudioUser(adaDetails, bo)).toEqual(adaDetails);
   });
 });
 
