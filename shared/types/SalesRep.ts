@@ -4,6 +4,8 @@ import type {
   SalesCoverageAccess,
   SalesCoverageGrantedTo,
   SalesGrant,
+  StatusBadgeStatus,
+  Tooltip,
 } from './index';
 
 /** The rep's Sales Portal user; `_id` is its email, which is also its username. */
@@ -166,16 +168,19 @@ export interface SalesRepQuery {
 export interface SalesRepRow {
   /** The entry key: the rep's id, or a draft key. */
   key: string;
+  /** The id in the rep page's URL: a rep saved in this visit keeps its draft `key`. */
+  urlId: string;
   name: string;
-  /** Empty when it isn't known (`salesRepEmail`). */
+  /** "–" when it isn't known (`salesRepEmail`). */
   email: string;
   /** The organisation's districts first, then the rep's own. */
-  districts: { districtId: string; name: string; fromOrganization: boolean }[];
-  active: boolean;
+  districts: Tooltip;
+  districtCount: number;
+  /** Studio and the storefront, or "–". */
+  worksIn: string[] | string;
+  status: StatusBadgeStatus;
   /** Not saved yet. */
   draft: boolean;
-  /** Works in Studio: has a Studio user. */
-  studio: boolean;
-  /** Works in the storefront: has a storefront login, or gets one on create. */
+  /** Has a storefront login, or gets one on create. */
   storefront: boolean;
 }

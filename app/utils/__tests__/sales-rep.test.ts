@@ -13,6 +13,7 @@ import {
   isEmptySalesRepDraft,
   isSalesRepEntryDirty,
   salesRepCreateBody,
+  salesGrantedToLabel,
   salesGrantedToLabelKey,
   salesRepCompanyRows,
   salesRepDistrictRows,
@@ -514,6 +515,21 @@ describe('salesRepDistrictRows', () => {
     ]);
     expect(rows[2]).toMatchObject({ name: 'West', accountCount: 7 });
   });
+
+  it('says who holds each, and nobody for an unticked one', () => {
+    const rows = salesRepDistrictRows(
+      districts,
+      [grant('d-1'), grant('d-2')],
+      [grant('d-3', { readOnly: true, source: 'monitor' })],
+      ['d-2'],
+    );
+    expect(rows.map((row) => row.grantedTo)).toEqual([
+      'organization',
+      'both',
+      'salesRep',
+      undefined,
+    ]);
+  });
 });
 
 describe('salesRepCompanyRows', () => {
@@ -523,11 +539,36 @@ describe('salesRepCompanyRows', () => {
       [grant('c-4', { readOnly: true, source: 'monitor' })],
       ['c-3', 'c-2'],
     );
-    expect(rows).toEqual([
+    expect(
+      rows.map(({ _id, fromOrganization, locked, source }) => ({
+        _id,
+        fromOrganization,
+        locked,
+        source,
+      })),
+    ).toEqual([
       { _id: 'c-1', fromOrganization: true, locked: false, source: '' },
       { _id: 'c-2', fromOrganization: true, locked: false, source: '' },
       { _id: 'c-3', fromOrganization: false, locked: false, source: '' },
       { _id: 'c-4', fromOrganization: false, locked: true, source: 'monitor' },
+    ]);
+  });
+
+  it('says who holds each: the organisation, the rep or both', () => {
+    const rows = salesRepCompanyRows(
+      [grant('c-1'), grant('c-2'), grant('c-5')],
+      [
+        grant('c-4', { readOnly: true, source: 'monitor' }),
+        grant('c-5', { readOnly: true, source: 'monitor' }),
+      ],
+      ['c-3', 'c-2'],
+    );
+    expect(rows.map((row) => [row._id, row.grantedTo])).toEqual([
+      ['c-1', 'organization'],
+      ['c-2', 'both'],
+      ['c-5', 'both'],
+      ['c-3', 'salesRep'],
+      ['c-4', 'salesRep'],
     ]);
   });
 
@@ -952,5 +993,18 @@ describe('salesGrantedToLabelKey', () => {
   it('has no label for a value it does not know', () => {
     expect(salesGrantedToLabelKey('region')).toBeUndefined();
     expect(salesGrantedToLabelKey('toString')).toBeUndefined();
+  });
+});
+
+describe('salesGrantedToLabel', () => {
+  const t = (key: string) => `t:${key}`;
+
+  it('translates a holder, and shows nobody as a dash', () => {
+    expect(salesGrantedToLabel('salesRep', t)).toBe('t:sales_rep');
+    expect(salesGrantedToLabel(undefined, t)).toBe('–');
+  });
+
+  it('shows a value it does not know as it is', () => {
+    expect(salesGrantedToLabel('region', t)).toBe('region');
   });
 });

@@ -129,7 +129,13 @@ addActionsColumn(
 
 The available actions are the fourth argument, not a prop: an `availableActions` inside the props is overwritten.
 
-`disabledActions` can be a static array or a per-row callback.
+`disabledActions` can be a static array or a per-row callback. Use `'remove'` (with `onRemove`, never on by default) when the row leaves the list rather than being deleted.
+
+A single `'delete'` button takes `disabled` and `ariaLabel` per row, as functions of the TanStack row: `{ disabled: ({ original }) => original.locked }`.
+
+## Locked rows
+
+Never write a cell for a lock. `columnLocks: { name: (row) => (row.locked ? reason : undefined) }` in `getColumns` puts it after the name, with the reason on hover (`default` and `link` columns). Turn off the row's checkbox with `TableView`'s `canSelectRow` and its remove button with the per-row `disabled` above.
 
 ## Product cell
 

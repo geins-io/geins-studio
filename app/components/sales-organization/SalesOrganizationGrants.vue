@@ -2,12 +2,14 @@
 import type {
   CustomerCompanyOption,
   EntityBaseWithName,
+  SalesGrant,
   SalesOrganization,
   SalesOrganizationGrantIds,
   SelectorList,
   SelectorSelectionInternal,
 } from '#shared/types';
 import { SelectorMode, SelectorSelectionType } from '#shared/types';
+import { formatSalesSource } from '#shared/utils/sales-district';
 
 /**
  * "Companies they sell to": the sales organisation's own grants. Every rep in
@@ -68,6 +70,21 @@ const readOnlyIds = computed<SalesOrganizationGrantIds>(() => ({
     props.savedGrants?.accounts?.filter((grant) => grant.readOnly),
   ),
 }));
+
+/** Why a grant can't be removed, by id: "Maintained in Visma". */
+const lockReasons = (saved: SalesGrant[] = []) =>
+  new Map(
+    saved
+      .filter((grant) => grant.readOnly)
+      .map((grant) => [
+        grant._id,
+        t('districts.read_only_tooltip', {
+          source: formatSalesSource(grant.source),
+        }),
+      ]),
+  );
+const districtLocks = computed(() => lockReasons(props.savedGrants?.districts));
+const companyLocks = computed(() => lockReasons(props.savedGrants?.accounts));
 
 const quickAddCompanies = computed(() =>
   props.companies.filter(
@@ -139,6 +156,7 @@ const districtColumns = computed(() =>
     includeColumns: ['name', 'companyCount'],
     columnTitles: { name: t('district'), companyCount: t('company', 2) },
     columnSizes: { companyCount: 200 },
+    columnLocks: { name: (row) => districtLocks.value.get(row._id) },
   }),
 );
 
@@ -156,6 +174,7 @@ const companyColumns = computed(() => {
         district: t('district'),
       },
       columnSizes: { externalId: 160, district: 200 },
+      columnLocks: { name: (row) => companyLocks.value.get(row._id) },
     },
   );
   const districtColumn = columns.find((column) => column.id === 'district');

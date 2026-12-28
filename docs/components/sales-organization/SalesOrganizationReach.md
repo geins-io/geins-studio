@@ -6,7 +6,7 @@
 
 - **Server paging** — `POST /wholesale/sales-organizations/{id}/accounts/query` through [`useListQuery`](/composables/useListQuery.md) and [`TableView`](/components/table/TableView.md) in server mode. The wholesale `PagedResult` is mapped with `pagedToBatchResult` (`#shared/utils/sales-district`). The API sorts by name, so the columns don't sort.
 - **Search** — the table's search box is sent to the API as `search`. No matches: "No companies match the filter."
-- **Columns** — Company (links to the company), Customer number (`externalId`), District, Country, and Access: "Direct", "District" or "Direct and district" (`salesOrganizationAccessKey`).
+- **Columns** — from [`getColumns`](/composables/useColumns.md): Company (links to the company), Customer number (`externalId`), District, Country (the flag and the country's name, from the account's countries), and Access: "Direct", "District" or "Direct and district" (`salesOrganizationAccessKey`).
 - **Empty by reason** — before the list is read, `salesOrganizationReachEmptyReason` picks a reason from the saved organisation: deactivated ("its sales reps can't act for any company") first, then no grants ("Give the organisation districts or companies."). With grants that reach nothing active, the table's own empty state says so.
 - **Unsaved note** — an info note while the grants card has unsaved changes: the list is as the organisation was last saved.
 

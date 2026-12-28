@@ -238,7 +238,7 @@ addActionsColumn(columns, props, type, availableActions);
 ```
 
 - `type`: `'actions'` (dropdown menu), `'delete'` (single button), `'edit'` (single button)
-- `availableActions`: subset of `['edit', 'copy', 'delete']`
+- `availableActions`: subset of `['edit', 'copy', 'delete', 'remove']`
 - For edit-only: `addActionsColumn(columns, { onEdit: ... }, 'actions', ['edit'])`
 - For full CRUD: pass `onEdit`, `onCopy`, `onDelete` handlers
 - `disabledActions`: static array or `(item) => string[]` callback for per-row logic

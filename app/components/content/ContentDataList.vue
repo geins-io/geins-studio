@@ -34,8 +34,11 @@ const _props = withDefaults(
           {{
             $t(
               'nr_of_entity',
-              { count: item.value.length, entityKey: item.entityKey },
-              item.value.length,
+              {
+                count: item.count ?? item.value.length,
+                entityKey: item.entityKey,
+              },
+              item.count ?? item.value.length,
             )
           }}
           <template #tooltip>

@@ -86,6 +86,8 @@ const body = new DOMWrapper(document.body);
 const row = (text: string) =>
   body.findAll('tbody tr').find((tr) => tr.text().includes(text))!;
 const checkbox = (text: string) => row(text).find('[role="checkbox"]');
+const lock = (text: string) =>
+  row(text).find('[aria-label="Maintained in Monitor"]');
 
 describe('SalesOrganizationGrants', () => {
   it('shows a tag per district and one for the companies, without counts in parentheses', async () => {
@@ -144,6 +146,8 @@ describe('SalesOrganizationGrants', () => {
 
     await click(wrapper, 'Browse');
     expect(checkbox('North').attributes('disabled')).toBeDefined();
+    expect(lock('North').exists()).toBe(true);
+    expect(lock('South').exists()).toBe(false);
     // Its district gives it too, but it can't go, so there's nothing to warn about.
     expect(body.find('[data-test="selector-save-warning"]').exists()).toBe(
       false,
@@ -151,6 +155,10 @@ describe('SalesOrganizationGrants', () => {
     await click(body, 'Companies');
     expect(checkbox('Acme').attributes('disabled')).toBeDefined();
     expect(row('Acme').text()).not.toContain('Through');
+    expect(lock('Acme').exists()).toBe(true);
+    // Locked by its district, which its own text says.
+    expect(checkbox('Bolt').attributes('disabled')).toBeDefined();
+    expect(lock('Bolt').exists()).toBe(false);
     await click(body, 'Add selected');
     expect(grants.value).toEqual({ districtIds: ['d1'], accountIds: ['a1'] });
   });

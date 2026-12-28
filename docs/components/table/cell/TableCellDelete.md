@@ -10,15 +10,18 @@
 
 ## Usage
 
+[`addActionsColumn`](/composables/useColumns#addactionscolumn) with the type `'delete'` adds the cell. `disabled` and `ariaLabel` can be functions of the row there.
+
 ```ts
-{
-  id: 'actions',
-  cell: ({ row }) =>
-    h(TableCellDelete, {
-      rowData: row.original,
-      onDelete: (data) => removeRule(data._id),
-    }),
-}
+addActionsColumn(
+  columns,
+  {
+    disabled: ({ original }) => original.readOnly,
+    ariaLabel: ({ original }) => `${t('remove')} ${original.name}`,
+    onDelete: (row) => removeRule(row._id),
+  },
+  'delete',
+);
 ```
 
 ## Props
@@ -47,7 +50,7 @@ Disables the button.
 ariaLabel?: string
 ```
 
-The button's accessible name; it shows only an ×. Name the row where you can (e.g. "Remove {name}"): `addActionsColumn` passes the same props to every row, so a per-row label means a column cell of your own ([`SalesOrganizationRepCompanies`](/components/sales-organization/SalesOrganizationRepCompanies.md)).
+The button's accessible name; it shows only an ×. Name the row where you can (e.g. "Remove {name}"), as [`SalesOrganizationRepCompanies`](/components/sales-organization/SalesOrganizationRepCompanies.md) does.
 
 - **Default:** "Remove" (`$t('remove')`)
 

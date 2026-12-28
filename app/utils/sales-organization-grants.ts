@@ -141,3 +141,13 @@ const ACCESS_KEYS: Record<string, string> = {
 export function salesOrganizationAccessKey(access: string): string | undefined {
   return ACCESS_KEYS[access];
 }
+
+/** The names of the first `names.length` of `total`, then how many more there are. */
+export function namesWithRest(
+  names: string[],
+  total: number,
+  moreLabel: (count: number) => string,
+): string {
+  const rest = total - names.length;
+  return [...names, ...(rest > 0 ? [moreLabel(rest)] : [])].join(', ');
+}

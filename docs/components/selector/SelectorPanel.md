@@ -87,7 +87,7 @@ const options = [{ id: 'district', group: 'lists', label: t('district', 2) }];
 </template>
 ```
 
-- A row in `fixedIds` is ticked and locked. So is a row `isCovered` says another pick gives, going by the unsaved picks; saving drops it as a pick of its own, unless it's fixed.
+- A row in `fixedIds` is ticked and locked. So is a row `isCovered` says another pick gives, going by the unsaved picks; saving drops it as a pick of its own, unless it's fixed. Say why a row in `fixedIds` is locked with [`columnLocks`](/composables/useColumns.md#columnlocks) in the list's `getColumns`. It doesn't know the unsaved picks, so a covered row says it in a cell instead (`row.getCanSelect()`), like "Through {district}" in the reference below.
 - With `lists`, every open starts from `selection` on the first list. Without it, only Cancel resets the picks.
 
 [`SalesOrganizationGrants`](/components/sales-organization/SalesOrganizationGrants) is the reference.

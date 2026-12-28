@@ -28,7 +28,7 @@ A reload or Save that brings a new `saved` rep resets the form to the entry's dr
 
 ## Grants
 
-The **Districts** and **Companies** cards edit the rep's own grants; the organisation's show on them, marked "From the organisation", and are changed on its Companies tab. They show the organisation as last saved (`organization`). A read-only rep grant shows locked with "Maintained in {source}" and stays in the draft, so every save sends it back. Save writes a changed list with a replace-all `PUT` after the rep's create or `PATCH` (create takes no grants).
+The **Districts** and **Companies** cards edit the rep's own grants; the organisation's show on them too, and are changed on its Companies tab. A **Granted to** column says who holds each. They show the organisation as last saved (`organization`). A read-only rep grant shows locked with "Maintained in {source}" and stays in the draft, so every save sends it back. Save writes a changed list with a replace-all `PUT` after the rep's create or `PATCH` (create takes no grants).
 
 Below them, **Can act for** lists every company the rep reaches through both, as last saved; while the page has unsaved changes it says so (`unsavedChanges`).
 

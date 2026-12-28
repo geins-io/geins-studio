@@ -5,20 +5,14 @@ import type {
   SalesDistrictPlacedAccount,
 } from '#shared/types';
 import { TableMode } from '#shared/types';
-import { entityEditUrl, entityListUrl } from '#shared/utils/entities';
+import { entityListUrl } from '#shared/utils/entities';
 import {
   districtCompanyMoves,
   formatSalesSource,
   type DistrictCompanyDiff,
 } from '#shared/utils/sales-district';
 import type { ColumnDef } from '@tanstack/vue-table';
-import {
-  ContentTextTooltip,
-  LucideBuilding2,
-  LucideLock,
-  NuxtLink,
-  TableCellDelete,
-} from '#components';
+import { LucideBuilding2 } from '#components';
 
 /**
  * The district page's Companies card: quick add from every company, then a
@@ -56,8 +50,7 @@ interface CompanyRow extends Pick<EntityBase, '_id'> {
 }
 
 const { t } = useI18n();
-const { getColumns, addActionsColumn, getBasicCellStyle } =
-  useColumns<CompanyRow>();
+const { getColumns, addActionsColumn } = useColumns<CompanyRow>();
 
 const companiesById = computed(
   () => new Map(props.companies.map((company) => [company._id, company])),
@@ -110,76 +103,36 @@ function remove(id: string) {
 const maintainedIn = (source: string) =>
   t('districts.read_only_tooltip', { source: formatSalesSource(source) });
 
-const columns = computed<ColumnDef<CompanyRow>[]>(() => {
-  // Built from a fixed row, so the columns don't wait for the companies.
-  const cols = getColumns(
-    [{ _id: '', name: '', externalId: '', active: true, lockedBy: '' }],
-    {
-      sortable: false,
-      includeColumns: ['name', 'externalId', 'active'],
-      columnTitles: {
-        name: t('company'),
-        externalId: t('customer_number'),
-        active: t('status'),
-      },
-    },
-  );
-
-  // The company link, with a lock on a placement another system maintains.
-  const nameCol = cols.find((col) => col.id === 'name');
-  if (nameCol) {
-    nameCol.cell = ({ table, row }) =>
-      h('div', { class: cn(getBasicCellStyle(table), 'gap-2') }, [
-        h(
-          NuxtLink,
-          {
-            to: entityEditUrl('company', row.original._id),
-            class: 'link-text truncate',
-          },
-          { default: () => row.original.name },
-        ),
-        row.original.lockedBy
-          ? h(
-              ContentTextTooltip,
-              { triggerClass: 'flex' },
-              {
-                default: () =>
-                  h(LucideLock, {
-                    class: 'text-muted-foreground size-3.5 shrink-0',
-                    'aria-label': maintainedIn(row.original.lockedBy),
-                  }),
-                tooltip: () => maintainedIn(row.original.lockedBy),
-              },
-            )
-          : null,
-      ]);
-  }
-
-  addActionsColumn(cols, {}, 'delete');
-  const actionsCol = cols.find((col) => col.id === 'actions');
-  if (actionsCol) {
-    // Its own cell: `addActionsColumn` gives every row the same props.
-    actionsCol.cell = ({ table, row }) =>
-      h(
-        'div',
-        {
-          class: cn(
-            getBasicCellStyle(table),
-            'justify-center px-2.5 sm:px-2.5',
-          ),
+const columns = computed<ColumnDef<CompanyRow>[]>(() =>
+  addActionsColumn(
+    // Built from a fixed row, so the columns don't wait for the companies.
+    getColumns(
+      [{ _id: '', name: '', externalId: '', active: true, lockedBy: '' }],
+      {
+        sortable: false,
+        includeColumns: ['name', 'externalId', 'active'],
+        columnTypes: { name: 'link' },
+        linkColumns: { name: { entityKey: 'company', idField: '_id' } },
+        columnTitles: {
+          name: t('company'),
+          externalId: t('customer_number'),
+          active: t('status'),
         },
-        h(TableCellDelete<CompanyRow>, {
-          rowData: row.original,
-          disabled: props.readOnly || !!row.original.lockedBy,
-          ariaLabel: t('sales_organisations.rep_remove_company', {
-            name: row.original.name,
-          }),
-          onDelete: () => remove(row.original._id),
-        }),
-      );
-  }
-  return cols;
-});
+        columnLocks: {
+          name: (row) =>
+            row.lockedBy ? maintainedIn(row.lockedBy) : undefined,
+        },
+      },
+    ),
+    {
+      disabled: ({ original }) => !!props.readOnly || !!original.lockedBy,
+      ariaLabel: ({ original }) =>
+        t('sales_organisations.rep_remove_company', { name: original.name }),
+      onDelete: (row: CompanyRow) => remove(row._id),
+    },
+    'delete',
+  ),
+);
 
 const companiesListUrl = computed(() => ({
   path: entityListUrl('company'),
