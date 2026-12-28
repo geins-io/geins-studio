@@ -541,6 +541,10 @@ export default defineConfig({
                     link: '/components/form/input/FormInputMarketSelect.md',
                   },
                   {
+                    text: 'FormInputPickList',
+                    link: '/components/form/input/FormInputPickList.md',
+                  },
+                  {
                     text: 'FormInputPixel',
                     link: '/components/form/input/FormInputPixel.md',
                   },
@@ -1033,10 +1037,6 @@ export default defineConfig({
               {
                 text: 'SalesOrganizationRepDialogAdd',
                 link: '/components/sales-organization/SalesOrganizationRepDialogAdd.md',
-              },
-              {
-                text: 'SalesOrganizationRepPickList',
-                link: '/components/sales-organization/SalesOrganizationRepPickList.md',
               },
               {
                 text: 'SalesOrganizationRepDialogInvite',

@@ -9,7 +9,6 @@ import type {
 } from '#shared/types';
 import {
   emptySalesRepDraft,
-  filterSalesRepPicks,
   isEmptySalesRepDraft,
   isSalesRepEntryDirty,
   salesRepCreateBody,
@@ -810,29 +809,6 @@ describe('salesRepStudioPicks', () => {
       { key: 'cy', name: 'cy', email: '', taken: true },
       { key: 'dee', name: 'dee', email: '', taken: false },
     ]);
-  });
-});
-
-describe('filterSalesRepPicks', () => {
-  const picks = [
-    {
-      key: 'ada',
-      name: 'Ada Lovelace',
-      email: 'ada@example.com',
-      taken: false,
-    },
-    { key: 'bo', name: 'Bo Ek', email: 'bo@north.se', taken: false },
-  ];
-  const keys = (search: string) =>
-    filterSalesRepPicks(picks, search).map((pick) => pick.key);
-
-  it('matches the full name or the email, case ignored', () => {
-    expect(keys('ada love')).toEqual(['ada']);
-    expect(keys(' NORTH ')).toEqual(['bo']);
-  });
-
-  it('keeps everyone for an empty search', () => {
-    expect(keys('  ')).toEqual(['ada', 'bo']);
   });
 });
 

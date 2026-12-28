@@ -115,6 +115,18 @@ export interface PlainDataItem {
   note?: string;
 }
 
+/** A row in `FormInputPickList`. */
+export interface PickListOption {
+  value: string;
+  label: string;
+  /** A muted second line. */
+  description?: string;
+  /** Shown ticked and can't be changed, e.g. already added. */
+  locked?: boolean;
+  /** Short text at the end of the row, e.g. why it's locked. */
+  note?: string;
+}
+
 export interface NavigationItem {
   label: string;
   href: string;

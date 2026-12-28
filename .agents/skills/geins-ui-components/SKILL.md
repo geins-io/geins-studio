@@ -54,6 +54,7 @@ Props and examples are on each component's page in `docs/components/`.
 | Form layout | `FormGridWrap` + `FormGrid` (`design`: `"1"`, `"1+1"`, `"1+1+1"`, `"2+1+1"`, …) |
 | Pick one from a list | `FormInputSelectSearch` (country, language and market variants exist) |
 | Pick several, or free tags | `FormInputTagsSearch` (`FormInputChannels`, `FormInputLanguages`) |
+| Tick several in a visible list, each with a second line, some maybe locked | `FormInputPickList` |
 | Text with suggestions | `FormInputCombobox` |
 | Choice where each option has a description | `FormInputRadioCards` |
 | Switch row for an on/off form field | `FormItemSwitch` |
