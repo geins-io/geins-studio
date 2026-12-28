@@ -5,10 +5,8 @@ import type {
   SalesRepAccount,
 } from '#shared/types';
 import { TableMode } from '#shared/types';
-import { entityEditUrl } from '#shared/utils/entities';
 import { pagedToBatchResult } from '#shared/utils/sales-district';
 import type { ColumnDef } from '@tanstack/vue-table';
-import { NuxtLink } from '#components';
 
 /**
  * "Can act for": every company the rep can act for as last saved, how it's
@@ -36,8 +34,7 @@ const PAGE_SIZES = [10, 30, 60];
 
 const { t } = useI18n();
 const { customerApi } = useGeinsRepository();
-const { getColumns, orderAndFilterColumns, getBasicCellStyle } =
-  useColumns<ReachRow>();
+const { getColumns } = useColumns<ReachRow>();
 
 const { items, total, pending, error, searchInput, pagination, refresh } =
   useListQuery<SalesRepAccount, Record<string, never>>({
@@ -70,57 +67,36 @@ watch(
 
 const noDistrict = computed(() => t('no_entity', { entityKey: 'district' }));
 
-const label = (key: string | undefined, value: string) =>
-  key ? t(key) : value;
+const accessLabel = (access: string) => {
+  const key = salesOrganizationAccessKey(access);
+  return key ? t(key) : access;
+};
 
 const rows = computed<ReachRow[]>(() =>
   items.value.map((account) => ({
     _id: account._id,
     name: account.name || account._id,
     district: account.salesDistrictName || noDistrict.value,
-    access: label(salesOrganizationAccessKey(account.access), account.access),
-    grantedTo: label(
-      salesGrantedToLabelKey(account.grantedTo),
-      account.grantedTo,
-    ),
+    access: accessLabel(account.access),
+    grantedTo: salesGrantedToLabel(account.grantedTo, t),
   })),
 );
 
 // Built from a fixed row: an empty page would leave `getColumns` no keys.
-const columns = computed<ColumnDef<ReachRow>[]>(() => {
-  const cols = orderAndFilterColumns(
-    getColumns(
-      [{ _id: '', name: '', district: '', access: '', grantedTo: '' }],
-      {
-        sortable: false,
-        columnTitles: {
-          name: t('company'),
-          district: t('district'),
-          access: t('sales_organisations.access'),
-          grantedTo: t('sales_organisations.granted_to'),
-        },
-      },
-    ),
-    ['name', 'district', 'access', 'grantedTo'],
-  );
-  const nameCol = cols.find((col) => col.id === 'name');
-  if (nameCol) {
-    nameCol.cell = ({ table, row }) =>
-      h(
-        'div',
-        { class: getBasicCellStyle(table) },
-        h(
-          NuxtLink,
-          {
-            to: entityEditUrl('company', row.original._id),
-            class: 'link-text truncate',
-          },
-          { default: () => row.original.name },
-        ),
-      );
-  }
-  return cols;
-});
+const columns = computed<ColumnDef<ReachRow>[]>(() =>
+  getColumns([{ _id: '', name: '', district: '', access: '', grantedTo: '' }], {
+    sortable: false,
+    excludeColumns: ['_id'],
+    columnTypes: { name: 'link' },
+    linkColumns: { name: { entityKey: 'company', idField: '_id' } },
+    columnTitles: {
+      name: t('company'),
+      district: t('district'),
+      access: t('sales_organisations.access'),
+      grantedTo: t('sales_organisations.granted_to'),
+    },
+  }),
+);
 
 const emptyReason = computed(() => {
   switch (

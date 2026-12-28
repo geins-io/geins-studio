@@ -1,5 +1,6 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { defineComponent, h, nextTick, ref } from 'vue';
+import { defineComponent, h, nextTick, ref, type Plugin } from 'vue';
+import { createI18n } from 'vue-i18n';
 import { TableMode } from '#shared/types';
 import { useColumns } from '@/composables/useColumns';
 import { mountWithContext } from '../../../test/helpers';
@@ -389,6 +390,7 @@ describe('TableView — select column', () => {
     data: TreeRow[],
     props: Record<string, unknown> = {},
     withActions = false,
+    plugins: Plugin[] = [],
   ) => {
     const selections: TreeRow[][] = [];
     const Host = defineComponent({
@@ -410,7 +412,7 @@ describe('TableView — select column', () => {
           });
       },
     });
-    const wrapper = await mountWithContext(Host);
+    const wrapper = await mountWithContext(Host, { global: { plugins } });
     const checkboxes = () => wrapper.findAll('table [data-slot="checkbox"]');
     const states = () => checkboxes().map((c) => c.attributes('data-state'));
     const disabled = () =>
@@ -455,6 +457,36 @@ describe('TableView — select column', () => {
       'unchecked',
     ]);
     expect(t.selections.at(-1)?.map((r) => r._id)).toEqual(['1']);
+  });
+
+  it('leaves locked rows out of the row count, ticked or not', async () => {
+    // The test app loads no locale files, so a message would render as its key.
+    const i18n = createI18n({
+      legacy: false,
+      locale: 'en',
+      messages: { en: { rows_selected: '{selected} of {total}' }, sv: {} },
+    });
+    const rowCount = (wrapper: Wrapper) =>
+      wrapper.findComponent({ name: 'TablePagination' }).text();
+
+    const locked = await mountSelectable(
+      rows,
+      {
+        canSelectRow: (row: TreeRow) => row._id !== '1',
+        selectedIds: ['1', '2'],
+      },
+      false,
+      [i18n],
+    );
+    expect(rowCount(locked.wrapper)).toContain('1 of 2');
+
+    const open = await mountSelectable(
+      rows,
+      { selectedIds: ['1', '2'] },
+      false,
+      [i18n],
+    );
+    expect(rowCount(open.wrapper)).toContain('2 of 3');
   });
 
   it('disables the header when every row is locked', async () => {

@@ -6,6 +6,7 @@ import {
   type ChangelogEntry,
   type PlainDataItem,
   type SalesOrganization,
+  type SalesOrganizationAccount,
   type SalesOrganizationBase,
   type SalesOrganizationCreate,
   type SalesGrant,
@@ -18,29 +19,11 @@ import {
   type SchemaFormFieldOption,
 } from '#shared/types';
 import { ENTITIES, entityEditUrl } from '#shared/utils/entities';
+import { toItems } from '#shared/utils/sales-district';
 import { ToastAction } from '@/components/ui/toast';
 import { useToast } from '@/components/ui/toast/use-toast';
-import type { ColumnDef, Table } from '@tanstack/vue-table';
-import type { VNode } from 'vue';
-import {
-  Button,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-  LucideBuilding2,
-  LucideMoreHorizontal,
-  LucideSquarePen,
-  LucideTrash,
-  LucideUserRound,
-  StatusBadge,
-  Tag,
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '#components';
+import type { ColumnDef } from '@tanstack/vue-table';
+import { LucideUserRound } from '#components';
 
 const scope = 'pages/customers/sales-organisations/[id].vue';
 const { t } = useI18n();
@@ -327,20 +310,29 @@ const fetchTags = async () => {
 
 // COUNTS (summary + delete check)
 const salesRepCount = ref<number | null>(null);
-const reachCount = ref<number | null>(null);
+// The first companies' names, for the hover: the organisation can reach thousands.
+const REACH_NAMES = 20;
+const reach = ref<{ names: string[]; total: number } | null>(null);
 const internalCount = ref<number | null>(null);
 // Delete waits for these so it opens the right dialog first time.
 const countsLoaded = ref(false);
 const fetchCounts = async () => {
   const api = customerApi.salesOrganization;
-  const [reps, reach, internal] = await Promise.allSettled([
+  const [reps, reached, internal] = await Promise.allSettled([
     api.id(entityId.value).salesRepCount(),
-    api.id(entityId.value).accounts({ pageSize: 1 }),
+    api.id(entityId.value).accounts({ pageSize: REACH_NAMES }),
     api.query({ types: ['internal'], pageSize: 1 }),
   ]);
   salesRepCount.value = reps.status === 'fulfilled' ? reps.value : null;
-  reachCount.value =
-    reach.status === 'fulfilled' ? reach.value.totalCount : null;
+  reach.value =
+    reached.status === 'fulfilled'
+      ? {
+          names: toItems<SalesOrganizationAccount>(reached.value).map(
+            (company) => company.name || company._id,
+          ),
+          total: reached.value.totalCount,
+        }
+      : null;
   internalCount.value =
     internal.status === 'fulfilled' ? internal.value.totalCount : null;
   countsLoaded.value = true;
@@ -528,33 +520,34 @@ const salesRepName = (entry: SalesRepEntry) =>
 // The organisation's districts first, then the rep's own (as edited, not yet
 // saved): a rep can act for every company in both.
 const salesRepRows = computed<SalesRepRow[]>(() => {
-  const organizationIds = (organization.value?.districts ?? []).map(
-    (district) => district._id,
-  );
-  const districtName = (id: string) => districtNames.value.get(id) ?? id;
-  return salesReps.visibleEntries.value.map((entry) => ({
-    key: entry.key,
-    name: salesRepName(entry),
-    email: salesRepEmail(entry.draft, studioUsers.users.value),
-    districts: [
-      ...organizationIds.map((districtId) => ({
-        districtId,
-        name: districtName(districtId),
-        fromOrganization: true,
-      })),
-      ...entry.draft.districtIds
-        .filter((districtId) => !organizationIds.includes(districtId))
-        .map((districtId) => ({
-          districtId,
-          name: districtName(districtId),
-          fromOrganization: false,
-        })),
-    ],
-    active: entry.draft.active,
-    draft: !entry.saved,
-    studio: !!entry.draft.apiUsername,
-    storefront: entry.draft.storefront,
-  }));
+  const organizationIds = salesGrantIds(organization.value?.districts);
+  return salesReps.visibleEntries.value.map((entry) => {
+    const { draft, saved, key } = entry;
+    const districtIds = [
+      ...new Set([...organizationIds, ...draft.districtIds]),
+    ];
+    const worksIn = [
+      ...(draft.apiUsername ? [t('sales_organisations.rep_studio')] : []),
+      ...(draft.storefront ? [t('sales_organisations.rep_storefront')] : []),
+    ];
+    return {
+      key,
+      urlId: saved?._id ?? key,
+      name: salesRepName(entry),
+      email: salesRepEmail(draft, studioUsers.users.value) || '–',
+      districts: createTooltip({
+        items: districtIds,
+        entityKey: 'district',
+        formatter: (id) => districtNames.value.get(id) ?? id,
+        t,
+      }),
+      districtCount: districtIds.length,
+      worksIn: worksIn.length ? worksIn : '–',
+      status: saved ? draft.active : 'draft',
+      draft: !saved,
+      storefront: draft.storefront,
+    };
+  });
 });
 
 // The Studio users' emails fill in when they arrive; the table doesn't wait.
@@ -562,186 +555,67 @@ watch(currentTab, (tab) => {
   if (tab === salesRepsTab) studioUsers.loadUsers();
 });
 
-const { getBasicHeaderStyle, getBasicCellStyle } = useColumns<SalesRepRow>();
-const salesRepHeader =
-  (title: string) =>
-  ({ table }: { table: Table<SalesRepRow> }) =>
-    h('div', { class: cn(getBasicHeaderStyle(table), 'px-3 sm:px-3') }, title);
-const fixedSalesRepColumnSize = (size: number) => ({
-  size,
-  minSize: size,
-  maxSize: size,
-});
-const withTooltip = (trigger: VNode, content: string) =>
-  h(TooltipProvider, { delayDuration: 100 }, () =>
-    h(Tooltip, null, () => [
-      h(TooltipTrigger, { asChild: true }, () => trigger),
-      h(TooltipContent, null, () => content),
-    ]),
-  );
+const { getColumns, addActionsColumn } = useColumns<SalesRepRow>();
 
-const noValue = () => h('span', { class: 'text-muted-foreground' }, '–');
-
-const salesRepColumns = computed<ColumnDef<SalesRepRow>[]>(() => [
-  {
-    id: 'name',
-    ...fixedSalesRepColumnSize(0),
-    header: salesRepHeader(t('name')),
-    cell: ({ table, row }) =>
-      h(
-        'div',
-        { class: getBasicCellStyle(table) },
-        h(
-          'button',
-          {
-            type: 'button',
-            class:
-              'max-w-full min-w-0 truncate text-left font-medium hover:underline',
-            onClick: () => openSalesRep(row.original.key),
-          },
-          row.original.name,
-        ),
-      ),
-  },
-  {
-    id: 'email',
-    ...fixedSalesRepColumnSize(220),
-    header: salesRepHeader(t('email')),
-    cell: ({ table, row }) =>
-      h(
-        'div',
-        { class: getBasicCellStyle(table) },
-        row.original.email
-          ? h('span', { class: 'truncate' }, row.original.email)
-          : noValue(),
-      ),
-  },
-  {
-    id: 'districts',
-    ...fixedSalesRepColumnSize(200),
-    header: salesRepHeader(t('district', 2)),
-    cell: ({ table, row }) =>
-      h(
-        'div',
-        {
-          // Wraps, so a rep's own districts aren't cut off behind the organisation's.
-          class: cn(
-            getBasicCellStyle(table),
-            'h-auto min-h-8 flex-wrap gap-1 overflow-visible py-1.5 whitespace-normal sm:h-auto sm:min-h-10',
-          ),
+const salesRepColumns = computed<ColumnDef<SalesRepRow>[]>(() => {
+  // Built from a fixed row, so the columns don't wait for the reps.
+  const cols = getColumns(
+    [
+      {
+        key: '',
+        urlId: '',
+        name: '',
+        email: '',
+        districts: { displayValue: '', contentValue: '' },
+        districtCount: 0,
+        worksIn: [],
+        status: true,
+        draft: false,
+        storefront: false,
+      },
+    ],
+    {
+      includeColumns: ['name', 'email', 'districts', 'worksIn', 'status'],
+      columnTypes: {
+        name: 'link',
+        districts: 'tooltip',
+        worksIn: 'tags',
+        status: 'status',
+      },
+      linkColumns: {
+        name: {
+          url: `${entityEditUrl(entityKey, entityId.value)}?tab=${salesRepsTab}&rep={id}`,
+          idField: 'urlId',
         },
-        row.original.districts.length
-          ? row.original.districts.map((district) => {
-              const tag = h(
-                Tag,
-                {
-                  key: district.districtId,
-                  size: 'sm',
-                  // Focusable only where it has a tooltip.
-                  ...(district.fromOrganization && { tabindex: 0 }),
-                },
-                () => [
-                  district.fromOrganization &&
-                    h(LucideBuilding2, {
-                      class: 'text-muted-foreground size-3',
-                    }),
-                  district.name,
-                ],
-              );
-              return district.fromOrganization
-                ? withTooltip(
-                    tag,
-                    t('sales_organisations.district_from_organisation'),
-                  )
-                : tag;
-            })
-          : noValue(),
-      ),
-  },
-  {
-    id: 'worksIn',
-    ...fixedSalesRepColumnSize(160),
-    header: salesRepHeader(t('sales_organisations.rep_works_in')),
-    cell: ({ table, row }) => {
-      const places = [
-        row.original.studio && t('sales_organisations.rep_studio'),
-        row.original.storefront && t('sales_organisations.rep_storefront'),
-      ].filter((place) => place !== false);
-      return h(
-        'div',
-        { class: cn(getBasicCellStyle(table), 'gap-1') },
-        places.length
-          ? places.map((label) => h(Tag, { key: label, size: 'sm', label }))
-          : noValue(),
-      );
+      },
+      columnTitles: {
+        name: t('name'),
+        email: t('email'),
+        districts: t('district', 2),
+        worksIn: t('sales_organisations.rep_works_in'),
+        status: t('status'),
+      },
     },
-  },
-  {
-    id: 'status',
-    ...fixedSalesRepColumnSize(110),
-    header: salesRepHeader(t('status')),
-    cell: ({ table, row }) =>
-      h(
-        'div',
-        { class: getBasicCellStyle(table) },
-        row.original.draft
-          ? withTooltip(
-              h(
-                'span',
-                { tabindex: 0, class: 'inline-flex' },
-                h(StatusBadge, { status: 'draft', label: t('draft') }),
-              ),
-              t('sales_organisations.rep_draft_tooltip'),
-            )
-          : h(StatusBadge, { status: row.original.active }),
-      ),
-  },
-  {
-    id: 'actions',
-    ...fixedSalesRepColumnSize(49),
-    enableHiding: false,
-    enableSorting: false,
-    header: ({ table }) => h('div', { class: getBasicHeaderStyle(table) }),
-    cell: ({ table, row }) =>
-      h(
-        'div',
-        { class: cn(getBasicCellStyle(table), 'justify-center px-2.5') },
-        h(DropdownMenu, null, () => [
-          h(DropdownMenuTrigger, { asChild: true }, () =>
-            h(
-              Button,
-              {
-                class: 'size-6 p-1 sm:size-7',
-                size: 'xs',
-                variant: 'outline',
-                'aria-label': t('actions'),
-              },
-              () => h(LucideMoreHorizontal, { class: 'size-3.5' }),
-            ),
-          ),
-          h(DropdownMenuContent, { align: 'end' }, () => [
-            h(
-              DropdownMenuItem,
-              { onClick: () => openSalesRep(row.original.key) },
-              () => [
-                h(LucideSquarePen, { class: 'mr-2 size-4' }),
-                h('span', t('edit')),
-              ],
-            ),
-            h(DropdownMenuSeparator),
-            h(
-              DropdownMenuItem,
-              { onClick: () => removeSalesRep(row.original) },
-              () => [
-                h(LucideTrash, { class: 'mr-2 size-4' }),
-                h('span', t('remove_entity', { entityKey: 'sales_rep' })),
-              ],
-            ),
-          ]),
-        ]),
-      ),
-  },
-]);
+  );
+  // TanStack's own pick goes by the rows after the tenth: with fewer, "anna"
+  // sorts after "Zara". It can't handle mixed values ("–" among arrays) either.
+  for (const col of cols) {
+    col.sortingFn =
+      col.id === 'districts'
+        ? (a, b) => a.original.districtCount - b.original.districtCount
+        : (a, b, id) =>
+            String(a.getValue(id)).localeCompare(String(b.getValue(id)));
+  }
+  return addActionsColumn(
+    cols,
+    {
+      onEdit: (row: SalesRepRow) => openSalesRep(row.key),
+      onRemove: (row: SalesRepRow) => removeSalesRep(row),
+    },
+    'actions',
+    ['edit', 'remove'],
+  );
+});
 
 const salesRepsDescription = computed(() =>
   organization.value?.type === 'internal'
@@ -938,6 +812,27 @@ const salesRepItem = (): DataItem => {
   };
 };
 
+const reachItem = ({
+  names,
+  total,
+}: {
+  names: string[];
+  total: number;
+}): DataItem => {
+  const label = t('sales_organisations.reaches');
+  if (!total) return { label, value: t('none') };
+  return {
+    label,
+    value: names,
+    count: total,
+    displayValue: namesWithRest(names, total, (count) =>
+      t('more_count', { count }),
+    ),
+    displayType: DataItemDisplayType.Array,
+    entityKey: 'company',
+  };
+};
+
 const summary = computed<DataItem[]>(() => {
   const data = entityData.value;
   const list: DataItem[] = [];
@@ -973,12 +868,6 @@ const summary = computed<DataItem[]>(() => {
   }
 
   if (!createMode.value) {
-    if (isDefault.value) {
-      list.push({
-        label: t('sales_organisations.default_team'),
-        value: t('yes'),
-      });
-    }
     list.push(
       salesRepItem(),
       grantItem(
@@ -994,16 +883,7 @@ const summary = computed<DataItem[]>(() => {
         'company',
       ),
     );
-    if (reachCount.value !== null) {
-      list.push({
-        label: t('sales_organisations.reaches'),
-        value: t(
-          'nr_of_entity',
-          { entityKey: 'company', count: reachCount.value },
-          reachCount.value,
-        ),
-      });
-    }
+    if (reach.value) list.push(reachItem(reach.value));
   }
 
   if (isExternal.value) {
@@ -1362,6 +1242,7 @@ if (!createMode.value) {
                 :on-retry="salesReps.load"
                 :empty-icon="LucideUserRound"
                 :empty-description="salesRepsEmptyDescription"
+                :init-sorting-state="[{ id: 'name', desc: false }]"
                 :pinned-state="null"
               >
                 <template #empty-actions>

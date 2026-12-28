@@ -280,6 +280,14 @@ export function salesRepDraftIssues(
   return issues;
 }
 
+const grantHolder = (
+  organization: boolean,
+  salesRep: boolean,
+): SalesCoverageGrantedTo | undefined => {
+  if (organization) return salesRep ? 'both' : 'organization';
+  return salesRep ? 'salesRep' : undefined;
+};
+
 /** A district on the rep's Districts card. */
 export interface SalesRepDistrictRow extends Pick<EntityBase, '_id'> {
   name: string;
@@ -288,6 +296,8 @@ export interface SalesRepDistrictRow extends Pick<EntityBase, '_id'> {
   /** The organisation holds it: checked here, changed on its Companies tab. */
   fromOrganization: boolean;
   checked: boolean;
+  /** Who holds it: the organisation, the rep (its draft counts) or both. */
+  grantedTo?: SalesCoverageGrantedTo;
   /** A read-only rep grant: checked, and only its source system changes it. */
   locked: boolean;
   /** The system a locked grant comes from. */
@@ -307,24 +317,30 @@ export function salesRepDistrictRows(
   const fromOrganization = new Set(grantIds(organizationGrants));
   const readOnly = readOnlyGrants(savedGrants);
   const own = new Set(draftIds);
-  return districts.map((district) => ({
-    _id: district._id,
-    name: district.name,
-    accountCount: district.accountCount,
-    fromOrganization: fromOrganization.has(district._id),
-    checked:
-      fromOrganization.has(district._id) ||
-      own.has(district._id) ||
-      readOnly.has(district._id),
-    locked: readOnly.has(district._id),
-    source: readOnly.get(district._id) ?? '',
-  }));
+  return districts.map((district) => {
+    const grantedTo = grantHolder(
+      fromOrganization.has(district._id),
+      own.has(district._id) || readOnly.has(district._id),
+    );
+    return {
+      _id: district._id,
+      name: district.name,
+      accountCount: district.accountCount,
+      fromOrganization: fromOrganization.has(district._id),
+      checked: !!grantedTo,
+      grantedTo,
+      locked: readOnly.has(district._id),
+      source: readOnly.get(district._id) ?? '',
+    };
+  });
 }
 
 /** A company on the rep's Companies card. */
 export interface SalesRepCompanyRow extends Pick<EntityBase, '_id'> {
   /** The organisation holds it: no remove here. */
   fromOrganization: boolean;
+  /** Who holds it: the organisation, the rep (its draft counts) or both. */
+  grantedTo?: SalesCoverageGrantedTo;
   /** A read-only rep grant: no remove, only its source system changes it. */
   locked: boolean;
   /** The system a locked grant comes from. */
@@ -343,19 +359,14 @@ export function salesRepCompanyRows(
   const organizationIds = [...new Set(grantIds(organizationGrants))];
   const fromOrganization = new Set(organizationIds);
   const readOnly = readOnlyGrants(savedGrants);
-  const ownIds = salesRepGrantList(savedGrants, draftIds).filter(
-    (id) => !fromOrganization.has(id),
-  );
-  const row = (id: string, fromOrg: boolean): SalesRepCompanyRow => ({
+  const ownIds = new Set(salesRepGrantList(savedGrants, draftIds));
+  return [...new Set([...organizationIds, ...ownIds])].map((id) => ({
     _id: id,
-    fromOrganization: fromOrg,
+    fromOrganization: fromOrganization.has(id),
+    grantedTo: grantHolder(fromOrganization.has(id), ownIds.has(id)),
     locked: readOnly.has(id),
     source: readOnly.get(id) ?? '',
-  });
-  return [
-    ...organizationIds.map((id) => row(id, true)),
-    ...ownIds.map((id) => row(id, false)),
-  ];
+  }));
 }
 
 /**
@@ -597,4 +608,14 @@ const grantedToLabelKeys = new Map(Object.entries(GRANTED_TO_LABEL_KEYS));
 /** The i18n key for who holds the grant; none for a value the API adds later. */
 export function salesGrantedToLabelKey(grantedTo: string): string | undefined {
   return grantedToLabelKeys.get(grantedTo);
+}
+
+/** Who holds the grant, "–" for nobody; a value the API adds later shows raw. */
+export function salesGrantedToLabel(
+  grantedTo: string | undefined,
+  t: (key: string) => string,
+): string {
+  if (!grantedTo) return '–';
+  const key = salesGrantedToLabelKey(grantedTo);
+  return key ? t(key) : grantedTo;
 }

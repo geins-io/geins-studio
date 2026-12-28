@@ -236,7 +236,8 @@ Components in `app/components/` are classified as **domain** or **infrastructure
 - **Column type inference**: `useColumns.getColumns()` infers from field names (date → formatter, price → currency, image → thumbnail, `active`/`status` → status badge, plus `channels` and `tags`). Override via `columnTypes`; the product cell always needs `'product'` there.
 - **Editable columns**: Use `columnTypes` with `'editable-number'`, `'editable-string'`, `'editable-currency'`, `'editable-percentage'`.
 - **Custom columns**: Use `useColumns` (`getColumns` + `orderAndFilterColumns` + `extendColumns`), not manual column defs. Use `excludeColumns` + `extendColumns` for custom cell rendering. List pages that spread API objects into rows set `defaultColumns` so fields the API ships before Studio builds them start hidden.
-- **`TableCellActions`**: Default `availableActions`: `['edit', 'copy', 'delete']`. `disabledActions` accepts static array or per-row callback.
+- **Locked rows**: `columnLocks` puts a lock with a reason after the name (`default` and `link`); `addActionsColumn`'s `disabled` / `ariaLabel` take a function of the row; `TableView`'s `canSelectRow` locks the checkbox, and the footer's row count leaves the row out.
+- **`TableCellActions`**: Default `availableActions`: `['edit', 'copy', 'delete']`; `'remove'` is opt-in. `disabledActions` accepts static array or per-row callback.
 - **useSkeleton**: Use `:loading="loading && rows.length === 0"` to avoid duplicate key warnings when re-fetching.
 
 ---

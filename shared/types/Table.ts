@@ -1,10 +1,18 @@
 import type { StringKeyOf } from './Global';
 import type { EntityKeyWithRoute } from '../utils/entities';
 import '@tanstack/vue-table';
-import type { RowData } from '@tanstack/vue-table';
+import type { Row, RowData } from '@tanstack/vue-table';
 import type { Component } from 'vue';
 
-export type TableRowAction = 'edit' | 'copy' | 'delete';
+export type TableRowAction = 'edit' | 'copy' | 'delete' | 'remove';
+
+/** Props and listeners for `addActionsColumn`, passed to each row's cell. */
+export interface ActionsColumnProps<T> {
+  disabled?: boolean | ((row: Row<T>) => boolean);
+  /** The button's accessible name, for the `delete` type. */
+  ariaLabel?: string | ((row: Row<T>) => string);
+  [prop: string]: unknown;
+}
 
 export const enum TableMode {
   Simple = 'simple',
@@ -100,6 +108,12 @@ export interface ColumnOptions<T> {
   columnCellProps?: Partial<Record<StringKeyOf<T>, Record<string, unknown>>>;
   linkColumns?: Partial<Record<StringKeyOf<T>, LinkColumnConfig<T>>>;
   iconColumns?: Partial<Record<StringKeyOf<T>, IconColumnConfig<T>>>;
+  /**
+   * A lock after the value on rows that can't be changed here. Return its
+   * hover text, or `undefined` for a row that isn't locked. For `default`
+   * (text) and `link` columns.
+   */
+  columnLocks?: Partial<Record<StringKeyOf<T>, (row: T) => string | undefined>>;
   /** Fixed widths in px (`size`, `minSize` and `maxSize`); overrides the type's size. */
   columnSizes?: Partial<Record<StringKeyOf<T>, number>>;
   maxTextLength?: number;

@@ -97,6 +97,8 @@ export interface DataItem {
   displayValue?: string;
   displayType?: DataItemDisplayType;
   entityKey?: string;
+  /** The number a `DataItemDisplayType.Array` row shows, when `value` holds only the first ones. */
+  count?: number;
   href?: string;
   target?: string;
   /** The badge's tone, for `DataItemDisplayType.Badge`. Defaults to neutral. */

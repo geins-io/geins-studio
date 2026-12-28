@@ -312,9 +312,11 @@ A locked row is one the user can see but not change, e.g. a grant that comes fro
 - The header checkbox ignores it: it ticks when every free row on the page is selected, and select all or clear changes only the free rows.
 - Nothing in the table changes its selection, `clearSelection()` included (`keepLockedSelection`, `shared/utils/table-selection.ts`). Only `selectedIds` does.
 - `selection` still emits it while it's selected, so map the emit back onto the parent's own list rather than replacing it: `applyPickedIds(current, pickableIds, pickedIds)` (same file) changes only the pickable ids and keeps the list's order.
-- Keep `data` independent of the selection: a new `data` array sends a client-mode table back to page 1, so build the ticks into `selectedIds` instead.
+- Keep `data` independent of the selection, or every row on one page (`pageSize`): a new `data` array sends a client-mode table back to page 1. The ticks belong in `selectedIds`.
 - The header checkbox is disabled when the page has no free row.
-- Server mode: the lock covers loaded rows only.
+- The footer's "X of Y selected" leaves it out of both numbers.
+- Server mode: the lock covers loaded rows only, and the footer counts every row.
+- Say why it's locked with [`columnLocks`](/composables/useColumns#columnlocks) (`useColumns`): a lock after the name, with the reason on hover. A remove button on a locked row is turned off with a per-row `disabled` in [`addActionsColumn`](/composables/useColumns#addactionscolumn).
 
 ```vue
 <TableView

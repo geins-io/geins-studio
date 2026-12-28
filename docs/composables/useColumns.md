@@ -223,6 +223,23 @@ linkColumns: {
 }
 ```
 
+The id is read from the row itself, so `idField` doesn't have to be a column in the table.
+
+### `columnLocks`
+
+Puts a lock after the value on rows that can't be changed here, with the reason on hover. Return the hover text for a locked row and `undefined` for any other. It works on text in a `default` column and on `link`; other types ignore it. It's only the mark: pair it with `TableView`'s [`canSelectRow`](/components/table/TableView#locked-rows) or a per-row `disabled` in [`addActionsColumn`](#addactionscolumn).
+
+**Example**
+
+```ts
+columnLocks: {
+  name: (row) =>
+    row.readOnly
+      ? t('districts.read_only_tooltip', { source: row.source }) // "Maintained in Visma"
+      : undefined,
+},
+```
+
 ### `iconColumns`
 
 Set up a column of type `icon`. Give one `icon` for every row, or `resolveIcon` to pick the icon and an optional class per row. Add `entityKey` (or a raw `url`) with `idField` to make the icon a link. Without an `iconColumns` entry the cell is empty.
@@ -317,22 +334,39 @@ Build every table's columns with `getColumns`, and add or override only the colu
 ```ts
 addActionsColumn(
   columns: ColumnDef<T>[],
-  props: Record<string, Function>,
+  props: ActionsColumnProps<T>,
   type: 'actions' | 'delete' | 'edit' = 'actions',
-  availableActions?: TableRowActions[]
+  availableActions?: TableRowAction[]
 ): ColumnDef<T>[]
 
-type TableRowActions = 'edit' | 'copy' | 'delete';
+type TableRowAction = 'edit' | 'copy' | 'delete' | 'remove';
 ```
 
 Adds an actions column for row-specific operations.
 
 - **Parameters**:
   - `columns`: Existing column definitions
-  - `props`: Props to pass to action components
+  - `props`: Props and listeners for the action component. `disabled` and `ariaLabel` can be functions of the TanStack `row`, for a value per row; anything else is the same on every row
   - `type`: Type of actions column (default: 'actions')
   - `availableActions`: Available actions for the row
 - **Returns**: Updated columns with actions column added to the end
+
+**Example**
+
+```ts
+// A remove button per row, off on locked rows
+addActionsColumn(
+  columns,
+  {
+    disabled: ({ original }) => original.locked,
+    ariaLabel: ({ original }) => `${t('remove')} ${original.name}`,
+    onDelete: (row) => remove(row._id),
+  },
+  'delete',
+);
+```
+
+`disabled` and `ariaLabel` are for the `delete` type. The row menu (`actions`) turns off single entries with [`disabledActions`](/components/table/cell/TableCellActions#disabledactions).
 
 ### `addExpandingColumn`
 
@@ -408,7 +442,7 @@ When no specific `columnTypes` are provided, the system automatically infers typ
 | `date`                | Formats to date using current locale                                                                           |
 | `image`               | Displays images as small thumbnails with alt text                                                              |
 | `link`                | Creates clickable links — internal via NuxtLink or external (`<a>` with icon) via `useValueAsUrl` / `external` |
-| `channels`            | Displays channel IDs as badge components with channel names using `TableCellChannels`                          |
+| `channels`            | Shows the channels' names, separated by commas, using `TableCellChannels`                                      |
 | `tags`                | Displays string arrays as tag badge components using `TableCellTags`                                           |
 | `status`              | Shows status indicators for string or boolean values using `TableCellStatus`                                   |
 | `tooltip`             | Text with hover tooltip functionality using `TableCellTooltip`                                                 |
@@ -539,6 +573,7 @@ interface ColumnOptions<T> {
   columnCellProps?: Partial<Record<StringKeyOf<T>, Record<string, unknown>>>;
   linkColumns?: Partial<Record<StringKeyOf<T>, LinkColumnConfig<T>>>;
   iconColumns?: Partial<Record<StringKeyOf<T>, IconColumnConfig<T>>>;
+  columnLocks?: Partial<Record<StringKeyOf<T>, (row: T) => string | undefined>>;
   columnSizes?: Partial<Record<StringKeyOf<T>, number>>;
 }
 
@@ -565,6 +600,14 @@ interface IconColumnConfig<T> {
   /** Raw URL template (`/path/{id}`) or static URL, for non-registry links */
   url?: string;
   idField?: StringKeyOf<T>;
+}
+
+/** Props and listeners for `addActionsColumn`, passed to each row's cell */
+interface ActionsColumnProps<T> {
+  disabled?: boolean | ((row: Row<T>) => boolean);
+  /** The button's accessible name, for the `delete` type */
+  ariaLabel?: string | ((row: Row<T>) => string);
+  [prop: string]: unknown;
 }
 
 type StringKeyOf<T> = Extract<keyof T, string>;
@@ -612,7 +655,7 @@ interface UseColumnsReturnType<T> {
   ) => ColumnDef<T>[];
   addActionsColumn: (
     columns: ColumnDef<T>[],
-    props: object,
+    props: ActionsColumnProps<T>,
     type?: 'actions' | 'delete' | 'edit',
     availableActions?: TableRowAction[],
   ) => ColumnDef<T>[];
@@ -627,5 +670,5 @@ interface UseColumnsReturnType<T> {
   ) => ColumnDef<T>[];
 }
 
-type TableRowAction = 'edit' | 'copy' | 'delete';
+type TableRowAction = 'edit' | 'copy' | 'delete' | 'remove';
 ```

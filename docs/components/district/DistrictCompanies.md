@@ -7,7 +7,7 @@
 - [`CompanyQuickAdd`](/components/company/CompanyQuickAdd.md) over every company — the shared company picker: each result shows its customer number and current district (or "No district"), marks a company that is a sales organisation with that organisation's name, and finds a company by name or customer number
 - A [`TableView`](/components/table/TableView.md) of the picked companies, newest pick first: company (a link to its page), customer number, status and × to remove, with a search on name and customer number. All on one page, so removing one keeps your place
 - A company is in at most one district, so a warning names the companies that saving moves here from another district, and another names the ones left with no district
-- A read-only placement (maintained in e.g. Monitor) has a lock that names the source, and its × is disabled; a read-only district hides the quick add and disables every ×
+- A read-only placement (maintained in e.g. Monitor) has a lock that names the source ([`columnLocks`](/composables/useColumns.md#columnlocks)), and its × is disabled; a read-only district hides the quick add and disables every ×
 - "Open in companies" links to the companies list filtered on the district (`?district={id}`)
 - Loading, error with Retry, and empty states — in the table for the placed companies and, separately, in the quick add's place for its companies
 

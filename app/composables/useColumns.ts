@@ -1,4 +1,4 @@
-import { h } from 'vue';
+import { h, type VNode } from 'vue';
 import { TableMode } from '#shared/types';
 import { entityEditUrl } from '#shared/utils/entities';
 import { formatFileSize } from '#shared/utils/file';
@@ -23,8 +23,10 @@ import {
   TableCellFlag,
   TableCellSwitch,
   Button,
+  ContentTextTooltip,
   LucideChevronRight,
   LucideExternalLink,
+  LucideLock,
 } from '#components';
 
 interface UseColumnsReturnType<T> {
@@ -40,7 +42,7 @@ interface UseColumnsReturnType<T> {
   ) => ColumnDef<T>[];
   addActionsColumn: (
     columns: ColumnDef<T>[],
-    props: object,
+    props: ActionsColumnProps<T>,
     type?: 'actions' | 'delete' | 'edit',
     availableActions?: TableRowAction[],
   ) => ColumnDef<T>[];
@@ -137,6 +139,27 @@ export const useColumns = <T>(): UseColumnsReturnType<T> => {
       typeof value === 'object' && value !== null && !(value instanceof Date)
     );
   };
+
+  // From the row itself, so the id needs no column of its own.
+  const linkId = (row: Row<T>, idField: string): string =>
+    String(
+      (row.original as Record<string, unknown>)[idField] ??
+        row.getValue(idField),
+    );
+
+  const lockIcon = (reason: string) =>
+    h(
+      ContentTextTooltip,
+      { triggerClass: 'flex' },
+      {
+        default: () =>
+          h(LucideLock, {
+            class: 'text-muted-foreground size-3.5 shrink-0',
+            'aria-label': reason,
+          }),
+        tooltip: () => reason,
+      },
+    );
 
   const getPageCheckState = (table: Table<T>): boolean | 'indeterminate' => {
     if (table.getIsAllPageRowsSelected()) return true;
@@ -396,6 +419,42 @@ export const useColumns = <T>(): UseColumnsReturnType<T> => {
         };
       };
 
+      const lockReasonOf = (row: Row<T>) =>
+        options.columnLocks?.[key]?.(row.original);
+      const withLock = (table: Table<T>, content: VNode, reason: string) =>
+        h('div', { class: cn(getBasicCellStyle(table), 'gap-2') }, [
+          content,
+          lockIcon(reason),
+        ]);
+      const textCell = (
+        table: Table<T>,
+        row: Row<T>,
+        content: string | VNode,
+      ) => {
+        const reason = lockReasonOf(row);
+        return reason
+          ? withLock(table, h('span', { class: 'truncate' }, content), reason)
+          : h('div', { class: getBasicCellStyle(table) }, content);
+      };
+      const longTextCell = (
+        table: Table<T>,
+        row: Row<T>,
+        longTextProps: { text: string; maxTextLength: number },
+        content?: VNode,
+      ) => {
+        const reason = lockReasonOf(row);
+        const cell = h(
+          TableCellLongText,
+          {
+            className: reason ? 'truncate' : getBasicCellStyle(table),
+            ...(reason && { class: 'min-w-0' }),
+            ...longTextProps,
+          },
+          content && { default: () => content },
+        );
+        return reason ? withLock(table, cell, reason) : cell;
+      };
+
       switch (columnType) {
         case 'product':
           cellRenderer = ({ table, row }: { table: Table<T>; row: Row<T> }) => {
@@ -489,11 +548,7 @@ export const useColumns = <T>(): UseColumnsReturnType<T> => {
               (iconConfig.entityKey || iconConfig.url) &&
               iconConfig.idField
             ) {
-              const original = row.original as Record<string, unknown>;
-              const idValue = String(
-                original[iconConfig.idField] ??
-                  row.getValue(iconConfig.idField),
-              );
+              const idValue = linkId(row, iconConfig.idField);
               const fullUrl = iconConfig.entityKey
                 ? entityEditUrl(iconConfig.entityKey, idValue)
                 : iconConfig.url!.replace('{id}', idValue);
@@ -531,13 +586,13 @@ export const useColumns = <T>(): UseColumnsReturnType<T> => {
                 fullUrl = text || undefined;
               } else if (linkConfig.entityKey && linkConfig.idField) {
                 // Registry-keyed link to the entity's [id] page
-                const idValue = String(row.getValue(linkConfig.idField));
+                const idValue = linkId(row, linkConfig.idField);
                 if (idValue) {
                   fullUrl = entityEditUrl(linkConfig.entityKey, idValue);
                 }
               } else if (linkConfig.idField && linkConfig.url) {
                 // Internal link with ID replacement
-                const idValue = String(row.getValue(linkConfig.idField));
+                const idValue = linkId(row, linkConfig.idField);
                 if (idValue) {
                   fullUrl = linkConfig.url.replace('{id}', idValue);
                 }
@@ -549,7 +604,7 @@ export const useColumns = <T>(): UseColumnsReturnType<T> => {
 
             if (!fullUrl || text === '–' || text === '-') {
               // Fallback to plain text if no URL resolved or value is a placeholder
-              return h('div', { class: getBasicCellStyle(table) }, text);
+              return textCell(table, row, text);
             }
 
             // Per-column max length override, fall back to the shared one
@@ -590,17 +645,14 @@ export const useColumns = <T>(): UseColumnsReturnType<T> => {
                 );
 
             if (text.length > effectiveMaxLength) {
-              return h(
-                TableCellLongText,
-                {
-                  text,
-                  className: getBasicCellStyle(table),
-                  maxTextLength: effectiveMaxLength,
-                },
-                { default: () => link },
+              return longTextCell(
+                table,
+                row,
+                { text, maxTextLength: effectiveMaxLength },
+                link,
               );
             }
-            return h('div', { class: getBasicCellStyle(table) }, link);
+            return textCell(table, row, link);
           };
           break;
 
@@ -850,15 +902,13 @@ export const useColumns = <T>(): UseColumnsReturnType<T> => {
             }
 
             if (text.length > maxTextLength) {
-              return h(TableCellLongText, {
+              return longTextCell(table, row, {
                 text,
-                className: getBasicCellStyle(table),
                 maxTextLength,
                 ...cellProps,
-                default: () => text,
               });
             }
-            return h('div', { class: getBasicCellStyle(table) }, text);
+            return textCell(table, row, text);
           };
       }
 
@@ -923,7 +973,7 @@ export const useColumns = <T>(): UseColumnsReturnType<T> => {
 
   const addActionsColumn = (
     columns: ColumnDef<T>[],
-    props: object,
+    props: ActionsColumnProps<T>,
     type: 'actions' | 'delete' | 'edit' = 'actions',
     availableActions?: TableRowAction[],
   ): ColumnDef<T>[] => {
@@ -940,6 +990,7 @@ export const useColumns = <T>(): UseColumnsReturnType<T> => {
         }),
       cell: ({ table, row }) => {
         const rowData = row.original;
+        const { disabled, ariaLabel } = props;
         return h(
           'div',
           {
@@ -950,6 +1001,10 @@ export const useColumns = <T>(): UseColumnsReturnType<T> => {
           },
           h(getActionsComponent(type), {
             ...props,
+            ...(typeof disabled === 'function' && { disabled: disabled(row) }),
+            ...(typeof ariaLabel === 'function' && {
+              ariaLabel: ariaLabel(row),
+            }),
             rowData,
             availableActions,
           }),

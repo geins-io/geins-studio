@@ -5,16 +5,10 @@ import { formatSalesSource } from '#shared/utils/sales-district';
 import type { UseSalesRepGrantOptionsReturnType } from '@/composables/customers/useSalesRepGrantOptions';
 import type { SalesRepCompanyRow } from '@/utils/sales-rep';
 import type { ColumnDef } from '@tanstack/vue-table';
-import {
-  Badge,
-  ContentTextTooltip,
-  LucideLock,
-  TableCellDelete,
-} from '#components';
 
 /**
  * The rep's own companies: a quick add, then a table of the organisation's
- * companies ("From organisation") and the rep's own. Remove is disabled on the
+ * companies and the rep's own, with who holds each. Remove is disabled on the
  * organisation's and on read-only grants. The picked ids are the rep's draft
  * (`v-model`), saved with the page.
  */
@@ -30,11 +24,14 @@ const props = defineProps<{
 
 const accountIds = defineModel<string[]>({ required: true });
 
-type CompanyRow = SalesRepCompanyRow & { name: string; district: string };
+type CompanyRow = Omit<SalesRepCompanyRow, 'grantedTo'> & {
+  name: string;
+  district: string;
+  grantedTo: string;
+};
 
 const { t } = useI18n();
-const { getColumns, addActionsColumn, getBasicCellStyle } =
-  useColumns<CompanyRow>();
+const { getColumns, addActionsColumn } = useColumns<CompanyRow>();
 const companyOptions = props.grantOptions.companies;
 const { options, loading, error } = companyOptions;
 props.grantOptions.ensureLoaded();
@@ -53,13 +50,14 @@ const rows = computed<CompanyRow[]>(() =>
     const company = companiesById.value.get(row._id);
     return {
       ...row,
-      // The id if the companies failed to load or it's gone from the register.
+      // The id if it's gone from the register.
       name: company?.name ?? row._id,
       district: company
         ? company.salesDistrictName ||
           company.salesDistrictId ||
           noDistrict.value
         : '',
+      grantedTo: salesGrantedToLabel(row.grantedTo, t),
     };
   }),
 );
@@ -99,105 +97,52 @@ const remove = (id: string) => {
 const maintainedIn = (source: string) =>
   t('districts.read_only_tooltip', { source: formatSalesSource(source) });
 
-const columns = computed<ColumnDef<CompanyRow>[]>(() => {
-  // Built from a fixed row, so the columns don't wait for the companies.
-  const cols = getColumns(
-    [
-      {
-        _id: '',
-        name: '',
-        district: '',
-        fromOrganization: false,
-        locked: false,
-        source: '',
-      },
-    ],
-    {
-      sortable: false,
-      includeColumns: ['name', 'district'],
-      columnTitles: { name: t('company'), district: t('district') },
-      columnSizes: { district: 200 },
-    },
-  );
-
-  const nameCol = cols.find((col) => col.id === 'name');
-  if (nameCol) {
-    nameCol.cell = ({ table, row }) =>
-      h('div', { class: cn(getBasicCellStyle(table), 'gap-2') }, [
-        h('span', { class: 'truncate' }, row.original.name),
-        row.original.fromOrganization
-          ? h(
-              Badge,
-              { variant: 'secondary', size: 'sm', class: 'shrink-0' },
-              () => t('sales_organisations.district_from_organisation'),
-            )
-          : null,
-        row.original.locked
-          ? h(
-              ContentTextTooltip,
-              { triggerClass: 'flex' },
-              {
-                default: () =>
-                  h(LucideLock, {
-                    class: 'text-muted-foreground size-3.5 shrink-0',
-                    'aria-label': maintainedIn(row.original.source),
-                  }),
-                tooltip: () => maintainedIn(row.original.source),
-              },
-            )
-          : null,
-      ]);
-  }
-
-  addActionsColumn(cols, {}, 'delete');
-  const actionsCol = cols.find((col) => col.id === 'actions');
-  if (actionsCol) {
-    // Its own cell: `addActionsColumn` gives every row the same props.
-    actionsCol.cell = ({ table, row }) =>
-      h(
-        'div',
+const columns = computed<ColumnDef<CompanyRow>[]>(() =>
+  addActionsColumn(
+    // Built from a fixed row, so the columns don't wait for the companies.
+    getColumns(
+      [
         {
-          class: cn(
-            getBasicCellStyle(table),
-            'justify-center px-2.5 sm:px-2.5',
-          ),
+          _id: '',
+          name: '',
+          district: '',
+          grantedTo: '',
+          fromOrganization: false,
+          locked: false,
+          source: '',
         },
-        h(TableCellDelete<CompanyRow>, {
-          rowData: row.original,
-          disabled: row.original.fromOrganization || row.original.locked,
-          ariaLabel: t('sales_organisations.rep_remove_company', {
-            name: row.original.name,
-          }),
-          onDelete: () => remove(row.original._id),
-        }),
-      );
-  }
-  return cols;
-});
+      ],
+      {
+        sortable: false,
+        includeColumns: ['name', 'district', 'grantedTo'],
+        columnTitles: {
+          name: t('company'),
+          district: t('district'),
+          grantedTo: t('sales_organisations.granted_to'),
+        },
+        columnSizes: { district: 180, grantedTo: 180 },
+        columnLocks: {
+          name: (row) => (row.locked ? maintainedIn(row.source) : undefined),
+        },
+      },
+    ),
+    {
+      disabled: ({ original }) => original.fromOrganization || original.locked,
+      ariaLabel: ({ original }) =>
+        t('sales_organisations.rep_remove_company', { name: original.name }),
+      onDelete: (row: CompanyRow) => remove(row._id),
+    },
+    'delete',
+  ),
+);
 </script>
 
 <template>
   <ContentEditCard :title="$t('company', 2)" :description="description">
     <div class="flex flex-col gap-4">
       <Skeleton v-if="loading" class="h-10 w-full rounded-lg" />
-      <div
-        v-else-if="error"
-        class="flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm"
-      >
-        <span class="text-muted-foreground">
-          {{ $t('feedback_error') }}. {{ $t('error_try_again') }}
-        </span>
-        <ButtonIcon
-          icon="retry"
-          variant="secondary"
-          size="sm"
-          @click="companyOptions.load()"
-        >
-          {{ $t('retry') }}
-        </ButtonIcon>
-      </div>
       <CompanyQuickAdd
-        v-else
+        v-else-if="!error"
         :companies="offered"
         :selection="accountIds"
         data-test="rep-company-quick-add"
@@ -205,14 +150,17 @@ const columns = computed<ColumnDef<CompanyRow>[]>(() => {
         @remove="remove"
       />
 
+      <!-- TableView shows its error only without rows. -->
       <TableView
-        v-if="rows.length"
+        v-if="error || rows.length"
         entity-key="company"
         :mode="TableMode.Simple"
         :columns="columns"
-        :data="rows"
+        :data="error ? [] : rows"
         :page-size="pageSize"
         :loading="loading"
+        :error="error"
+        :on-retry="() => companyOptions.load()"
       />
     </div>
   </ContentEditCard>

@@ -5,6 +5,7 @@ import {
   coveredCompanies,
   districtCompanyCounts,
   grantedCompanyCount,
+  namesWithRest,
   salesOrganizationAccessKey,
   salesOrganizationGrantSavePlan,
   salesOrganizationReachEmptyReason,
@@ -198,5 +199,20 @@ describe('salesOrganizationAccessKey', () => {
 
   it('has no label for a value it does not know', () => {
     expect(salesOrganizationAccessKey('other')).toBeUndefined();
+  });
+});
+
+describe('namesWithRest', () => {
+  const more = (count: number) => `+${count} more`;
+
+  it('ends the first 20 names with how many more there are', () => {
+    const names = Array.from({ length: 20 }, (_, i) => `Company ${i + 1}`);
+    const text = namesWithRest(names, 312, more);
+    expect(text.startsWith('Company 1, Company 2, ')).toBe(true);
+    expect(text.endsWith('Company 20, +292 more')).toBe(true);
+  });
+
+  it('is only the names when they are all there', () => {
+    expect(namesWithRest(['Acme', 'Nord'], 2, more)).toBe('Acme, Nord');
   });
 });
