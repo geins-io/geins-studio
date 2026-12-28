@@ -10,6 +10,7 @@ Full-featured entity selection widget that supports selecting products, SKUs, or
 - Optional exclusion panel (`allowExclusions`) for exclude-from-all scenarios
 - Fetches products internally or accepts externally-supplied `entities`
 - Configurable column order, product query params, and currency display
+- Products and SKUs only. To select something else in the same box and Browse panel, use [`SelectorSelection`](/components/selector/SelectorSelection#other-lists) with your own `lists`
 
 ## Usage
 

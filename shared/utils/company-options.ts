@@ -1,6 +1,5 @@
 import type {
   CustomerCompanyOption,
-  CustomerCompanyOptionsFilter,
   CustomerCompanySummary,
   EntityBaseWithName,
 } from '#shared/types';
@@ -30,20 +29,6 @@ export function matchesCompanySearch(
   if (!needle) return true;
   return [company.name, company.externalId].some((text) =>
     (text ?? '').toLowerCase().includes(needle),
-  );
-}
-
-/** The API filter applied to rows already loaded, so a picker can narrow without a reload. */
-export function filterCompanyOptions<
-  T extends Pick<
-    CustomerCompanySummary,
-    'name' | 'externalId' | 'salesDistrictId'
-  >,
->(options: T[], filter: CustomerCompanyOptionsFilter = {}): T[] {
-  return options.filter(
-    (option) =>
-      (!filter.inNoSalesDistrict || !option.salesDistrictId) &&
-      matchesCompanySearch(option, filter.search),
   );
 }
 

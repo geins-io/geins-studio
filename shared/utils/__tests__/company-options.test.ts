@@ -5,7 +5,6 @@ import {
   companyOptionMarking,
   companyOptionMeta,
   companyOptionsFrom,
-  filterCompanyOptions,
   matchesCompanySearch,
 } from '../company-options';
 
@@ -66,40 +65,6 @@ describe('matchesCompanySearch', () => {
   it('does not match on the district', () => {
     const placed = company('c2', { salesDistrictName: 'North' });
     expect(matchesCompanySearch(placed, 'north')).toBe(false);
-  });
-});
-
-describe('filterCompanyOptions', () => {
-  const options = [
-    company('c1', { name: 'Acme', salesDistrictId: 'd1' }),
-    company('c2', { name: 'Beta', externalId: 'ACM-2' }),
-    company('c3', { name: 'Gamma' }),
-  ];
-  const ids = (list: CustomerCompanySummary[]) => list.map((c) => c._id);
-
-  it('keeps every company without a filter', () => {
-    expect(ids(filterCompanyOptions(options))).toEqual(['c1', 'c2', 'c3']);
-  });
-
-  it('keeps only companies in no district', () => {
-    expect(
-      ids(filterCompanyOptions(options, { inNoSalesDistrict: true })),
-    ).toEqual(['c2', 'c3']);
-  });
-
-  it('combines the search with the no-district filter', () => {
-    expect(ids(filterCompanyOptions(options, { search: 'acm' }))).toEqual([
-      'c1',
-      'c2',
-    ]);
-    expect(
-      ids(
-        filterCompanyOptions(options, {
-          search: 'acm',
-          inNoSalesDistrict: true,
-        }),
-      ),
-    ).toEqual(['c2']);
   });
 });
 

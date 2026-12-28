@@ -1067,10 +1067,6 @@ export default defineConfig({
                 link: '/components/sales-organization/SalesOrganizationGrants.md',
               },
               {
-                text: 'SalesOrganizationGrantPanel',
-                link: '/components/sales-organization/SalesOrganizationGrantPanel.md',
-              },
-              {
                 text: 'SalesOrganizationReach',
                 link: '/components/sales-organization/SalesOrganizationReach.md',
               },

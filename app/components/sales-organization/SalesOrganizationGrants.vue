@@ -2,8 +2,12 @@
 import type {
   CustomerCompanyOption,
   EntityBaseWithName,
+  SalesOrganization,
   SalesOrganizationGrantIds,
+  SelectorList,
+  SelectorSelectionInternal,
 } from '#shared/types';
+import { SelectorMode, SelectorSelectionType } from '#shared/types';
 
 /**
  * "Companies they sell to": the sales organisation's own grants. Every rep in
@@ -14,13 +18,13 @@ import type {
  */
 const props = defineProps<{
   organizationName: string;
+  /** The organisation as saved: its read-only grants can't be removed. */
+  savedGrants?: Pick<SalesOrganization, 'districts' | 'accounts'>;
   districts: Pick<EntityBaseWithName, '_id' | 'name'>[];
   /** Every company, from `useCompanyOptions`. */
   companies: CustomerCompanyOption[];
   companiesLoading?: boolean;
   companiesError?: boolean;
-  /** Names for picked companies while `companies` isn't loaded. */
-  companyNames?: Map<string, string>;
 }>();
 
 const grants = defineModel<SalesOrganizationGrantIds>('grants', {
@@ -28,33 +32,42 @@ const grants = defineModel<SalesOrganizationGrantIds>('grants', {
 });
 const emit = defineEmits<{ retry: [] }>();
 
-const browseOpen = ref(false);
+interface DistrictRow extends Pick<EntityBaseWithName, '_id' | 'name'> {
+  /** Active companies in it. */
+  companyCount: number;
+}
+interface CompanyRow extends Pick<
+  CustomerCompanyOption,
+  '_id' | 'name' | 'externalId' | 'salesDistrictId'
+> {
+  /** Its name, or "No district". */
+  district: string;
+}
+
+const { t } = useI18n();
 
 const companiesLoaded = computed(
   () => !props.companiesLoading && !props.companiesError,
 );
-const companiesById = computed(
-  () => new Map(props.companies.map((c) => [c._id, c])),
-);
-const districtCounts = computed(() => districtCompanyCounts(props.companies));
 const districtNames = computed(
   () => new Map(props.districts.map((d) => [d._id, d.name])),
 );
+// The company's own district name first, as the district list may not be in.
+const districtNameOf = (
+  company: Pick<CustomerCompanyOption, 'salesDistrictId' | 'salesDistrictName'>,
+) =>
+  company.salesDistrictName ||
+  districtNames.value.get(company.salesDistrictId) ||
+  company.salesDistrictId;
 
-const pickedDistricts = computed(() =>
-  grants.value.districtIds.map((id) => ({
-    id,
-    name: districtNames.value.get(id) ?? id,
-    count: districtCounts.value.get(id) ?? 0,
-  })),
-);
-const pickedCompanies = computed(() =>
-  grants.value.accountIds.map((id) => ({
-    id,
-    name:
-      companiesById.value.get(id)?.name ?? props.companyNames?.get(id) ?? id,
-  })),
-);
+const readOnlyIds = computed<SalesOrganizationGrantIds>(() => ({
+  districtIds: salesGrantIds(
+    props.savedGrants?.districts?.filter((grant) => grant.readOnly),
+  ),
+  accountIds: salesGrantIds(
+    props.savedGrants?.accounts?.filter((grant) => grant.readOnly),
+  ),
+}));
 
 const quickAddCompanies = computed(() =>
   props.companies.filter(
@@ -75,27 +88,141 @@ const addCompany = (id: string) => {
   };
 };
 const removeCompany = (id: string) => {
+  if (readOnlyIds.value.accountIds.includes(id)) return;
   grants.value = {
     ...grants.value,
     accountIds: grants.value.accountIds.filter((x) => x !== id),
   };
 };
-const removeDistrict = (id: string) => {
-  grants.value = {
-    ...grants.value,
-    districtIds: grants.value.districtIds.filter((x) => x !== id),
-  };
-};
-// A company a picked district gives is dropped: the district already covers it.
-const applyBrowse = (selection: SalesOrganizationGrantIds) => {
-  grants.value = {
-    districtIds: [...selection.districtIds],
-    accountIds: dropCoveredCompanies(
-      selection.accountIds,
-      selection.districtIds,
-      props.companies,
+
+// SELECTION: the districts and companies as the selector's own lists
+const grantIdsFrom = (
+  selection: SelectorSelectionInternal,
+): SalesOrganizationGrantIds => ({
+  districtIds: selection.lists?.district ?? [],
+  accountIds: selection.lists?.company ?? [],
+});
+const selection = computed<SelectorSelectionInternal>({
+  get: () => ({
+    lists: {
+      district: grants.value.districtIds,
+      company: grants.value.accountIds,
+    },
+  }),
+  set: (value) => (grants.value = grantIdsFrom(value)),
+});
+
+const districtRows = computed<DistrictRow[]>(() => {
+  const counts = districtCompanyCounts(props.companies);
+  return props.districts.map((district) => ({
+    _id: district._id,
+    name: district.name,
+    companyCount: counts.get(district._id) ?? 0,
+  }));
+});
+const companyRows = computed<CompanyRow[]>(() =>
+  props.companies.map((company) => ({
+    _id: company._id,
+    name: company.name,
+    externalId: company.externalId,
+    district:
+      districtNameOf(company) || t('no_entity', { entityKey: 'district' }),
+    salesDistrictId: company.salesDistrictId,
+  })),
+);
+
+// Both column sets are built from a fixed row, so they don't wait for the rows.
+const { getColumns: getDistrictColumns } = useColumns<DistrictRow>();
+const districtColumns = computed(() =>
+  getDistrictColumns([{ _id: '', name: '', companyCount: 0 }], {
+    selectable: true,
+    includeColumns: ['name', 'companyCount'],
+    columnTitles: { name: t('district'), companyCount: t('company', 2) },
+    columnSizes: { companyCount: 200 },
+  }),
+);
+
+const { getColumns: getCompanyColumns, getBasicCellStyle } =
+  useColumns<CompanyRow>();
+const companyColumns = computed(() => {
+  const columns = getCompanyColumns(
+    [{ _id: '', name: '', externalId: '', district: '', salesDistrictId: '' }],
+    {
+      selectable: true,
+      includeColumns: ['name', 'externalId', 'district'],
+      columnTitles: {
+        name: t('company'),
+        externalId: t('customer_number'),
+        district: t('district'),
+      },
+      columnSizes: { externalId: 160, district: 200 },
+    },
+  );
+  const districtColumn = columns.find((column) => column.id === 'district');
+  if (districtColumn) {
+    districtColumn.cell = ({ table, row }) => {
+      const { _id, district } = row.original;
+      // A row that can't be picked is read-only or comes with its district.
+      const covered =
+        !row.getCanSelect() && !readOnlyIds.value.accountIds.includes(_id);
+      return h(
+        'div',
+        {
+          class: cn(
+            getBasicCellStyle(table),
+            covered && 'text-muted-foreground',
+          ),
+        },
+        covered
+          ? t('sales_organisations.through_district_name', { district })
+          : district,
+      );
+    };
+  }
+  return columns;
+});
+
+const lists = computed<SelectorList[]>(() => [
+  {
+    id: 'district',
+    rows: districtRows.value,
+    columns: districtColumns.value,
+    fixedIds: readOnlyIds.value.districtIds,
+  },
+  {
+    id: 'company',
+    rows: companyRows.value,
+    columns: companyColumns.value,
+    searchableFields: ['name', 'externalId'],
+    fixedIds: readOnlyIds.value.accountIds,
+    isCovered: (company: CompanyRow, picks) =>
+      isCoveredCompany(company, picks.district ?? []),
+    tagLabel: (count) =>
+      t('sales_organisations.grants_companies_tag', { count }, count),
+  },
+]);
+
+// Browse drops the companies a picked district gives, so it says so first.
+const droppedMessage = (draft: SelectorSelectionInternal) => {
+  const draftIds = grantIdsFrom(draft);
+  const { districtIds, accountIds } = coveredCompanies(
+    draftIds.accountIds.filter(
+      (id) => !readOnlyIds.value.accountIds.includes(id),
     ),
-  };
+    draftIds.districtIds,
+    props.companies,
+  );
+  const count = accountIds.length;
+  if (!count) return undefined;
+  if (districtIds.length > 1) {
+    return t('sales_organisations.grants_dropped_districts', { count });
+  }
+  const company = props.companies.find((c) => c._id === accountIds[0]);
+  return t(
+    'sales_organisations.grants_dropped_district',
+    { count, district: company ? districtNameOf(company) : '' },
+    count,
+  );
 };
 </script>
 
@@ -140,69 +267,29 @@ const applyBrowse = (selection: SalesOrganizationGrantIds) => {
       </ButtonIcon>
     </div>
 
-    <ContentHeading>{{ $t('select') }}</ContentHeading>
-    <div class="@container relative rounded-lg border px-3 py-4">
-      <Button
-        class="absolute top-3.5 right-3"
-        :disabled="!companiesLoaded"
-        data-test="grants-browse"
-        @click="browseOpen = true"
+    <div>
+      <SelectorSelection
+        v-model:selection="selection"
+        :type="SelectorSelectionType.Include"
+        :mode="SelectorMode.Simple"
+        entity-key="company"
+        :lists="lists"
+        :browse-disabled="!companiesLoaded"
+        :save-warning="droppedMessage"
       >
-        {{ $t('browse') }}
-      </Button>
-      <div class="flex w-[calc(100%-5.5rem)] flex-col gap-3">
-        <p
-          v-if="!pickedDistricts.length && !pickedCompanies.length"
-          class="text-muted-foreground py-1.5 text-sm"
-        >
-          {{ $t('sales_organisations.grants_empty') }}
-        </p>
-        <SelectorTags v-if="pickedDistricts.length">
-          <Tag
-            v-for="district in pickedDistricts"
-            :key="district.id"
-            removable
-            data-test="grants-district-tag"
-            @remove="removeDistrict(district.id)"
-          >
-            {{ district.name }}
-            <span v-if="companiesLoaded" class="text-muted-foreground">
-              ({{ district.count }})
-            </span>
-          </Tag>
-        </SelectorTags>
-        <SelectorLinkingWord
-          v-if="pickedDistricts.length && pickedCompanies.length"
-        >
-          {{ $t('selector_ids_linking_word') }}
-        </SelectorLinkingWord>
-        <SelectorTags v-if="pickedCompanies.length">
-          <Tag
-            v-for="company in pickedCompanies"
-            :key="company.id"
-            :label="company.name"
-            removable
-            data-test="grants-company-tag"
-            @remove="removeCompany(company.id)"
-          />
-        </SelectorTags>
-      </div>
+        <template #empty>
+          <p class="text-muted-foreground py-1.5 text-sm">
+            {{ $t('sales_organisations.grants_empty') }}
+          </p>
+        </template>
+      </SelectorSelection>
+      <p
+        v-if="companiesLoaded"
+        class="text-muted-foreground mt-2 text-sm"
+        data-test="grants-total"
+      >
+        {{ $t('rows_total', { total, entityKey: 'company' }, total) }}
+      </p>
     </div>
-    <p
-      v-if="companiesLoaded"
-      class="text-muted-foreground mt-2 text-sm"
-      data-test="grants-total"
-    >
-      {{ $t('rows_total', { total, entityKey: 'company' }, total) }}
-    </p>
-
-    <SalesOrganizationGrantPanel
-      v-model:open="browseOpen"
-      :selection="grants"
-      :districts="districts"
-      :district-counts="districtCounts"
-      :companies="companies"
-      @save="applyBrowse"
-    />
   </ContentEditCard>
 </template>

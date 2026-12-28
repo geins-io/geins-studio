@@ -1,6 +1,7 @@
 <script setup lang="ts" generic="T extends SelectorEntity">
 import {
   type SelectorEntity,
+  type SelectorList,
   type SelectorMode,
   type SelectorSelectionInternal,
   SelectorEntityType,
@@ -16,10 +17,15 @@ const props = withDefaults(
     currency?: string;
     options: SelectorSelectionOption[];
     entityKey: string;
-    entities: T[];
+    entities?: T[];
     entityType?: SelectorEntityType;
+    /** The caller's own lists, for the options in the `lists` group. */
+    lists?: SelectorList[];
+    /** What to warn about above Save, going by the unsaved picks. */
+    saveWarning?: (selection: SelectorSelectionInternal) => string | undefined;
   }>(),
   {
+    entities: () => [],
     entityType: SelectorEntityType.Product,
   },
 );
@@ -70,6 +76,8 @@ const currentOption = ref(options.value?.[0]?.id ?? '');
 watch(
   options,
   (value) => {
+    // Lists can load while the panel is open: that mustn't move the user.
+    if (props.lists && value.some((o) => o.id === currentOption.value)) return;
     currentOption.value = value?.[0]?.id ?? '';
   },
   { deep: true },
@@ -93,6 +101,14 @@ const selectedEntities: ComputedRef<
     case 'brandIds': {
       const brandSet = new Set(currentSelection.value.brandIds);
       return brands.value.filter((e) => brandSet.has(e._id));
+    }
+    case 'lists': {
+      const pickedSet = new Set(
+        currentList.value && listPicks.value[currentList.value.id],
+      );
+      return (currentList.value?.rows ?? []).filter((row) =>
+        pickedSet.has(row._id),
+      );
     }
     default: {
       const selectionSet = new Set(currentSelection.value.ids);
@@ -118,6 +134,48 @@ const selectedEntities: ComputedRef<
   }
 });
 const selectedIds = computed(() => currentSelection.value.ids);
+
+// THE CALLER'S OWN LISTS
+const listPicks = computed(() => currentSelection.value.lists ?? {});
+const currentList = computed(() =>
+  currentSelectionGroup.value === 'lists'
+    ? props.lists?.find((list) => list.id === currentOption.value)
+    : undefined,
+);
+const listTickedIds = computed(() =>
+  currentList.value
+    ? selectorListTickedIds(currentList.value, listPicks.value)
+    : [],
+);
+const isListRowFree = (row: SelectorList['rows'][number]) =>
+  !currentList.value ||
+  isSelectorListRowFree(currentList.value, row, listPicks.value);
+const onListSelection = (rows: SelectorList['rows']) => {
+  if (!currentList.value) return;
+  currentSelection.value = {
+    ...currentSelection.value,
+    lists: selectorListPicked(
+      currentList.value,
+      listPicks.value,
+      rows.map((row) => row._id),
+    ),
+  };
+};
+const removeFromList = (id: string) => {
+  if (!currentList.value) return;
+  currentSelection.value = {
+    ...currentSelection.value,
+    lists: selectorListRemoved(listPicks.value, currentList.value.id, [id]),
+  };
+};
+const warning = computed(() => props.saveWarning?.(currentSelection.value));
+
+// Lists start over on every open, however the panel was closed.
+const onOpenChange = (isOpen: boolean) => {
+  if (!isOpen || !props.lists) return;
+  currentSelection.value = props.selection;
+  currentOption.value = options.value[0]?.id ?? '';
+};
 
 const selectOption = (id: SelectorSelectionOptionsId) => {
   currentOption.value = id;
@@ -318,14 +376,19 @@ const getProductNameByProductId = (productId: string) => {
 };
 
 const handleSave = () => {
-  emit('save', currentSelection.value);
+  emit(
+    'save',
+    props.lists
+      ? selectorListsSaved(props.lists, currentSelection.value)
+      : currentSelection.value,
+  );
 };
 const handleCancel = () => {
   currentSelection.value = props.selection;
 };
 </script>
 <template>
-  <Sheet>
+  <Sheet @update:open="onOpenChange">
     <SheetTrigger as-child>
       <slot />
     </SheetTrigger>
@@ -403,6 +466,27 @@ const handleCancel = () => {
             />
           </div>
           <!-- END BRANDS -->
+          <!-- THE CALLER'S OWN LISTS -->
+          <div v-else-if="currentList">
+            <!-- 4rem shorter with a warning in the footer, so the body doesn't scroll. -->
+            <TableView
+              :key="currentList.id"
+              :columns="currentList.columns"
+              :data="currentList.rows"
+              :entity-key="currentList.id"
+              :pinned-state="{}"
+              :show-search="true"
+              :searchable-fields="currentList.searchableFields ?? ['name']"
+              :selected-ids="listTickedIds"
+              :can-select-row="isListRowFree"
+              :max-height="
+                warning ? 'calc(100vh - 24rem)' : 'calc(100vh - 20rem)'
+              "
+              :mode="TableMode.Simple"
+              @selection="onListSelection"
+            />
+          </div>
+          <!-- END THE CALLER'S OWN LISTS -->
         </div>
         <div
           :class="
@@ -500,9 +584,40 @@ const handleCancel = () => {
             </li>
           </ul>
           <!-- END BRANDS -->
+          <!-- THE CALLER'S OWN LISTS -->
+          <ul
+            v-else-if="currentList"
+            class="overflow-auto md:h-[calc(100%-26px)]"
+          >
+            <li
+              v-for="entity in selectedEntities"
+              :key="entity._id"
+              class="flex items-center gap-2.5 py-1.5 text-xs"
+            >
+              <span class="truncate">{{ entity.name }}</span>
+              <Button
+                v-if="isListRowFree(entity)"
+                size="icon"
+                variant="outline"
+                class="hover:text-negative mr-1 ml-auto shrink-0 sm:size-6"
+                @click="removeFromList(entity._id)"
+              >
+                <LucideX class="size-3" />
+              </Button>
+            </li>
+          </ul>
+          <!-- END THE CALLER'S OWN LISTS -->
         </div>
       </SheetBody>
-      <SheetFooter>
+      <SheetFooter :class="warning && 'flex-wrap'">
+        <Feedback
+          v-if="warning"
+          type="warning"
+          class="w-full"
+          data-test="selector-save-warning"
+        >
+          <template #description>{{ warning }}</template>
+        </Feedback>
         <SheetClose as-child>
           <Button variant="outline" @click="handleCancel">
             {{ $t('cancel') }}

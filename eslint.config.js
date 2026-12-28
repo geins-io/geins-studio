@@ -116,7 +116,6 @@ export default createConfigForNuxt()
       '**/__tests__/**',
       '**/*.{test,spec}.ts',
       // Written before this rule. Remove each one when it moves to getColumns().
-      'app/components/sales-organization/SalesOrganizationGrantPanel.vue',
       'app/components/sales-organization/SalesOrganizationReach.vue',
       String.raw`app/pages/customers/sales-organisations/\[id\].vue`,
     ],

@@ -9,6 +9,7 @@ A slide-over sheet that lets the user browse and select entities by ID, category
 - Left-side nav switches active group; right-side shows live selected entities list
 - Confirms selection with a "Save" button and reverts with "Cancel"
 - Responsive: selected list collapses to a bottom drawer on mobile
+- Takes the caller's own lists instead (`lists`), e.g. districts and companies, with locked rows and a warning above Save
 
 ## Usage
 
@@ -50,6 +51,46 @@ const onSave = (updated: SelectorSelectionInternal) => {
   </SelectorPanel>
 </template>
 ```
+
+### Other lists
+
+Pass `lists` to browse something other than products, categories and brands. Each one is a table with its own columns, and its picks live in `selection.lists` under its `id`. Give every list an option in the `lists` group.
+
+```vue
+<script setup lang="ts">
+import type { SelectorList, SelectorSelectionInternal } from '#shared/types';
+
+const { getColumns } = useColumns<District>();
+const selection = ref<SelectorSelectionInternal>({ lists: { district: [] } });
+
+const lists = computed<SelectorList[]>(() => [
+  {
+    id: 'district',
+    rows: districts.value,
+    columns: getColumns(districts.value, { selectable: true }),
+  },
+]);
+const options = [{ id: 'district', group: 'lists', label: t('district', 2) }];
+</script>
+
+<template>
+  <SelectorPanel
+    :selection="selection"
+    :mode="SelectorMode.Simple"
+    :options="options"
+    :lists="lists"
+    entity-key="district"
+    @save="selection = $event"
+  >
+    <Button>Browse</Button>
+  </SelectorPanel>
+</template>
+```
+
+- A row in `fixedIds` is ticked and locked. So is a row `isCovered` says another pick gives, going by the unsaved picks; saving drops it as a pick of its own, unless it's fixed.
+- With `lists`, every open starts from `selection` on the first list. Without it, only Cancel resets the picks.
+
+[`SalesOrganizationGrants`](/components/sales-organization/SalesOrganizationGrants) is the reference.
 
 ## Props
 
@@ -105,12 +146,12 @@ entityKey: string;
 ### `entities`
 
 ```ts
-entities: T[]
+entities?: T[]
 ```
 
 - **Type:** `T[]` where `T extends SelectorEntity`
-- **Required:** yes
-- **Description:** Full entity pool displayed in the table.
+- **Default:** `[]`
+- **Description:** Full entity pool displayed in the table. Not used with `lists`.
 
 ### `entityType`
 
@@ -121,6 +162,24 @@ entityType?: SelectorEntityType
 - **Type:** `SelectorEntityType`
 - **Default:** `SelectorEntityType.Product`
 - **Description:** Switches column layout and sub-row expansion for SKU-type entities.
+
+### `lists`
+
+```ts
+lists?: SelectorList[]
+```
+
+- **Type:** `SelectorList[]`
+- **Description:** The caller's own lists, for the options in the `lists` group. See [Other lists](#other-lists).
+
+### `saveWarning`
+
+```ts
+saveWarning?: (selection: SelectorSelectionInternal) => string | undefined
+```
+
+- **Type:** `(selection: SelectorSelectionInternal) => string | undefined`
+- **Description:** Gets the unsaved picks; the text it returns shows as a warning above Save.
 
 ## Events
 
@@ -151,10 +210,21 @@ enum SelectorEntityType {
   Product = 'product',
   Sku = 'sku',
 }
+
+interface SelectorList<T> {
+  id: SelectorSelectionOptionsId; // key in `selection.lists`, entity name in labels
+  rows: T[]; // with a `name`; build without the picks: a new array sends the table to page 1
+  columns: ColumnDef<T>[]; // from `getColumns()`, with `selectable`
+  searchableFields?: Extract<keyof T, string>[]; // shown columns; defaults to the name
+  fixedIds?: string[]; // picks nobody can remove
+  isCovered?: (row: T, picks: SelectorListPicks) => boolean; // another pick gives it
+  tagLabel?: (count: number) => string; // one tag for all the picks
+}
 ```
 
 ## Dependencies
 
 - shadcn-vue [`Sheet`](/components/shadcn-vue) — slide-over container
 - [`TableView`](/components/table/TableView) — entity browsing table
+- [`Feedback`](/components/Feedback) — the warning above Save
 - [`SelectorQuickAdd`](/components/selector/SelectorQuickAdd) — omitted here; lives in `SelectorHeader`

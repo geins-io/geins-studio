@@ -102,7 +102,7 @@ export interface CustomerCompanyOption extends CustomerCompanySummary {
   salesOrganizationName?: string;
 }
 
-/** What a company picker narrows on: the API's own filters, or the same applied to loaded rows. */
+/** What a company picker narrows its load on: the API's own filters. */
 export type CustomerCompanyOptionsFilter = Pick<
   CustomerCompanyQuery,
   'search' | 'inNoSalesDistrict'
