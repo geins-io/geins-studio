@@ -112,7 +112,7 @@ beforeEach(() => {
     entity('c1', 'Shoes'),
     entity('c2', 'Tools'),
   ] as Category[];
-  store.brands = [entity('b1', 'Acme')] as Brand[];
+  store.brands = [entity('b1', 'Acme'), entity('b2', 'Bolt')] as Brand[];
 });
 
 describe('SelectorPanel — products, categories and brands', () => {
@@ -155,6 +155,30 @@ describe('SelectorPanel — products, categories and brands', () => {
     await save();
     expect(saved(wrapper)).toEqual({ ids: [] });
   });
+
+  it.each([
+    { label: 'Categories', name: 'Shoes', left: { categoryIds: ['c2'] } },
+    { label: 'Brands', name: 'Acme', left: { brandIds: ['b2'] } },
+  ])(
+    'takes only the removed pick off under $label',
+    async ({ label, name, left }) => {
+      const selection = {
+        ids: ['p1', 'p2'],
+        categoryIds: ['c1', 'c2'],
+        brandIds: ['b1', 'b2'],
+      };
+      const wrapper = await mountPanel({ selection });
+      await open(wrapper);
+      await goTo(label);
+      const item = selectedItems().find((li) => li.text().includes(name));
+      await item!.find('button').trigger('click');
+      await flush();
+      expect(checkbox(name).attributes('aria-checked')).toBe('false');
+      expect(selectedItems()).toHaveLength(1);
+      await save();
+      expect(saved(wrapper)).toEqual({ ...selection, ...left });
+    },
+  );
 
   it('drops the picks on cancel', async () => {
     const wrapper = await mountPanel({ selection: { ids: ['p1'] } });

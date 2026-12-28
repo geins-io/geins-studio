@@ -361,12 +361,13 @@ const onSelection = (selection: { _id?: string }[]) => {
     [currentSelectionGroup.value]: ids,
   };
 };
-const removeSelected = (id: string) => {
+const removeSelected = (
+  group: 'ids' | 'categoryIds' | 'brandIds',
+  id: string,
+) => {
   currentSelection.value = {
     ...currentSelection.value,
-    [currentSelectionGroup.value]: currentSelection.value.ids?.filter(
-      (i) => i !== id,
-    ),
+    [group]: currentSelection.value[group]?.filter((i) => i !== id),
   };
 };
 
@@ -531,7 +532,7 @@ const handleCancel = () => {
                 size="icon"
                 variant="outline"
                 class="hover:text-negative mr-1 ml-auto shrink-0 sm:size-6"
-                @click="removeSelected(entity._id)"
+                @click="removeSelected('ids', entity._id)"
               >
                 <LucideX class="size-3" />
               </Button>
@@ -554,7 +555,7 @@ const handleCancel = () => {
                 size="icon"
                 variant="outline"
                 class="hover:text-negative mr-1 ml-auto shrink-0 sm:size-6"
-                @click="removeSelected(entity._id)"
+                @click="removeSelected('categoryIds', entity._id)"
               >
                 <LucideX class="size-3" />
               </Button>
@@ -577,7 +578,7 @@ const handleCancel = () => {
                 size="icon"
                 variant="outline"
                 class="hover:text-negative mr-1 ml-auto shrink-0 sm:size-6"
-                @click="removeSelected(entity._id)"
+                @click="removeSelected('brandIds', entity._id)"
               >
                 <LucideX class="size-3" />
               </Button>
