@@ -5,8 +5,8 @@ import {
   companiesByDistrict,
   grantedNames,
   groupByKeys,
+  holderNamesByDistrict,
   namesById,
-  salesRepsByDistrict,
   salesRepsByOrganization,
 } from '../sales-list';
 
@@ -63,14 +63,36 @@ describe('salesRepsByOrganization', () => {
   });
 });
 
-describe('salesRepsByDistrict', () => {
-  it('puts a rep under every district granted to it directly', () => {
-    const groups = salesRepsByDistrict([
-      rep('r1', 'o1', ['d1', 'd2']),
-      rep('r2', 'o1'),
-      rep('r3', 'o2', ['d2']),
-    ]);
-    expect(ids(groups)).toEqual({ d1: ['r1'], d2: ['r1', 'r3'] });
+describe('holderNamesByDistrict', () => {
+  it('names organisations first, then reps with their organisation', () => {
+    const holders = holderNamesByDistrict(
+      [
+        { name: 'Acme', districts: [grant('d1')] },
+        { name: 'Nord', districts: [grant('d1'), grant('d2')] },
+      ],
+      [rep('r1', 'Acme', ['d1']), rep('r2', 'Nord', ['d3'])],
+    );
+    expect(Object.fromEntries(holders)).toEqual({
+      d1: ['Acme', 'Nord', 'r1 – Acme'],
+      d2: ['Nord'],
+      d3: ['r2 – Nord'],
+    });
+  });
+
+  it("doesn't count a rep that only has the district through its organisation", () => {
+    const holders = holderNamesByDistrict(
+      [{ name: 'Acme', districts: [grant('d1')] }],
+      [rep('r1', 'Acme')],
+    );
+    expect(holders.get('d1')).toEqual(['Acme']);
+  });
+
+  it('counts two holders with the same name separately', () => {
+    const holders = holderNamesByDistrict(
+      [],
+      [rep('r1', 'Acme', ['d1']), rep('r1', 'Acme', ['d1'])],
+    );
+    expect(holders.get('d1')).toHaveLength(2);
   });
 });
 

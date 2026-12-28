@@ -80,6 +80,8 @@ export interface CustomerCompanyList
   priceLists: Tooltip;
   /** The district's name; '–' when none. */
   salesDistrict: string;
+  /** The name of the sales organisation the company is; '–' when none. */
+  linkedSalesOrganization: string;
 }
 
 export interface CustomerCompanySummaryBase {

@@ -42,8 +42,8 @@ export interface SalesDistrictSummary extends Omit<SalesDistrict, 'accounts'> {
 export interface SalesDistrictList extends SalesDistrictSummary {
   /** `accountCount`, with the placed companies' names on hover. */
   companies: Tooltip;
-  /** The reps granted the district directly, as `Name – Organisation` on hover. */
-  salesReps: Tooltip;
+  /** The organisations, then the reps, granted the district directly. */
+  heldBy: Tooltip;
 }
 
 export interface SalesDistrictPlacedAccountBase extends SalesDistrictOrigin {
