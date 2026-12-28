@@ -87,6 +87,39 @@ export function isQuotationDeletable(
 /** The most characters the API accepts for a free-text owner name */
 export const QUOTATION_OWNER_NAME_MAX_LENGTH = 200;
 
+/** The most characters the API accepts for our reference */
+export const QUOTATION_OUR_REFERENCE_MAX_LENGTH = 200;
+
+/**
+ * Statuses our reference can still change in after the draft. The API takes it
+ * in every status but finalized, canceled and requested (which it never
+ * updates). A replaced version (`revised`) is history. A draft isn't here: it
+ * has the field in its form.
+ */
+export const OUR_REFERENCE_CHANGEABLE_STATUSES: readonly QuotationStatus[] = [
+  'pending',
+  'expired',
+  'rejected',
+  'accepted',
+  'confirmed',
+];
+
+/**
+ * Whether the seller can change our reference on a sent quotation.
+ */
+export function canChangeOurReference(
+  quotation: Pick<
+    Quotation,
+    '_id' | 'status' | 'externalReference' | 'revisedBy' | 'revisions'
+  >,
+): boolean {
+  return (
+    OUR_REFERENCE_CHANGEABLE_STATUSES.includes(quotation.status) &&
+    !isQuotationExternal(quotation) &&
+    !isReplacedVersion(quotation)
+  );
+}
+
 /**
  * Whether a `revised` version is a buyer's request answered by an offer: it
  * was never sent, so it has no `validFrom`. Platform's rule, shared with the
