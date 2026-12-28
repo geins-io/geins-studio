@@ -7,7 +7,7 @@ Renders a labeled separator followed by a key/value list, with support for plain
 - Each `DataItem` can render as plain text, a copyable badge, a tooltip, a `NuxtLink`, or a `Badge`
 - A `Badge` row takes its tone from `variant` (default `neutral`) and, with `tooltip`, explains itself on hover (focusable, so keyboards reach it too)
 - An `Array` row shows how many values it has ("3 companies"), with `displayValue` on hover. When `value` holds only the first ones, `count` gives the real number
-- External links automatically include `rel="noopener noreferrer"` and a `LucideExternalLink` indicator
+- A `Link` row to something else, another entity included, takes `target: '_blank'`. It then gets `rel="noopener noreferrer"` and a `LucideExternalLink` indicator. Leave `target` out only for another version of the same entity
 - Uses `v-auto-animate` for smooth item additions/removals
 - Optional section `label` passed to the `Separator` component
 
@@ -32,6 +32,7 @@ const items: DataItem[] = [
     value: 'johndoe',
     displayType: DataItemDisplayType.Link,
     href: '/customers/johndoe',
+    target: '_blank',
   },
 ];
 </script>

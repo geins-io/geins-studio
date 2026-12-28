@@ -895,6 +895,7 @@ const summary = computed<DataItem[]>(() => {
             value: companyNames.value.get(accountId) ?? accountId,
             displayType: DataItemDisplayType.Link,
             href: entityEditUrl('company', accountId),
+            target: '_blank',
           }
         : { label: t('sales_organisations.linked_company'), value: t('none') },
     );
