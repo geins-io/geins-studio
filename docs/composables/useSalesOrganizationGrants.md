@@ -8,7 +8,7 @@ The sales organisation's own grants — the districts and single companies every
 - `sync(organization)` takes the saved grants from an organisation response (`districts[]` and `accounts[]` are `SalesGrant`s; only their ids count). A draft without changes follows them; a changed draft is kept, so the re-read that `useEntityEdit`'s update does between the organisation `PATCH` and the grant calls doesn't lose it. Call it from `parseEntityData`.
 - `hasChanges` is true while a list differs from the saved one, order ignored (`salesOrganizationGrantSavePlan`). Pass it to `useEntityEdit` as `externalChanges`, so the unsaved-changes indicator and the route guard cover grants.
 - `added` is what the draft adds to the saved grants (`addedSalesOrganizationGrants`), for the internal-team confirm.
-- `save()` sends one replace-all `PUT` per changed list — `customerApi.salesOrganization.id(id).grants.replaceDistricts(ids)` (`PUT …/districts`) and `.replaceAccounts(ids)` (`PUT …/accounts`). A failed call keeps its change; its error goes to the global API error toast (the repo attaches `errorContext`). Returns whether every call went through. The routes don't answer the organisation, so the page reads it again afterwards.
+- `save()` sends one replace-all `PUT` per changed list — `customerApi.salesOrganization.id(id).grants.replaceDistricts(ids)` (`PUT …/districts`) and `.replaceAccounts(ids)` (`PUT …/accounts`). A failed call keeps its change. Resolves to what failed (`SalesOrganizationGrantSaveFailure[]`: `part`, `district` or `company`, and the `error`), empty when every call went through. The calls suppress the global API error toast: the page says what wasn't saved, together with any reps, in one toast. The routes don't answer the organisation, so the page reads it again afterwards.
 
 On an organisation, grants are never `readOnly`, so nothing is locked or kept back here. Grant logic lives in `app/utils/sales-organization-grants.ts`.
 
@@ -33,7 +33,7 @@ useEntityEdit({
 // Save: the organisation, then the grants, then the reps.
 await updateEntity();
 if (grants.hasChanges.value) {
-  await grants.save();
+  const failures = await grants.save();
   await parseAndSaveData(await customerApi.salesOrganization.get(id));
 }
 ```
@@ -52,6 +52,6 @@ interface UseSalesOrganizationGrantsReturnType {
   sync: (
     organization: Pick<SalesOrganization, 'districts' | 'accounts'>,
   ) => void;
-  save: () => Promise<boolean>;
+  save: () => Promise<SalesOrganizationGrantSaveFailure[]>;
 }
 ```

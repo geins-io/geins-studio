@@ -7,7 +7,7 @@
 - A read-only rep grant shows a lock with "Maintained in {source}" ([`columnLocks`](/composables/useColumns.md#columnlocks)) and a disabled ×, and picking it again in the quick add does nothing. The draft keeps it, and every replace-all `PUT` sends it back.
 - The description adds "Companies from {organisation} are set on its Companies tab." once the organisation has any.
 
-The rows come from `salesRepCompanyRows` (`app/utils/sales-rep.ts`). Without rows the card is just its header. A failed company load shows the table's error state with **Retry**, without the quick add. The card edits the draft's `accountIds` (`v-model`); the organisation's Save sends them ([`useSalesOrganizationReps`](/composables/useSalesOrganizationReps.md)).
+The rows come from `salesRepCompanyRows` (`app/utils/sales-rep.ts`). Without rows it shows its empty state, which points to the quick add. A failed company load shows the table's error state with **Retry**, without the quick add. The card edits the draft's `accountIds` (`v-model`); the organisation's Save sends them ([`useSalesOrganizationReps`](/composables/useSalesOrganizationReps.md)).
 
 ## Usage
 

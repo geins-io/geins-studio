@@ -283,24 +283,32 @@ export function customerRepo(fetch: $Fetch<unknown, NitroFetchRequest>) {
         },
         // Each replaces the whole list; 422 for an unknown id.
         grants: {
-          async replaceDistricts(districtIds: string[]): Promise<void> {
+          async replaceDistricts(
+            districtIds: string[],
+            fetchOptions?: RepoFetchOptions,
+          ): Promise<void> {
             await fetch<null>(
               `${salesOrganizationEndpoint}/${salesOrganizationId}/districts`,
               {
                 method: 'PUT',
                 body: { districtIds },
                 errorContext: grantErrorContext,
+                ...fetchOptions,
               },
             );
           },
           /** Leaves the linked company (`accountId`) as it is. */
-          async replaceAccounts(accountIds: string[]): Promise<void> {
+          async replaceAccounts(
+            accountIds: string[],
+            fetchOptions?: RepoFetchOptions,
+          ): Promise<void> {
             await fetch<null>(
               `${salesOrganizationEndpoint}/${salesOrganizationId}/accounts`,
               {
                 method: 'PUT',
                 body: { accountIds },
                 errorContext: grantErrorContext,
+                ...fetchOptions,
               },
             );
           },
@@ -350,13 +358,17 @@ export function customerRepo(fetch: $Fetch<unknown, NitroFetchRequest>) {
           /** The rep's own districts. */
           districts: {
             /** Replaces the whole list. */
-            async replace(districtIds: string[]): Promise<void> {
+            async replace(
+              districtIds: string[],
+              fetchOptions?: RepoFetchOptions,
+            ): Promise<void> {
               await fetch<null>(
                 `${SALES_REP_ENDPOINT}/${salesRepId}/districts`,
                 {
                   method: 'PUT',
                   body: { districtIds },
                   errorContext: grantErrorContext,
+                  ...fetchOptions,
                 },
               );
             },
@@ -387,11 +399,15 @@ export function customerRepo(fetch: $Fetch<unknown, NitroFetchRequest>) {
           },
           accounts: {
             /** Replaces the rep's own companies, the whole list. */
-            async replace(accountIds: string[]): Promise<void> {
+            async replace(
+              accountIds: string[],
+              fetchOptions?: RepoFetchOptions,
+            ): Promise<void> {
               await fetch<null>(accountEndpoint, {
                 method: 'PUT',
                 body: { accountIds },
                 errorContext: grantErrorContext,
+                ...fetchOptions,
               });
             },
             /**

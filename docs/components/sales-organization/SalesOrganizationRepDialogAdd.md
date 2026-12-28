@@ -31,7 +31,7 @@ Why only a linked company: the API lets a person become a rep only of the organi
   :organization-name="organization?.name ?? ''"
   :company-id="linkedCompanyId"
   :company-name="companyNames.get(linkedCompanyId) ?? linkedCompanyId"
-  :taken-emails="salesRepTakenEmails(salesReps.entries.value)"
+  :taken-emails="studioUsers.takenEmails(salesReps.entries.value)"
   :studio-users="studioUsers.picksFor(salesReps.entries.value)"
   :studio-users-loading="studioUsers.loading.value"
   :studio-users-error="studioUsers.error.value"
@@ -44,16 +44,16 @@ Why only a linked company: the API lets a person become a rep only of the organi
 
 ## Props
 
-| Prop                 | Type                       | Default | Notes                                                                              |
-| -------------------- | -------------------------- | ------- | ---------------------------------------------------------------------------------- |
-| `open`               | `boolean` (`v-model:open`) | `false` | Each open starts on Add new with nothing picked.                                   |
-| `organizationName`   | `string`                   | —       |                                                                                    |
-| `companyId`          | `string`                   | —       | The organisation's linked company; empty for none, which hides that way.           |
-| `companyName`        | `string`                   | —       |                                                                                    |
-| `takenEmails`        | `Set<string>`              | —       | Lowercase storefront logins of the page's reps and drafts (`salesRepTakenEmails`). |
-| `studioUsers`        | `SalesRepPick[]`           | —       | The personal Studio users, those already a rep marked `taken`.                     |
-| `studioUsersLoading` | `boolean`                  | `false` |                                                                                    |
-| `studioUsersError`   | `boolean`                  | `false` | The list, or who's already a rep, couldn't be read.                                |
+| Prop                 | Type                       | Default | Notes                                                                                             |
+| -------------------- | -------------------------- | ------- | ------------------------------------------------------------------------------------------------- |
+| `open`               | `boolean` (`v-model:open`) | `false` | Each open starts on Add new with nothing picked.                                                  |
+| `organizationName`   | `string`                   | —       |                                                                                                   |
+| `companyId`          | `string`                   | —       | The organisation's linked company; empty for none, which hides that way.                          |
+| `companyName`        | `string`                   | —       |                                                                                                   |
+| `takenEmails`        | `Set<string>`              | —       | Lowercase storefront logins that already belong to a rep, in any organisation or as a draft here. |
+| `studioUsers`        | `SalesRepPick[]`           | —       | The personal Studio users, those already a rep marked `taken`.                                    |
+| `studioUsersLoading` | `boolean`                  | `false` |                                                                                                   |
+| `studioUsersError`   | `boolean`                  | `false` | The list, or who's already a rep, couldn't be read.                                               |
 
 ## Events
 

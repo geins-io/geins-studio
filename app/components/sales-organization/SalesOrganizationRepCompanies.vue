@@ -5,6 +5,7 @@ import { formatSalesSource } from '#shared/utils/sales-district';
 import type { UseSalesRepGrantOptionsReturnType } from '@/composables/customers/useSalesRepGrantOptions';
 import type { SalesRepCompanyRow } from '@/utils/sales-rep';
 import type { ColumnDef } from '@tanstack/vue-table';
+import { LucideBuilding2 } from '#components';
 
 /**
  * The rep's own companies: a quick add, then a table of the organisation's
@@ -152,21 +153,18 @@ const columns = computed<ColumnDef<CompanyRow>[]>(() =>
       />
     </template>
 
-    <!-- Without rows the card is just its header. -->
-    <template v-if="error || rows.length" #default>
-      <div>
-        <!-- TableView shows its error only without rows. -->
-        <TableView
-          entity-key="company"
-          :mode="TableMode.Simple"
-          :columns="columns"
-          :data="error ? [] : rows"
-          :page-size="pageSize"
-          :loading="loading"
-          :error="error"
-          :on-retry="() => companyOptions.load()"
-        />
-      </div>
-    </template>
+    <!-- TableView shows its error only without rows. -->
+    <TableView
+      entity-key="company"
+      :mode="TableMode.Simple"
+      :columns="columns"
+      :data="error ? [] : rows"
+      :page-size="pageSize"
+      :loading="loading"
+      :error="error"
+      :on-retry="() => companyOptions.load()"
+      :empty-icon="LucideBuilding2"
+      :empty-description="$t('sales_organisations.rep_no_companies')"
+    />
   </ContentEditCard>
 </template>

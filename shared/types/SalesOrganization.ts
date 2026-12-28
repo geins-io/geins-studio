@@ -38,6 +38,13 @@ export interface SalesOrganizationGrantIds {
   accountIds: string[];
 }
 
+/** One of the organisation's grant lists that Save couldn't store. */
+export interface SalesOrganizationGrantSaveFailure {
+  /** The list, as its i18n key. */
+  part: 'district' | 'company';
+  error: unknown;
+}
+
 export interface SalesOrganizationBase {
   name: string;
   type: SalesOrganizationType;

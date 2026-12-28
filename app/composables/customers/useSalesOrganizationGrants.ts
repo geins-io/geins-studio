@@ -1,6 +1,7 @@
 import type {
   SalesOrganization,
   SalesOrganizationGrantIds,
+  SalesOrganizationGrantSaveFailure,
 } from '#shared/types';
 
 export interface UseSalesOrganizationGrantsReturnType {
@@ -20,9 +21,10 @@ export interface UseSalesOrganizationGrantsReturnType {
   ) => void;
   /**
    * Sends one replace-all `PUT` per changed list. A failed call keeps its
-   * change (its error goes to the global toast). True when all went through.
+   * change and shows no global error toast: the caller tells the user. Resolves
+   * to what failed, empty when all went through.
    */
-  save: () => Promise<boolean>;
+  save: () => Promise<SalesOrganizationGrantSaveFailure[]>;
 }
 
 const emptyGrants = (): SalesOrganizationGrantIds => ({
@@ -69,31 +71,33 @@ export function useSalesOrganizationGrants(options: {
     saved.value = next;
   }
 
-  async function save(): Promise<boolean> {
+  async function save(): Promise<SalesOrganizationGrantSaveFailure[]> {
     const grants = customerApi.salesOrganization.id(
       options.salesOrganizationId(),
     ).grants;
     const { districtIds, accountIds } = savePlan.value;
-    let ok = true;
+    const failures: SalesOrganizationGrantSaveFailure[] = [];
     if (districtIds) {
       try {
-        await grants.replaceDistricts(districtIds);
+        await grants.replaceDistricts(districtIds, {
+          suppressErrorToast: true,
+        });
         saved.value = { ...saved.value, districtIds };
       } catch (err) {
         geinsLogError('saving district grants failed', err);
-        ok = false;
+        failures.push({ part: 'district', error: err });
       }
     }
     if (accountIds) {
       try {
-        await grants.replaceAccounts(accountIds);
+        await grants.replaceAccounts(accountIds, { suppressErrorToast: true });
         saved.value = { ...saved.value, accountIds };
       } catch (err) {
         geinsLogError('saving company grants failed', err);
-        ok = false;
+        failures.push({ part: 'company', error: err });
       }
     }
-    return ok;
+    return failures;
   }
 
   return {

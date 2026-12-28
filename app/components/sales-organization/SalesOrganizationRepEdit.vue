@@ -9,6 +9,7 @@ import type {
   SalesRep,
   SalesRepDraft,
   SalesRepDraftDetails,
+  User,
 } from '#shared/types';
 import type { UseSalesRepGrantOptionsReturnType } from '@/composables/customers/useSalesRepGrantOptions';
 import type { SalesRepDraftIssue } from '@/utils/sales-rep';
@@ -22,6 +23,10 @@ const props = withDefaults(
     studioUserOptions: PlainDataItem[];
     /** The picked Studio user's name: the title of a rep without a storefront login. */
     studioUserName?: string;
+    /** The Studio users: a new rep's storefront details start from the picked one's. */
+    studioUsers?: User[];
+    /** Other reps' storefront logins, lowercase: a new rep can't use one. */
+    takenEmails?: Set<string>;
     /** A new rep starts with its Studio login switched on. */
     studioByDefault?: boolean;
     /** The organisation is active, saved and on screen: its reps can get an invite. */
@@ -35,6 +40,8 @@ const props = withDefaults(
     saved: undefined,
     organization: undefined,
     studioUserName: '',
+    studioUsers: () => [],
+    takenEmails: () => new Set<string>(),
     studioByDefault: false,
     organizationActive: true,
     unsavedChanges: false,
@@ -55,6 +62,7 @@ const issueMessage = (issue: SalesRepDraftIssue) => {
     case 'lastName':
       return t('entity_required', { entityKey: 'person.last_name' });
     case 'email':
+      if (issue.code === 'taken') return t('sales_organisations.add_rep_taken');
       return issue.code === 'required'
         ? t('entity_required', { entityKey: 'email' })
         : t('form.invalid_email');
@@ -80,6 +88,7 @@ const validationSchema = computed(() =>
       .superRefine((values, ctx) => {
         for (const issue of salesRepDraftIssues(values, {
           isNew: isNew.value,
+          takenEmails: props.takenEmails,
         })) {
           ctx.addIssue({
             code: 'custom',
@@ -156,6 +165,32 @@ const loginError = computed(() =>
 );
 
 const storefront = computed(() => !!form.values.storefront);
+
+// The other reps can load after the email is typed, or free it again.
+const emailTaken = computed(() =>
+  props.takenEmails.has(form.values.email?.trim().toLowerCase() ?? ''),
+);
+watch(emailTaken, () => form.validate({ mode: 'validated-only' }));
+
+const studioUser = computed(() =>
+  props.studioUsers.find((user) => user._id === form.values.apiUsername),
+);
+let filledFrom: User | undefined;
+watch([storefront, studioUser], ([on, user]) => {
+  if (!isNew.value || !on || !user) return;
+  const details = salesRepDetailsFromStudioUser(
+    toDetails(form.values),
+    user,
+    filledFrom,
+  );
+  filledFrom = user;
+  form.setValues(details, false);
+  // Either way clears "required" on a field left empty before. The email is
+  // checked at once: it may be another rep's.
+  if (details.email) form.validateField('email');
+  else form.validate({ mode: 'validated-only' });
+});
+
 const title = computed(
   () =>
     salesRepDraftName(

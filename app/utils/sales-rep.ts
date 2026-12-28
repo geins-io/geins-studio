@@ -248,17 +248,18 @@ export function salesRepEmail(
 
 export type SalesRepDraftIssue =
   | { path: 'firstName' | 'lastName'; code: 'required' }
-  | { path: 'email'; code: 'required' | 'invalid' }
+  | { path: 'email'; code: 'required' | 'invalid' | 'taken' }
   | { path: 'logins'; code: 'none' };
 
 /**
  * What keeps a draft from saving. Names count only with a storefront login
  * (they live on its user), the email only on a new rep (it can't change after
- * create), and every rep needs a login.
+ * create), and every rep needs a login. `takenEmails`: other reps' storefront
+ * logins, lowercase; the API answers 409 to a create with one of them.
  */
 export function salesRepDraftIssues(
   draft: SalesRepDraftDetails,
-  { isNew }: { isNew: boolean },
+  { isNew, takenEmails }: { isNew: boolean; takenEmails?: Set<string> },
 ): SalesRepDraftIssue[] {
   const issues: SalesRepDraftIssue[] = [];
   if (draft.storefront) {
@@ -273,6 +274,8 @@ export function salesRepDraftIssues(
       if (!email) issues.push({ path: 'email', code: 'required' });
       else if (!z.email().safeParse(email).success) {
         issues.push({ path: 'email', code: 'invalid' });
+      } else if (takenEmails?.has(email.toLowerCase())) {
+        issues.push({ path: 'email', code: 'taken' });
       }
     }
   }
@@ -391,7 +394,7 @@ export function salesRepTakenStudioUsers(
 const studioUserLabel = (user: User) =>
   [...new Set([fullName(user), user.email?.trim()])]
     .filter(Boolean)
-    .join(' · ');
+    .join(' – ');
 
 /**
  * The Studio picker's options for one rep: the personal users, those another
@@ -517,6 +520,42 @@ export function salesRepDraftFromStudioUser(
   apiUsername: string,
 ): Partial<SalesRepDraft> {
   return { storefront: false, apiUsername };
+}
+
+type SalesRepPersonDetails = Pick<
+  SalesRepDraft,
+  'firstName' | 'lastName' | 'email' | 'phone'
+>;
+
+const studioUserDetails = (user: User): SalesRepPersonDetails => ({
+  firstName: user.firstName?.trim() ?? '',
+  lastName: user.lastName?.trim() ?? '',
+  email: user.email?.trim() ?? '',
+  phone: user.phoneNumber?.trim() ?? '',
+});
+
+/**
+ * The storefront details with the picked Studio user's filled in where nothing
+ * is typed. A field that still holds what `filledFrom`, the user picked before,
+ * gave it counts as not typed.
+ */
+export function salesRepDetailsFromStudioUser(
+  current: SalesRepPersonDetails,
+  user: User,
+  filledFrom?: User,
+): SalesRepPersonDetails {
+  const next = studioUserDetails(user);
+  const before = filledFrom && studioUserDetails(filledFrom);
+  const fill = (key: keyof SalesRepPersonDetails) => {
+    const value = current[key].trim();
+    return !value || value === before?.[key] ? next[key] : current[key];
+  };
+  return {
+    firstName: fill('firstName'),
+    lastName: fill('lastName'),
+    email: fill('email'),
+    phone: fill('phone'),
+  };
 }
 
 /**

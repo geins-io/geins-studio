@@ -6,7 +6,7 @@
 
 A sales rep owns no name, email or phone in the API: it points to a storefront login (the Sales Portal user, which holds them), a Studio user (`apiUsername`) or both. The card is built around where the person works:
 
-- **Storefront** — a note that the details are the storefront account's own, so a change here shows everywhere, then first and last name, email and phone. On a new rep the note adds that an account with the same email becomes the rep and keeps its password, name and phone (the API ignores the typed ones). Last comes the Invite row.
+- **Storefront** — a note that the details are the storefront account's own, so a change here shows everywhere, then first and last name, email and phone. On a new rep the note adds that an account with the same email becomes the rep and keeps its password, name and phone (the API ignores the typed ones). Last comes the Invite row. When a new rep also has a Studio user, that user's name, email and phone are filled in (`salesRepDetailsFromStudioUser`), whichever of the two comes first. What someone typed stays; picking another user replaces only what the first one filled in.
 - **Studio** — the Studio user picker. Users who are already a rep are listed, but can't be picked. With nobody picked, a hint says the person has to be a user in Studio first; with a user and no storefront login, that the rep's name and email come from there.
 
 While the rep is inactive (on screen), a line at the top of the card says nothing in it is in use.
@@ -17,6 +17,7 @@ The form follows what `POST`/`PATCH /wholesale/sales-reps` accept. The rules liv
 
 - A rep needs a storefront login, a Studio user or both. The error shows at the bottom of the Works in card once a login switch has been touched, or once Save asks.
 - The **Storefront** login can only be set on a new rep: the switch shows locked on a saved one, with a tooltip saying why. To stop someone acting as a rep, turn off **Active**.
+- A new rep's email can't belong to another rep, in any organisation (`takenEmails`): "Already a sales rep". It's also checked as soon as it's filled in from a Studio user.
 - The email can't change after create, so a saved rep's shows read-only. Names and email are required, and checked on blur, only with a storefront login: they live on its user. Without one, the card title shows the saved rep's `displayName`, or the Studio user's name once one is picked (`salesRepDraftName`).
 - The **Studio** switch is view state: it can be on before a user is picked. Turning it off clears `apiUsername`.
 
@@ -46,6 +47,8 @@ A saved rep's page ends with a **Changelog** card: [`ContentChangelog`](/compone
   :organization="organization"
   :studio-user-options="studioUsers.optionsFor(entry, salesReps.entries.value)"
   :studio-user-name="studioUsers.nameOf(entry.draft.apiUsername)"
+  :studio-users="studioUsers.users.value"
+  :taken-emails="studioUsers.takenEmails(salesReps.entries.value, entry.key)"
   :studio-by-default="organization?.type === 'internal'"
   :organization-active="organizationActive"
   :unsaved-changes="hasUnsavedChanges"
@@ -62,6 +65,8 @@ A saved rep's page ends with a **Changelog** card: [`ContentChangelog`](/compone
 | `organization`       | `SalesOrganization`                 | `undefined` | The saved organisation: its name ("Sells for {organisation}") and the grants every rep holds.                                                                    |
 | `studioUserOptions`  | `PlainDataItem[]`                   | —           | The Studio picker's options ([`useSalesRepStudioUsers`](/composables/useSalesRepStudioUsers.md)).                                                                |
 | `studioUserName`     | `string`                            | `''`        | The picked Studio user's name.                                                                                                                                   |
+| `studioUsers`        | `User[]`                            | `[]`        | The Studio users: a new rep's storefront details start from the picked one's.                                                                                    |
+| `takenEmails`        | `Set<string>`                       | empty       | Other reps' storefront logins, lowercase: a new rep's email can't be one.                                                                                        |
 | `studioByDefault`    | `boolean`                           | `false`     | A new rep starts with the Studio switch on (the internal team).                                                                                                  |
 | `organizationActive` | `boolean`                           | `true`      | The organisation is active, saved and on screen. Its reps can't get an invite otherwise.                                                                         |
 | `unsavedChanges`     | `boolean`                           | `false`     | The page has unsaved changes: **Can act for** notes that it shows the last save.                                                                                 |
