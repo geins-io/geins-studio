@@ -545,9 +545,9 @@ export function salesRepInviteBlock(
 }
 
 /**
- * The reps a Save created that still need an invite to set a password:
- * entries that were drafts before it (`draftKeys`; a draft keeps its key once
- * created) and are now active reps with a storefront user. A rep switched back
+ * The created reps that still need an invite to set a password: entries that
+ * were drafts before a Save (`draftKeys`; a draft keeps its key once created)
+ * and are now active reps with a storefront user. A rep switched back
  * on keeps their password, so only creates count. Someone from the linked
  * company keeps their own too, unless their draft's email was changed.
  */

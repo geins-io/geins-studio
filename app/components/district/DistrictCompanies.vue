@@ -150,6 +150,13 @@ const movesDescription = computed(() =>
       .join(', '),
   }),
 );
+
+// Picks need the saved companies to compare with.
+const canPick = computed(() => !props.readOnly && !props.error);
+// A reload keeps the quick add in place.
+const quickAddLoading = computed(
+  () => props.loading || (props.candidatesLoading && !props.companies.length),
+);
 </script>
 
 <template>
@@ -157,39 +164,36 @@ const movesDescription = computed(() =>
     :title="$t('company', 2)"
     :description="$t('districts.companies_description')"
   >
+    <template v-if="canPick" #header-action>
+      <Skeleton v-if="quickAddLoading" class="h-9 w-60 lg:w-96" />
+      <CompanyQuickAdd
+        v-else-if="!candidatesError"
+        class="sm:w-60! lg:w-96!"
+        :companies="companies"
+        :selection="picked"
+        data-test="district-company-quick-add"
+        @add="add"
+        @remove="remove"
+      />
+    </template>
+
     <div class="flex flex-col gap-4">
-      <!-- Picks need the saved companies to compare with. -->
-      <template v-if="!readOnly && !error">
-        <!-- A reload keeps the quick add in place. -->
-        <Skeleton
-          v-if="loading || (candidatesLoading && !companies.length)"
-          class="h-10 w-full rounded-lg"
-        />
-        <div
-          v-else-if="candidatesError"
-          class="flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm"
+      <div
+        v-if="canPick && !quickAddLoading && candidatesError"
+        class="flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm"
+      >
+        <span class="text-muted-foreground">
+          {{ $t('feedback_error') }}. {{ $t('error_try_again') }}
+        </span>
+        <ButtonIcon
+          icon="retry"
+          variant="secondary"
+          size="sm"
+          @click="emit('retry-candidates')"
         >
-          <span class="text-muted-foreground">
-            {{ $t('feedback_error') }}. {{ $t('error_try_again') }}
-          </span>
-          <ButtonIcon
-            icon="retry"
-            variant="secondary"
-            size="sm"
-            @click="emit('retry-candidates')"
-          >
-            {{ $t('retry') }}
-          </ButtonIcon>
-        </div>
-        <CompanyQuickAdd
-          v-else
-          :companies="companies"
-          :selection="picked"
-          data-test="district-company-quick-add"
-          @add="add"
-          @remove="remove"
-        />
-      </template>
+          {{ $t('retry') }}
+        </ButtonIcon>
+      </div>
 
       <Feedback v-if="moving.length" type="warning" data-test="district-moves">
         <template #title>
