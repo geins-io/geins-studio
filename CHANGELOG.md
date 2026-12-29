@@ -1,5 +1,37 @@
 # Changelog
 
+## v0.10.0 - 2026-12-29
+
+### 🚀 Enhancements
+
+- **Sales organisations** — new sections for sales organisations and districts: add teams, partners and sales reps, choose which districts and companies they sell to, and see who sold what on companies and quotations ([#560](https://github.com/geins-io/geins-studio/pull/560), [#568](https://github.com/geins-io/geins-studio/pull/568), [#569](https://github.com/geins-io/geins-studio/pull/569), [#570](https://github.com/geins-io/geins-studio/pull/570), [#572](https://github.com/geins-io/geins-studio/pull/572), [#574](https://github.com/geins-io/geins-studio/pull/574), [#575](https://github.com/geins-io/geins-studio/pull/575), [#577](https://github.com/geins-io/geins-studio/pull/577), [#581](https://github.com/geins-io/geins-studio/pull/581), [#582](https://github.com/geins-io/geins-studio/pull/582), [#583](https://github.com/geins-io/geins-studio/pull/583), [#584](https://github.com/geins-io/geins-studio/pull/584), [#585](https://github.com/geins-io/geins-studio/pull/585), [#586](https://github.com/geins-io/geins-studio/pull/586), [#587](https://github.com/geins-io/geins-studio/pull/587), [#588](https://github.com/geins-io/geins-studio/pull/588), [#589](https://github.com/geins-io/geins-studio/pull/589), [#590](https://github.com/geins-io/geins-studio/pull/590), [#591](https://github.com/geins-io/geins-studio/pull/591), [#594](https://github.com/geins-io/geins-studio/pull/594), [#595](https://github.com/geins-io/geins-studio/pull/595), [#596](https://github.com/geins-io/geins-studio/pull/596), [#597](https://github.com/geins-io/geins-studio/pull/597), [#600](https://github.com/geins-io/geins-studio/pull/600), [#601](https://github.com/geins-io/geins-studio/pull/601), [#602](https://github.com/geins-io/geins-studio/pull/602), [#604](https://github.com/geins-io/geins-studio/pull/604), [#607](https://github.com/geins-io/geins-studio/pull/607), [#608](https://github.com/geins-io/geins-studio/pull/608), [#610](https://github.com/geins-io/geins-studio/pull/610), [#611](https://github.com/geins-io/geins-studio/pull/611), [#612](https://github.com/geins-io/geins-studio/pull/612), [#613](https://github.com/geins-io/geins-studio/pull/613), [#614](https://github.com/geins-io/geins-studio/pull/614), [#618](https://github.com/geins-io/geins-studio/pull/618), [#619](https://github.com/geins-io/geins-studio/pull/619))
+- Quotations — add our reference, also after the quotation is sent ([#609](https://github.com/geins-io/geins-studio/pull/609))
+- Quotations and price lists — a lock in the lists shows which ones another system maintains. Saved column options on the price lists list reset once ([#620](https://github.com/geins-io/geins-studio/pull/620))
+- Assets library — link assets to orders, one at a time or in bulk ([#540](https://github.com/geins-io/geins-studio/pull/540))
+- Login — users with many accounts can open all of them, and search for the right one ([#578](https://github.com/geins-io/geins-studio/pull/578), [#615](https://github.com/geins-io/geins-studio/pull/615))
+- Login — Studio asks you to sign in again before a session reaches its 30-day limit, instead of in the middle of work ([#579](https://github.com/geins-io/geins-studio/pull/579))
+
+### 🐛 Bug Fixes
+
+- Companies — saving a company no longer removes its additional addresses ([#567](https://github.com/geins-io/geins-studio/pull/567))
+- Companies — the VAT setting no longer shows the opposite of what it does, and is now called Charge VAT ([#549](https://github.com/geins-io/geins-studio/pull/549), [#566](https://github.com/geins-io/geins-studio/pull/566))
+- Companies — the Orders tab shows the newest orders first ([#598](https://github.com/geins-io/geins-studio/pull/598))
+- Price lists — removing one category or brand in the product selector no longer removes the others ([#606](https://github.com/geins-io/geins-studio/pull/606))
+- Lists — the rows stay on screen while a list reloads ([#616](https://github.com/geins-io/geins-studio/pull/616))
+- Edit pages — Enter in a text field no longer presses an unrelated button ([#603](https://github.com/geins-io/geins-studio/pull/603))
+- Login — a lost connection or a sleeping laptop no longer logs you out ([#564](https://github.com/geins-io/geins-studio/pull/564))
+- Security — sign-in sessions are better protected if a token leaks ([#564](https://github.com/geins-io/geins-studio/pull/564))
+
+### 🏡 Chore
+
+- Nuxt upgraded to 4.7 ([#552](https://github.com/geins-io/geins-studio/pull/552))
+
+### ❤️ Contributors
+
+- Olivia Axelsson ([@olivia-geins](https://github.com/olivia-geins))
+- 🧙‍♂️mandery ([@jmandery](https://github.com/jmandery))
+- Jan Welander ([@welander-geins](https://github.com/welander-geins))
+
 ## v0.9.2 - 2026-12-18
 
 ### 🐛 Bug Fixes
