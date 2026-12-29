@@ -238,7 +238,7 @@ Components in `app/components/` are classified as **domain** or **infrastructure
 - **Custom columns**: Use `useColumns` (`getColumns` + `orderAndFilterColumns` + `extendColumns`), not manual column defs. Use `excludeColumns` + `extendColumns` for custom cell rendering. List pages that spread API objects into rows set `defaultColumns` so fields the API ships before Studio builds them start hidden.
 - **Locked rows**: `columnLocks` puts a lock with a reason after the name (`default` and `link`); `addActionsColumn`'s `disabled` / `ariaLabel` take a function of the row; `TableView`'s `canSelectRow` locks the checkbox, and the footer's row count leaves the row out.
 - **`TableCellActions`**: Default `availableActions`: `['edit', 'copy', 'delete']`; `'remove'` is opt-in. `disabledActions` accepts static array or per-row callback.
-- **useSkeleton**: Use `:loading="loading && rows.length === 0"` to avoid duplicate key warnings when re-fetching.
+- **TableView loading**: pass the raw flag. Skeletons show on the first load only; a later load keeps the rows from before it and dims them.
 
 ---
 

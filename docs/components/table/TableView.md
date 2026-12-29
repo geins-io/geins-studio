@@ -11,7 +11,7 @@
 - Sticky pinned columns (left + right) with shadow indicators; on a selected row they take the row's tint
 - Row selection (single + multi) with `getRowId` keyed on `_id` by default, and per-row locks (see [Locked rows](#locked-rows))
 - Expandable rows with auto-expand on search match
-- Skeleton rendering while `loading` is `true` (uses [`useSkeleton`](/composables/useSkeleton))
+- Skeleton rows on the first load (uses [`useSkeleton`](/composables/useSkeleton)); later loads keep the rows and dim them (see [`loading`](#loading))
 - Empty states for "no data", "no results matching filter", and "fetch error" with optional retry slot
 - Maximize toggle (advanced mode) for full-screen review
 
@@ -160,7 +160,7 @@ TanStack column definitions. Use [`useColumns`](/composables/useColumns) to comp
 data: TData[]
 ```
 
-Row data. While `loading` is `true`, skeleton rows replace this entirely. In server mode that only happens while `data` is empty.
+Row data. While `loading` is `true`, client mode ignores changes to it: the table shows skeleton rows or the rows from before the load (see [`loading`](#loading)).
 
 ### `entityKey`
 
@@ -236,7 +236,11 @@ Filters outside the table are active. Shows the "no results" empty state (with *
 loading?: boolean
 ```
 
-Renders skeleton rows when `true`. In server mode, only while `data` is empty; with rows on screen it marks them busy and dims them instead (see [Server mode](#server-mode)).
+Skeletons are for the first load; a later load keeps what's on screen, marks it `aria-busy` and dims it once it runs past 200 ms ([`useRefetchDim`](/composables/useRefetchDim)). Pass the raw flag, also when a filter's data is loading.
+
+In client mode the rows that stay are the ones from before `loading` turned on, even if `data` changes meanwhile, so a half-applied filter never shows. They can't be selected until the load is done. Skeletons come back only when there is nothing to keep: the list was empty or had failed. An empty result with `filtered` set stays and dims.
+
+In server mode, skeletons show while `data` is empty (see [Server mode](#server-mode)).
 
 - **Default:** `false`
 
@@ -494,7 +498,7 @@ Server mode only. Every selected id, in selection order, including rows that are
 clearSelection(): void
 ```
 
-Deselects every row, including rows on other pages in server mode. [Locked rows](#locked-rows) keep their selection. Emits `selection` and, in server mode, `update:selectedIds`.
+Deselects every row, including rows on other pages in server mode. [Locked rows](#locked-rows) keep their selection. Emits `selection` and, in server mode, `update:selectedIds`. In client mode it does nothing while a reload keeps the rows; clear through `selectedIds` then.
 
 ## Slots
 

@@ -75,7 +75,7 @@ Areas (`subEntity`) to leave out, e.g. ones another tab shows.
 loading?: boolean
 ```
 
-Renders skeletons while initial data is fetched.
+Pass the raw flag. A reload keeps the rows and dims them (see [`TableView`](/components/table/TableView#loading)).
 
 - **Default:** `false`
 

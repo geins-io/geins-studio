@@ -186,6 +186,90 @@ describe('TableView — client mode', () => {
   });
 });
 
+describe('TableView — client mode loading', () => {
+  const mountLoading = async (initial: Record<string, unknown> = {}) => {
+    const props = ref<Record<string, unknown>>({ loading: true, ...initial });
+    const Host = defineComponent({
+      setup: () => () =>
+        h(TableView<Row, unknown>, {
+          columns,
+          data: [],
+          mode: TableMode.Simple,
+          ...props.value,
+        }),
+    });
+    const wrapper = await mountWithContext(Host);
+    const set = async (next: Record<string, unknown>) => {
+      props.value = { ...props.value, ...next };
+      await nextTick();
+    };
+    const skeletons = () => wrapper.findAll('tbody [data-slot="skeleton"]');
+    const busy = () => wrapper.find('[aria-busy="true"]').exists();
+    return { wrapper, set, skeletons, busy };
+  };
+
+  it('shows skeletons until the first load is done, even with rows', async () => {
+    const t = await mountLoading({ data: rows });
+    expect(t.skeletons().length).toBeGreaterThan(0);
+    expect(names(t.wrapper)).toEqual([]);
+    expect(t.busy()).toBe(false);
+
+    await t.set({ loading: false });
+    expect(t.skeletons()).toHaveLength(0);
+    expect(names(t.wrapper)).toEqual(['b', 'a', 'c']);
+  });
+
+  it('keeps the rows from before a reload until it is done', async () => {
+    const t = await mountLoading({ data: rows, loading: false });
+
+    // The parent's filter is already on, with only part of its data.
+    await t.set({ loading: true, data: [], filtered: true });
+    expect(names(t.wrapper)).toEqual(['b', 'a', 'c']);
+    expect(t.skeletons()).toHaveLength(0);
+    expect(t.busy()).toBe(true);
+
+    await t.set({ data: rows.slice(0, 1) });
+    expect(names(t.wrapper)).toEqual(['b', 'a', 'c']);
+
+    await t.set({ loading: false, data: rows.slice(1) });
+    expect(names(t.wrapper)).toEqual(['a', 'c']);
+    expect(t.busy()).toBe(false);
+  });
+
+  it('dims the kept rows once the reload runs past the delay', async () => {
+    const t = await mountLoading({ data: rows, loading: false });
+    vi.useFakeTimers();
+    try {
+      await t.set({ loading: true });
+      expect(t.wrapper.find('table').classes()).not.toContain('opacity-60');
+      vi.advanceTimersByTime(200);
+      await nextTick();
+      expect(t.wrapper.find('table').classes()).toContain('opacity-60');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    ['an empty list', {}],
+    ['a failed load', { error: true }],
+    ['a failed load with a filter on', { error: true, filtered: true }],
+  ])('shows skeletons again when %s reloads', async (_, props) => {
+    const t = await mountLoading({ loading: false, ...props });
+    expect(t.skeletons()).toHaveLength(0);
+    await t.set({ loading: true, error: false });
+    expect(t.skeletons().length).toBeGreaterThan(0);
+  });
+
+  it('keeps an empty filter result while the next filter loads', async () => {
+    const t = await mountLoading({ loading: false, filtered: true });
+    await t.set({ loading: true });
+    expect(t.skeletons()).toHaveLength(0);
+    expect(t.wrapper.text()).toContain('no_entity_found');
+    expect(t.busy()).toBe(true);
+  });
+});
+
 describe('TableView — saved columns', () => {
   // useUserRouteCookie: `${prefix}-${userId}${path}`, no user and route `/` here
   const setCookie = (name: string, value: unknown) => {
@@ -457,6 +541,25 @@ describe('TableView — select column', () => {
       'unchecked',
     ]);
     expect(t.selections.at(-1)?.map((r) => r._id)).toEqual(['1']);
+  });
+
+  it('selects nothing on the rows a reload keeps', async () => {
+    const loading = ref(false);
+    const t = await mountSelectable(rows, {
+      get loading() {
+        return loading.value;
+      },
+    });
+    loading.value = true;
+    await nextTick();
+    await t.checkboxes()[1]!.trigger('click');
+    expect(t.selections).toEqual([]);
+    expect(t.states()).toEqual(Array(4).fill('unchecked'));
+
+    loading.value = false;
+    await nextTick();
+    await t.checkboxes()[1]!.trigger('click');
+    expect(t.selections.at(-1)?.map((r) => r._id)).toEqual(['2']);
   });
 
   it('leaves locked rows out of the row count, ticked or not', async () => {

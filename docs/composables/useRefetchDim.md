@@ -31,7 +31,7 @@ const { dimmed } = useRefetchDim(refetching);
 </div>
 ```
 
-Server-mode [`TableView`](/components/table/TableView) does this itself: pass `:loading="pending"` and it shows the skeleton while it has no rows and the delayed dim otherwise.
+[`TableView`](/components/table/TableView#loading) does this itself: pass `:loading="pending"` and it shows the skeleton on the first load and the delayed dim after that.
 
 ## Parameters
 
