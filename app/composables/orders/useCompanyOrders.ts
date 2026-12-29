@@ -129,7 +129,7 @@ export const useCompanyOrders = (): UseCompanyOrdersReturnType => {
       ...(allBuyers && {
         buyer: {
           displayValue: getBuyerNameByEmail(order.email, allBuyers),
-          contentValue: order.email,
+          contentValue: [order.email],
           disabled: getBuyerNameByEmail(order.email, allBuyers) === order.email,
         },
       }),

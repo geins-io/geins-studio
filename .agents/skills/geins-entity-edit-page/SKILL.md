@@ -197,9 +197,9 @@ When showing 1+ related entities (languages, markets, sales reps, price lists, e
 dataList.push({
   label: t('channels.languages_count'),
   value: channelData?.languages ?? [],
-  displayValue: (channelData?.languages ?? []).map((l) => l.name).join(', '),
+  names: (channelData?.languages ?? []).map((l) => l.name), // hover: first 10, then "+n more"
   displayType: DataItemDisplayType.Array,
-  entityName: 'language', // used by nr_of_entity i18n key
+  entityKey: 'language', // used by nr_of_entity i18n key
 });
 ```
 

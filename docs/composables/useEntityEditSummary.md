@@ -193,6 +193,7 @@ interface DataItem {
     | Array<Record<string, unknown>>
     | Record<string, unknown>;
   displayValue?: string;
+  names?: string[];
   displayType?: DataItemDisplayType;
   entityKey?: string;
   href?: string;

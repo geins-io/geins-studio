@@ -813,7 +813,7 @@ const summary = computed<DataItem[]>(() => {
     items.push({
       label: t('group'),
       value: [group],
-      displayValue: group,
+      names: [group],
       displayType: DataItemDisplayType.Array,
       entityKey: 'group',
     });
@@ -823,7 +823,7 @@ const summary = computed<DataItem[]>(() => {
     items.push({
       label: t('tag', 2),
       value: tags,
-      displayValue: tags.join(', '),
+      names: tags,
       displayType: DataItemDisplayType.Array,
       entityKey: 'tag',
     });

@@ -1197,23 +1197,21 @@ const summary = computed<DataItem[]>(() => {
     });
   }
   if (entityData.value?.channels?.length) {
-    const displayValue = entityData.value.channels
-      .map((id: string) => accountStore.getChannelNameById(id))
-      .join(', ');
     dataList.push({
       label: t('channel', 2),
       value: entityData.value.channels,
-      displayValue,
+      names: entityData.value.channels.map((id: string) =>
+        accountStore.getChannelNameById(id),
+      ),
       displayType: DataItemDisplayType.Array,
       entityKey: 'channel',
     });
   }
   if (companyGroups.value.length) {
-    const displayValue = companyGroups.value.join(', ');
     dataList.push({
       label: t('customers.company_groups'),
       value: companyGroups.value,
-      displayValue,
+      names: companyGroups.value,
       displayType: DataItemDisplayType.Array,
       entityKey: 'company_group',
     });
@@ -1236,7 +1234,7 @@ const salesSummary = computed<DataItem[]>(() => {
       ? {
           label: t('sales_rep', 2),
           value: repNames,
-          displayValue: repNames.join(', '),
+          names: repNames,
           displayType: DataItemDisplayType.Array,
           entityKey: 'sales_rep',
         }
@@ -1247,7 +1245,7 @@ const salesSummary = computed<DataItem[]>(() => {
     dataList.push({
       label: t('customers.through_district'),
       value: throughNames,
-      displayValue: throughNames.join(', '),
+      names: throughNames,
       displayType: DataItemDisplayType.Array,
       entityKey: 'sales_rep',
     });
@@ -1282,29 +1280,32 @@ const settingsSummary = computed<DataItem[]>(() => {
   return dataList;
 });
 
+const pricingSummary = computed<DataItem[]>(() => {
+  const priceListIds = entityData.value?.priceLists;
+  if (!priceListIds?.length) return [];
+  return [
+    {
+      label: t('price_list', 2),
+      value: priceListIds,
+      names: priceListIds.map((id: string) =>
+        getEntityNameById(id, addedPriceLists.value),
+      ),
+      entityKey: 'price_list',
+      displayType: DataItemDisplayType.Array,
+    },
+  ];
+});
+
 const otherSummary = computed<DataItem[]>(() => {
   const dataList: DataItem[] = [];
   if (entityData.value?.buyers?.length) {
-    const displayValue = entityData.value.buyers
-      .map((buyer: CompanyBuyer) => fullName(buyer))
-      .join(', ');
     dataList.push({
       label: t('buyer', 2),
       value: entityData.value.buyers,
-      displayValue,
+      names: entityData.value.buyers.map((buyer: CompanyBuyer) =>
+        fullName(buyer),
+      ),
       entityKey: 'buyer',
-      displayType: DataItemDisplayType.Array,
-    });
-  }
-  if (entityData.value?.priceLists?.length) {
-    const displayValue = entityData.value.priceLists
-      .map((pl: string) => getEntityNameById(pl, addedPriceLists.value))
-      .join(', ');
-    dataList.push({
-      label: t('price_list', 2),
-      value: entityData.value.priceLists,
-      displayValue,
-      entityKey: 'price_list',
       displayType: DataItemDisplayType.Array,
     });
   }
@@ -2138,6 +2139,13 @@ if (!createMode.value) {
               <ContentDataList
                 v-if="vatNumberValidated && !createMode && otherSummary.length"
                 :data-list="otherSummary"
+              />
+              <ContentDataList
+                v-if="
+                  vatNumberValidated && !createMode && pricingSummary.length
+                "
+                :label="$t('navigation.pricing')"
+                :data-list="pricingSummary"
               />
             </template>
           </ContentEditSummary>

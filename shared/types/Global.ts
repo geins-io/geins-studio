@@ -95,6 +95,8 @@ export interface DataItem {
     | Array<Record<string, unknown>>
     | Record<string, unknown>;
   displayValue?: string;
+  /** The names a `DataItemDisplayType.Array` row shows on hover. */
+  names?: string[];
   displayType?: DataItemDisplayType;
   entityKey?: string;
   /** The number a `DataItemDisplayType.Array` row shows, when `value` holds only the first ones. */
@@ -243,7 +245,8 @@ export type Customer = ResponseEntity<CustomerBase>;
 
 export interface Tooltip {
   displayValue: string;
-  contentValue: string;
+  /** The names shown on hover: the first ones, then how many more. */
+  contentValue: string[];
   disabled?: boolean;
 }
 

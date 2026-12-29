@@ -192,6 +192,16 @@ Page size in client mode. Later changes to the prop are applied too. Ignored in 
 
 - **Default:** `30`
 
+### `keepPage`
+
+```ts
+keepPage?: boolean
+```
+
+Client mode: stay on the current page when `data` changes, for a table whose rows can be removed. Without it every new `data` array goes back to page 1. More rows than before, a search or a new sort still start from page 1, and a last page that empties steps back one. Read once at setup.
+
+- **Default:** `false`
+
 ### `pageSizes`
 
 ```ts
@@ -316,7 +326,7 @@ A locked row is one the user can see but not change, e.g. a grant that comes fro
 - The header checkbox ignores it: it ticks when every free row on the page is selected, and select all or clear changes only the free rows.
 - Nothing in the table changes its selection, `clearSelection()` included (`keepLockedSelection`, `shared/utils/table-selection.ts`). Only `selectedIds` does.
 - `selection` still emits it while it's selected, so map the emit back onto the parent's own list rather than replacing it: `applyPickedIds(current, pickableIds, pickedIds)` (same file) changes only the pickable ids and keeps the list's order.
-- Keep `data` independent of the selection, or every row on one page (`pageSize`): a new `data` array sends a client-mode table back to page 1. The ticks belong in `selectedIds`.
+- Keep `data` independent of the selection, or every row on one page (`pageSize`): a new `data` array sends a client-mode table back to page 1 (unless [`keepPage`](#keeppage) is set). The ticks belong in `selectedIds`.
 - The header checkbox is disabled when the page has no free row.
 - The footer's "X of Y selected" leaves it out of both numbers.
 - Server mode: the lock covers loaded rows only, and the footer counts every row.

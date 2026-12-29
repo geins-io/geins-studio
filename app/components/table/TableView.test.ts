@@ -175,6 +175,91 @@ describe('TableView — client mode', () => {
     expect(names(wrapper)).toEqual(['b', 'a', 'c']);
   });
 
+  describe('keepPage', () => {
+    const many = (count: number): Row[] =>
+      Array.from({ length: count }, (_, i) => ({
+        _id: `${i}`,
+        name: `row ${i}`,
+      }));
+    const mountPaged = async (keepPage: boolean) => {
+      const data = ref(many(5));
+      const Host = defineComponent({
+        setup: () => () =>
+          h(TableView<Row, unknown>, {
+            columns,
+            data: data.value,
+            mode: TableMode.Simple,
+            pageSize: 2,
+            keepPage,
+          }),
+      });
+      const wrapper = await mountWithContext(Host);
+      const setData = async (next: Row[]) => {
+        data.value = next;
+        await nextTick();
+        await nextTick();
+      };
+      return { wrapper, setData };
+    };
+
+    it('stays on the page when a row is removed', async () => {
+      const { wrapper, setData } = await mountPaged(true);
+      await nextPageButton(wrapper).trigger('click');
+      expect(names(wrapper)).toEqual(['row 2', 'row 3']);
+
+      await setData(many(5).filter((row) => row._id !== '2'));
+      expect(names(wrapper)).toEqual(['row 3', 'row 4']);
+    });
+
+    it('steps back when the last page empties, and to page 1 for more rows', async () => {
+      const { wrapper, setData } = await mountPaged(true);
+      await nextPageButton(wrapper).trigger('click');
+      await nextPageButton(wrapper).trigger('click');
+      expect(names(wrapper)).toEqual(['row 4']);
+
+      await setData(many(4));
+      expect(names(wrapper)).toEqual(['row 2', 'row 3']);
+
+      await setData(many(5));
+      expect(names(wrapper)).toEqual(['row 0', 'row 1']);
+    });
+
+    it('steps back when a reload answers fewer rows before it ends', async () => {
+      const data = ref(many(5));
+      const loading = ref(false);
+      const Host = defineComponent({
+        setup: () => () =>
+          h(TableView<Row, unknown>, {
+            columns,
+            data: data.value,
+            mode: TableMode.Simple,
+            pageSize: 2,
+            keepPage: true,
+            loading: loading.value,
+          }),
+      });
+      const wrapper = await mountWithContext(Host);
+      await nextPageButton(wrapper).trigger('click');
+      await nextPageButton(wrapper).trigger('click');
+
+      loading.value = true;
+      await nextTick();
+      data.value = many(4);
+      await nextTick();
+      loading.value = false;
+      await nextTick();
+      await nextTick();
+      expect(names(wrapper)).toEqual(['row 2', 'row 3']);
+    });
+
+    it('goes back to page 1 without it', async () => {
+      const { wrapper, setData } = await mountPaged(false);
+      await nextPageButton(wrapper).trigger('click');
+      await setData(many(5).filter((row) => row._id !== '2'));
+      expect(names(wrapper)).toEqual(['row 0', 'row 1']);
+    });
+  });
+
   it('keeps the loading skeleton the same between reads', async () => {
     // A new skeleton per read resets the page index on every render, which
     // re-renders the table again: an endless microtask loop that freezes the page.

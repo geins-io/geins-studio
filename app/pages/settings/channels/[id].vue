@@ -795,34 +795,29 @@ const summary = computed<DataItem[]>(() => {
     const channelData: Channel = entityData.value;
     if (channelData?.languages?.length) {
       const activeLanguages = channelData.languages.filter((l) => l.active);
-      const displayValue = activeLanguages
-        .map(
-          (l) =>
-            allLanguages.value.find((al) => al._id === l._id)?.name ?? l._id,
-        )
-        .join(', ');
+      const names = activeLanguages.map(
+        (l) => allLanguages.value.find((al) => al._id === l._id)?.name ?? l._id,
+      );
       dataList.push({
         label: t('language', activeLanguages.length),
         value: activeLanguages.map((l) => l._id),
-        displayValue: displayValue || t('none'),
+        names: names.length ? names : [t('none')],
         displayType: DataItemDisplayType.Array,
         entityKey: 'language',
       });
     }
     if (channelData?.markets?.length) {
       const activeMarkets = channelData.markets.filter((m) => m.active);
-      const displayValue = activeMarkets
-        .map((m) => {
-          const full = allMarkets.value.find((am) => am._id === m._id);
-          return full
-            ? `${full.country?.name ?? m._id} (${full.currency?._id ?? ''})`
-            : m._id;
-        })
-        .join(', ');
+      const names = activeMarkets.map((m) => {
+        const full = allMarkets.value.find((am) => am._id === m._id);
+        return full
+          ? `${full.country?.name ?? m._id} (${full.currency?._id ?? ''})`
+          : m._id;
+      });
       dataList.push({
         label: t('market', activeMarkets.length),
         value: activeMarkets.map((m) => m._id),
-        displayValue: displayValue || t('none'),
+        names: names.length ? names : [t('none')],
         displayType: DataItemDisplayType.Array,
         entityKey: 'market',
       });
@@ -830,11 +825,10 @@ const summary = computed<DataItem[]>(() => {
     if (channelPayments.value?.length) {
       const activePayments = channelPayments.value.filter((p) => p.active);
       if (activePayments.length) {
-        const displayValue = activePayments.map((p) => p.name).join(', ');
         dataList.push({
           label: t('channels.tab_payments'),
           value: activePayments.map((p) => p._id),
-          displayValue,
+          names: activePayments.map((p) => p.name),
           displayType: DataItemDisplayType.Array,
           entityKey: 'payment_method',
         });

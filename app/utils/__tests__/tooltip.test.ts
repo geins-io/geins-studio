@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
-import { createTooltip } from '../tooltip';
+import { createTooltip, tooltipNames } from '../tooltip';
 
 const t = (
   key: string,
@@ -13,7 +13,7 @@ describe('createTooltip', () => {
     const result = createTooltip({ items: [], entityKey: 'products', t });
     expect(result.disabled).toBe(true);
     expect(result.displayValue).toBe('no_entity');
-    expect(result.contentValue).toBe('');
+    expect(result.contentValue).toEqual([]);
   });
 
   it('returns disabled tooltip when items is undefined (default)', () => {
@@ -38,7 +38,7 @@ describe('createTooltip', () => {
       formatter: (item) => item.name,
       t,
     });
-    expect(result.contentValue).toBe('A, B');
+    expect(result.contentValue).toEqual(['A', 'B']);
   });
 
   it('returns empty contentValue when no formatter is provided', () => {
@@ -47,7 +47,7 @@ describe('createTooltip', () => {
       entityKey: 'products',
       t,
     });
-    expect(result.contentValue).toBe('');
+    expect(result.contentValue).toEqual([]);
   });
 
   it('uses custom emptyMessage when provided and items are empty', () => {
@@ -78,7 +78,7 @@ describe('createTooltip', () => {
       expect(result).toEqual({
         disabled: false,
         displayValue: 'nr_of_entity:2:2',
-        contentValue: 'A, B',
+        contentValue: ['A', 'B'],
       });
     });
 
@@ -92,7 +92,7 @@ describe('createTooltip', () => {
       expect(result).toEqual({
         disabled: true,
         displayValue: 'nr_of_entity:3:3',
-        contentValue: '',
+        contentValue: [],
       });
     });
 
@@ -107,7 +107,7 @@ describe('createTooltip', () => {
       expect(result).toEqual({
         disabled: true,
         displayValue: 'nr_of_entity:3:3',
-        contentValue: '',
+        contentValue: [],
       });
     });
 
@@ -122,7 +122,7 @@ describe('createTooltip', () => {
         expect(result).toEqual({
           disabled: true,
           displayValue: 'no_entity::2',
-          contentValue: '',
+          contentValue: [],
         });
       }
     });
@@ -136,6 +136,29 @@ describe('createTooltip', () => {
       t,
     });
     expect(result.disabled).toBe(false);
-    expect(result.contentValue).toBe('only');
+    expect(result.contentValue).toEqual(['only']);
+  });
+});
+
+describe('tooltipNames', () => {
+  const names = Array.from({ length: 12 }, (_, i) => `Company ${i + 1}`);
+
+  it('lists the first 10 and counts the rest', () => {
+    const { text, more } = tooltipNames(names);
+    expect(text.startsWith('Company 1, Company 2, ')).toBe(true);
+    expect(text.endsWith('Company 10')).toBe(true);
+    expect(more).toBe(2);
+  });
+
+  it('counts from the total when the names are only the first ones', () => {
+    expect(tooltipNames(names, 312).more).toBe(302);
+  });
+
+  it('lists up to 10 names in full, trimmed', () => {
+    expect(tooltipNames(names.slice(0, 10)).more).toBe(0);
+    expect(tooltipNames(['Oy ', 'Nord, SIA'])).toEqual({
+      text: 'Oy, Nord, SIA',
+      more: 0,
+    });
   });
 });

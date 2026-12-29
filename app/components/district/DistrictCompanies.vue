@@ -5,7 +5,6 @@ import type {
   SalesDistrictPlacedAccount,
 } from '#shared/types';
 import { TableMode } from '#shared/types';
-import { entityListUrl } from '#shared/utils/entities';
 import {
   districtCompanyMoves,
   formatSalesSource,
@@ -74,10 +73,6 @@ const rows = computed(() =>
   }),
 );
 
-// Every company on one page: a remove hands the table a new array, and TanStack
-// would jump back to page 1.
-const pageSize = computed(() => Math.max(rows.value.length, 30));
-
 // Only what's added: the company list still names the old district of one that
 // was just saved here.
 const moving = computed(() =>
@@ -134,10 +129,6 @@ const columns = computed<ColumnDef<CompanyRow>[]>(() =>
   ),
 );
 
-const companiesListUrl = computed(() => ({
-  path: entityListUrl('company'),
-  query: { district: props.districtId },
-}));
 const movesDescription = computed(() =>
   t('districts.moves_description', {
     companies: moving.value
@@ -232,7 +223,8 @@ const quickAddLoading = computed(
           :mode="TableMode.Simple"
           :columns="columns"
           :data="rows"
-          :page-size="pageSize"
+          :page-size="15"
+          keep-page
           :loading="loading"
           :error="error"
           :on-retry="() => emit('retry')"
@@ -242,18 +234,6 @@ const quickAddLoading = computed(
           :empty-description="$t('districts.no_companies')"
         />
       </div>
-
-      <Button
-        v-if="placed.length"
-        as-child
-        variant="secondary"
-        size="sm"
-        class="self-start"
-      >
-        <NuxtLink :to="companiesListUrl" data-test="district-open-companies">
-          {{ $t('districts.open_in_companies') }}
-        </NuxtLink>
-      </Button>
     </div>
   </ContentEditCard>
 </template>

@@ -30,6 +30,8 @@ const _props = withDefaults(
             Array.isArray(item.value) &&
             item.displayType === DataItemDisplayType.Array
           "
+          :names="item.names"
+          :total="item.count"
         >
           {{
             $t(
@@ -41,9 +43,6 @@ const _props = withDefaults(
               item.count ?? item.value.length,
             )
           }}
-          <template #tooltip>
-            {{ item.displayValue }}
-          </template>
         </ContentTextTooltip>
         <ContentTextCopy
           v-else-if="item.displayType === DataItemDisplayType.Copy"

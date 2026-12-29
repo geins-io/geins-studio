@@ -73,6 +73,11 @@ const props = withDefaults(
     /** External filters are active — shows the filtered empty state. */
     filtered?: boolean;
     pageSizes?: number[];
+    /**
+     * Client mode: stay on the page when `data` changes, e.g. after a row is
+     * removed. More rows, a search or a new sort still start from page 1.
+     */
+    keepPage?: boolean;
   }>(),
   {
     entityKey: 'row',
@@ -87,6 +92,7 @@ const props = withDefaults(
     dimInactiveRows: false,
     dataSource: 'client',
     filtered: false,
+    keepPage: false,
     pageSizes: () => [30, 60, 120, 240],
     pinnedState: () => ({
       left: ['select'],
@@ -475,6 +481,7 @@ const table = useVueTable({
     return serverMode ? props.rowCount : undefined;
   },
   manualPagination: serverMode,
+  autoResetPageIndex: props.keepPage && !serverMode ? false : undefined,
   manualSorting: serverMode,
   manualFiltering: serverMode,
   // The backend sorts by a single field.
@@ -649,6 +656,24 @@ watch(
     if (!serverMode && !minimalMode.value) table.setPageSize(size);
   },
 );
+
+if (props.keepPage && !serverMode) {
+  watch(
+    // The rows on screen: during a reload they lag behind `data`.
+    [() => tableData.value.length, globalFilter, sorting],
+    ([count, filter, sort], [oldCount, oldFilter, oldSort]) => {
+      if (count > oldCount || filter !== oldFilter || sort !== oldSort) {
+        table.setPageIndex(0);
+        return;
+      }
+      // The last page may have lost its only row.
+      const lastPage = Math.max(0, table.getPageCount() - 1);
+      if (table.getState().pagination.pageIndex > lastPage)
+        table.setPageIndex(lastPage);
+    },
+    { flush: 'post' },
+  );
+}
 
 // Auto-expand all rows when searching in expandable tables
 watch(

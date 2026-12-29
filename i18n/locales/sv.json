@@ -950,7 +950,6 @@
     "leaves_title": "Ett företag lämnar distriktet | {count} företag lämnar distriktet",
     "leaves_description": "När du sparar hamnar {companies} utan distrikt, så säljare når dem bara om de har dem direkt.",
     "save_failed_kept": "Det som misslyckades är fortfarande inte sparat. | De {count} som misslyckades är fortfarande inte sparade.",
-    "open_in_companies": "Öppna i företag",
     "held_by": "Innehas av",
     "held_by_description": "Säljorganisationer och säljare som kan agera för alla företag i det här distriktet. Ges på organisationen eller på säljaren.",
     "no_holders": "Ingen säljorganisation eller säljare har det här distriktet än.",

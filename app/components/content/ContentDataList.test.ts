@@ -18,7 +18,7 @@ const mountRow = (item: Partial<DataItem>) =>
         {
           label: 'Reaches',
           value: ['Acme', 'Nord'],
-          displayValue: 'Acme, Nord',
+          names: ['Acme', 'Nord'],
           displayType: DataItemDisplayType.Array,
           entityKey: 'company',
           ...item,
