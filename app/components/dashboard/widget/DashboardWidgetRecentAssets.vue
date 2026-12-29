@@ -4,7 +4,7 @@ import { TableMode } from '#shared/types';
 import { entityListUrl } from '#shared/utils/entities';
 import { DASHBOARD_BOARD_CONTEXT, findUserByRef } from '@/lib/dashboard';
 import { DASHBOARD_LIST_LIMIT } from '@/lib/dashboard-data';
-import type { ColumnDef } from '@tanstack/vue-table';
+import type { ColumnDef, Row, Table } from '@tanstack/vue-table';
 import { LucideImage, TableCellAssetThumbnail } from '#components';
 
 defineProps<{
@@ -15,7 +15,8 @@ const { t } = useI18n();
 const { assetApi, userApi } = useGeinsRepository();
 const { formatRelativeDate } = useDate();
 const { user: me } = storeToRefs(useUserStore());
-const { getBasicCellStyle, getBasicHeaderStyle } = useColumns<Asset>();
+const { getColumns, setColumnOrder, getBasicCellStyle, getBasicHeaderStyle } =
+  useColumns<Asset>();
 const board = inject(DASHBOARD_BOARD_CONTEXT, null);
 
 // `all: true` is every live asset (trash is its own query)
@@ -83,64 +84,68 @@ watch(movingAssetIds, (moving, before) => {
   }
 });
 
-// Two fixed columns rather than `getColumns`, which derives them from the
-// first row: the empty state keeps its header.
-const columns = computed((): ColumnDef<Asset>[] => [
-  {
-    id: 'name',
-    header: ({ table }) =>
-      h('div', { class: getBasicHeaderStyle(table) }, t('file', 1)),
-    // Thumbnail beside the name (opens the asset) over who uploaded it. Plain
-    // text while the board is edited, like the other lists' links.
-    cell: ({ row }) =>
-      h('div', { class: 'flex h-[52px] min-w-0 items-center gap-2 px-3' }, [
-        h(TableCellAssetThumbnail, {
-          type: row.original.type,
-          url: row.original.url,
-          alt: row.original.name,
-          className: 'shrink-0',
-        }),
-        h('div', { class: 'flex min-w-0 flex-col' }, [
-          board?.editing.value
-            ? h('span', { class: 'truncate text-sm' }, row.original.name)
-            : h(
-                'button',
-                {
-                  type: 'button',
-                  class: 'truncate text-left text-sm hover:underline',
-                  onClick: () => openAsset(row.original),
-                },
-                row.original.name,
-              ),
-          h(
-            'p',
-            { class: 'text-muted-foreground truncate text-xs' },
-            uploader(row.original.createdBy),
+// Thumbnail beside the name (opens the asset) over who uploaded it. Plain
+// text while the board is edited, like the other lists' links.
+const nameCell = ({ row }: { row: Row<Asset> }) =>
+  h('div', { class: 'flex h-[52px] min-w-0 items-center gap-2 px-3' }, [
+    h(TableCellAssetThumbnail, {
+      type: row.original.type,
+      url: row.original.url,
+      alt: row.original.name,
+      className: 'shrink-0',
+    }),
+    h('div', { class: 'flex min-w-0 flex-col' }, [
+      board?.editing.value
+        ? h('span', { class: 'truncate text-sm' }, row.original.name)
+        : h(
+            'button',
+            {
+              type: 'button',
+              class: 'truncate text-left text-sm hover:underline',
+              onClick: () => openAsset(row.original),
+            },
+            row.original.name,
           ),
-        ]),
-      ]),
-  },
-  {
-    id: 'createdAt',
-    header: ({ table }) =>
       h(
-        'div',
-        { class: cn(getBasicHeaderStyle(table), 'justify-end') },
-        t('dashboards.widgets.recent_assets.added'),
+        'p',
+        { class: 'text-muted-foreground truncate text-xs' },
+        uploader(row.original.createdBy),
       ),
-    cell: ({ table, row }) =>
-      h(
-        'div',
-        {
-          class: cn(
-            getBasicCellStyle(table),
-            'text-muted-foreground justify-end text-xs whitespace-nowrap',
-          ),
-        },
-        formatRelativeDate(row.original.createdAt),
+    ]),
+  ]);
+
+const addedHeader = ({ table }: { table: Table<Asset> }) =>
+  h(
+    'div',
+    { class: cn(getBasicHeaderStyle(table), 'justify-end') },
+    t('dashboards.widgets.recent_assets.added'),
+  );
+
+const addedCell = ({ table, row }: { table: Table<Asset>; row: Row<Asset> }) =>
+  h(
+    'div',
+    {
+      class: cn(
+        getBasicCellStyle(table),
+        'text-muted-foreground justify-end text-xs whitespace-nowrap',
       ),
-  },
-]);
+    },
+    formatRelativeDate(row.original.createdAt),
+  );
+
+const columns = computed(() => {
+  const generated = getColumns(rows.value, {
+    includeColumns: ['name', 'createdAt'],
+    columnTitles: { name: t('file', 1) },
+  }).map((column): ColumnDef<Asset> => {
+    if (column.id === 'name') return { ...column, cell: nameCell };
+    if (column.id === 'createdAt') {
+      return { ...column, id: column.id, header: addedHeader, cell: addedCell };
+    }
+    return column;
+  });
+  return setColumnOrder(generated, 'name', 0);
+});
 </script>
 
 <template>
