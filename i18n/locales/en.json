@@ -955,7 +955,6 @@
     "no_holders": "No sales organisation or rep holds this district yet.",
     "changelog_description": "Changes to this district, including companies placed in it or moved out.",
     "read_only_title": "Read-only district",
-    "read_only_description": "Maintained in {source}, so it can't be renamed, deleted or given other companies here.",
     "read_only_tooltip": "Maintained in {source}",
     "delete_confirm": "{name} will be permanently deleted.",
     "delete_confirm_holders": "{holders} will lose it.",
@@ -965,6 +964,7 @@
   },
   "you": "You",
   "managed_externally": "Managed externally, outside of Studio. Such as from your ERP.",
+  "managed_externally_in": "Managed externally in {source}, outside of Studio.",
   "pricing": {
     "price_list_channel": "Channel",
     "price_list_currency": "Currency",

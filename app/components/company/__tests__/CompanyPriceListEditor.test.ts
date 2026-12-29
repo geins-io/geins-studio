@@ -204,6 +204,19 @@ describe('CompanyPriceListEditor — read-only lists', () => {
     expect(has(editor, 'price-list-inactive')).toBe(false);
   });
 
+  it('names the system in the lock only when it is known', async () => {
+    respond();
+    const lockText = async (identifier: string) => {
+      const editor = await mountEditor(
+        '41',
+        listOf({ _id: '41', readOnly: true, identifier }),
+      );
+      return editor.find('[data-test="price-list-lock"]').text();
+    };
+    expect(await lockText('MONC-1')).toContain('managed_externally_in');
+    expect(await lockText('ABC-1')).not.toContain('managed_externally_in');
+  });
+
   it('says when an ERP list is inactive', async () => {
     respond();
     const editor = await mountEditor(

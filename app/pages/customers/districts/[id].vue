@@ -462,16 +462,6 @@ if (!createMode.value) {
           v-if="currentTab === 0"
           :key="`tab-${currentTab}`"
         >
-          <Feedback v-if="readOnly" type="info" data-test="district-read-only">
-            <template #title>{{ $t('districts.read_only_title') }}</template>
-            <template #description>
-              {{
-                $t('districts.read_only_description', {
-                  source: formatSalesSource(district?.source ?? ''),
-                })
-              }}
-            </template>
-          </Feedback>
           <form class="contents" @submit.prevent>
             <ContentEditCard
               :title="
@@ -577,7 +567,25 @@ if (!createMode.value) {
         </ContentEditMainContent>
       </KeepAlive>
       <template #sidebar>
-        <ContentEditSummary v-bind="summaryProps" />
+        <ContentEditSummary v-bind="summaryProps">
+          <template v-if="readOnly" #before-summary>
+            <Item variant="outline" data-test="district-read-only">
+              <ItemMedia variant="icon">
+                <LucideLock class="text-muted-foreground" />
+              </ItemMedia>
+              <ItemContent>
+                <ItemTitle>{{ $t('districts.read_only_title') }}</ItemTitle>
+                <ItemDescription>
+                  {{
+                    $t('managed_externally_in', {
+                      source: formatSalesSource(district?.source ?? ''),
+                    })
+                  }}
+                </ItemDescription>
+              </ItemContent>
+            </Item>
+          </template>
+        </ContentEditSummary>
       </template>
     </ContentEditMain>
   </ContentEditWrap>

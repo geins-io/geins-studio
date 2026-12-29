@@ -33,6 +33,7 @@ import {
 } from '#shared/utils/entities';
 import {
   getFreeCompanyPriceListSlots,
+  getPriceListSource,
   isErpControlledCompany,
   isOwnAccountPriceList,
 } from '#shared/utils/price-list';
@@ -732,6 +733,9 @@ const companyPriceListRows = computed<CompanyPriceListRow[]>(() =>
     productCount: entry.productCount,
     active: entry.active,
     readOnly: entry.readOnly,
+    source: entry.saved
+      ? formatSalesSource(getPriceListSource(entry.saved))
+      : '',
     draft: !entry.saved,
   })),
 );
@@ -826,7 +830,11 @@ const companyPriceListColumns = computed(() => {
                   h(LucideLock, { class: 'text-muted-foreground size-4' }),
                 ),
               ),
-              h(TooltipContent, null, () => t('managed_externally')),
+              h(TooltipContent, null, () =>
+                row.original.source
+                  ? t('managed_externally_in', { source: row.original.source })
+                  : t('managed_externally'),
+              ),
             ]),
           ),
       ]),

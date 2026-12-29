@@ -10,6 +10,7 @@ import {
   getBaseRuleProductIds,
   getCompanyPriceListSaveAction,
   getFreeCompanyPriceListSlots,
+  getPriceListSource,
   getPriceListSummaryCounts,
   getRecalculatedPriceListFields,
   getUnavailablePriceListFields,
@@ -34,6 +35,30 @@ describe('isErpControlledCompany', () => {
   it('is false without an external id', () => {
     expect(isErpControlledCompany({})).toBe(false);
     expect(isErpControlledCompany(undefined)).toBe(false);
+  });
+});
+
+describe('getPriceListSource', () => {
+  it('knows the Monitor import by its identifiers', () => {
+    expect(getPriceListSource({ readOnly: true, identifier: 'MON-12' })).toBe(
+      'monitor',
+    );
+    expect(getPriceListSource({ readOnly: true, identifier: 'MONC-7' })).toBe(
+      'monitor',
+    );
+  });
+
+  it('is empty for other read-only lists', () => {
+    expect(getPriceListSource({ readOnly: true, identifier: 'MONTHLY' })).toBe(
+      '',
+    );
+    expect(getPriceListSource({ readOnly: true })).toBe('');
+  });
+
+  it('is empty for a list Studio can change', () => {
+    expect(getPriceListSource({ readOnly: false, identifier: 'MON-12' })).toBe(
+      '',
+    );
   });
 });
 

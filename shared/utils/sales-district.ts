@@ -77,9 +77,14 @@ export function districtHolderRows(
   ];
 }
 
-/** `monitor` → `Monitor`: the API names the source system by a lowercase id. */
+/**
+ * `monitor` → `Monitor`: the API names the source system by a lowercase id.
+ * Quotations call the same system `monitor-erp`.
+ */
 export function formatSalesSource(source: string): string {
-  return source ? source.charAt(0).toUpperCase() + source.slice(1) : '';
+  if (!source) return '';
+  const name = source.replace(/-erp$/, '');
+  return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
 /** Accepts a plain array or a paged/`{ items }` envelope; anything else → []. */
