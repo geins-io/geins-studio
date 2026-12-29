@@ -5,6 +5,8 @@ import type {
   ProductPriceListCreate,
   ProductPriceListUpdate,
 } from '#shared/types';
+import { getPriceListSource } from '#shared/utils/price-list';
+import { formatSalesSource } from '#shared/utils/sales-district';
 
 // `active: undefined` keeps Vue from casting an absent boolean prop to `false`.
 const props = withDefaults(
@@ -53,6 +55,9 @@ const draft = ref<ProductPriceListUpdate>({
 });
 
 const readOnly = computed(() => !!props.priceList?.readOnly);
+const externalSource = computed(() =>
+  props.priceList ? formatSalesSource(getPriceListSource(props.priceList)) : '',
+);
 
 const editor = usePriceListEditor({
   priceListId: listId,
@@ -193,7 +198,11 @@ defineExpose({ afterSave, refreshCounts });
                 {{ $t('pricing.price_list_read_only_title') }}
               </ItemTitle>
               <ItemDescription>
-                {{ $t('managed_externally') }}
+                {{
+                  externalSource
+                    ? $t('managed_externally_in', { source: externalSource })
+                    : $t('managed_externally')
+                }}
               </ItemDescription>
             </ItemContent>
           </Item>

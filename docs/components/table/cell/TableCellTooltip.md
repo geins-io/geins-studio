@@ -15,7 +15,7 @@
   cell: ({ row }) =>
     h(TableCellTooltip, {
       displayValue: row.original.shortRef,
-      contentValue: row.original.fullRef,
+      contentValue: [row.original.fullRef],
       disabled: !row.original.fullRef,
     }),
 }
@@ -36,10 +36,10 @@ Always-visible value.
 ### `contentValue`
 
 ```ts
-contentValue: string;
+contentValue: string[];
 ```
 
-Tooltip content (only shown when `disabled` is `false`).
+Names shown on hover, the first 10 and then "+n more" (only shown when `disabled` is `false`).
 
 ### `disabled`
 
@@ -54,7 +54,7 @@ When `true`, suppresses the tooltip and renders `displayValue` muted.
 ```ts
 interface Tooltip {
   displayValue: string;
-  contentValue: string;
+  contentValue: string[];
   disabled?: boolean;
 }
 ```

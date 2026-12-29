@@ -1,13 +1,13 @@
 # `CompanyPriceListEditor`
 
-`CompanyPriceListEditor` edits a company's own (Studio-managed) price list: global rules, product selection and the company price grid. An ERP-managed (`readOnly`) list opens in it read-only. It hosts a [`usePriceListEditor`](/composables/usePriceListEditor) instance and renders it with [`PriceListEditor`](/components/price-list/PriceListEditor). The company page shows it in a sub view of the Pricing tab, and "Save company" saves what it edits.
+`CompanyPriceListEditor` edits a company's own (Studio-managed) price list: global rules, product selection and the company price grid. An ERP-managed (`readOnly`) list opens in it read-only. It hosts a [`usePriceListEditor`](/composables/usePriceListEditor) instance and renders it with [`PriceListEditor`](/components/price-list/PriceListEditor). The company page shows it in a sub-page of the Pricing tab, and "Save company" saves what it edits.
 
 It's the per-list unit: a page that offers several company lists (one per channel and currency) renders one per list, each with its own `listKey`.
 
 ## Features
 
 - **A header card for the list:** a `ContentEditCard` titled with its name, with channel · currency as the description and an Active/Inactive `StatusBadge` (from `active`). Its body holds the manual and volume price counts (`fields: ['counts']`, left out while the API has none or the read fails); with nothing to show (a draft), the card is just its header. A draft takes its name, channel and currency from `seed`.
-- **Read-only lists.** For a `readOnly` (ERP) list, `usePriceListEditor` runs read-only: the saved rows load through `query`, `PriceListEditor` shows only the searchable grid (no rules, no selection) and the volume pricing panel is view only. The header card adds the lock ("Managed externally…"), and the inactive notice when the list is inactive.
+- **Read-only lists.** For a `readOnly` (ERP) list, `usePriceListEditor` runs read-only: the saved rows load through `query`, `PriceListEditor` shows only the searchable grid (no rules, no selection) and the volume pricing panel is view only. The header card adds the lock ("Managed externally…", naming the system when it's known), and the inactive notice when the list is inactive.
 - **Its own draft and editor.** A new list starts from `seed`, the create body without content; an existing one loads its rules and selection on mount (`fields: ['rules', 'selectionquery']`), since `CustomerPriceList` leaves them out.
 - **A draft started from another list.** A draft that mounts with dirty `content` (from `useCompanyPriceLists`' `addDraft` with a source) opens with it: its rules and selection seed the editor and its manual rows go into the first preview. That content is all new, so `dirty` stays `true` until `afterSave`, edited or not.
 - **New lists preview too.** Without an id, the preview posts the draft to `POST product/pricelist/preview`, and volume pricing works out prices locally.
@@ -134,4 +134,4 @@ Re-reads the header's manual and volume price counts. `afterSave` already calls 
 ## Notes
 
 - Mount it lazily and keep it mounted (`v-if` once opened, then `v-show`), so edits survive going back to the Pricing cards.
-- Consumers: `app/pages/customers/companies/[id].vue` (Pricing tab sub view).
+- Consumers: `app/pages/customers/companies/[id].vue` (Pricing tab sub-page).

@@ -15,7 +15,8 @@ Feature UX is prototyped in the **`studio-prototypes`** repo (`github.com/geins-
 
 1. Locate the feature's prototype and read it end to end — components, states, flows, copy.
 2. Extract the discrete capabilities (each becomes one issue, roughly one PR's worth).
-3. Note anything the prototype fakes (mock catalogues, hardcoded data) — those become explicit "real-API" follow-ups, not silent gaps.
+3. Map every UI part to a Studio component (see "UI parts table" below). The prototype sometimes invents parts Studio already has.
+4. Note anything the prototype fakes (mock catalogues, hardcoded data) — those become explicit "real-API" follow-ups, not silent gaps.
 
 ## Project & milestone structure
 
@@ -37,10 +38,25 @@ For each Phase-1 capability, draft an issue (via `save_issue`) that is **impleme
 
 - **Title**: imperative, scoped to one PR.
 - **Prototype reference (when one exists)**: a concrete pointer to **where in the prototype to look** — the file path plus the specific component/section/state (e.g. `upload-wizard.jsx` → `AssetWizardReview`, the "matched" view). This is what the builder re-opens at implementation time, so be precise; it's how they avoid missing details or inventing behaviour.
-- **Body**: what to build; the codebase conventions it must follow (repo/type registration, page patterns, i18n, docs); reuse-first note (check for a shadcn-vue primitive or existing app component before hand-rolling); and explicit open questions to confirm before coding.
+- **Body**: what to build; the codebase conventions it must follow (repo/type registration, page patterns, i18n, docs); the **UI parts table** (below); and explicit open questions to confirm before coding.
 - **Links**: the parent/related issues, and the prototype path.
 - **Milestone**: place it in its phase. (Estimates/priority conventions: skip for now.)
 - **Temporary scaffolding**: if the slice needs mock/phase-gated code, say so and point at the cutover ledger (`docs/domains/assets-cutover.md`) discipline.
+
+## UI parts table
+
+Every issue with UI lists its parts, so reuse is settled before anyone builds:
+
+| Part (prototype ref) | Studio component | Status | Decision |
+| --- | --- | --- | --- |
+| Sales reps table | `TableView` + `getColumns()`: `name` link, `districts` tags, `status` | existing | |
+| Browse panel | `SelectorPanel`, which only knows products, categories, brands and SKUs | extend | Approved: let it take other entities as options |
+| Pick list with "Everyone" | none | new | Needs a decision |
+
+- **Look at the code, not the names.** Open the component and check that it does what the part needs. For a table, name each column's type (`docs/composables/useColumns.md` → "Column types").
+- **existing** needs no decision. **extend** needs one when the change shows elsewhere. **new** always does. Rules: `geins-ui-components` → "Reuse first".
+- **Bring every open decision to the user in one list**, across all the issues you draft, each with a recommendation. They settle design questions with the designer. An issue with an undecided part isn't ready to build.
+- Where the prototype draws its own version of something Studio has, say so in that list.
 
 ## Slicing principles
 

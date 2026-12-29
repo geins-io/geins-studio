@@ -1,9 +1,11 @@
 import type {
   CreateEntity,
+  EntityBase,
   UpdateEntity,
   ResponseEntity,
   SalesOrganization,
   SalesRep,
+  Tooltip,
 } from './index';
 
 /**
@@ -36,6 +38,14 @@ export interface SalesDistrictSummary extends Omit<SalesDistrict, 'accounts'> {
   accountCount: number;
 }
 
+/** A row of the districts list. */
+export interface SalesDistrictList extends SalesDistrictSummary {
+  /** `accountCount`, with the placed companies' names on hover. */
+  companies: Tooltip;
+  /** The organisations, then the reps, granted the district directly. */
+  heldBy: Tooltip;
+}
+
 export interface SalesDistrictPlacedAccountBase extends SalesDistrictOrigin {
   name: string;
   /** Customer number. Empty when none. */
@@ -65,4 +75,16 @@ export interface SalesDistrictAccountQuery {
 export interface SalesDistrictHolders {
   organizations: SalesOrganization[];
   reps: SalesRep[];
+}
+
+/** A row of the district page's Held by table. */
+export interface SalesDistrictHolderRow extends Pick<EntityBase, '_id'> {
+  name: string;
+  /** The holder's entity key, for its label. */
+  type: 'sales_organisation' | 'sales_rep';
+  /** The rep's organisation; empty for an organisation. */
+  salesOrganization: string;
+  active: boolean;
+  /** Where the holding is changed: the organisation's page, or the rep on it. */
+  url: string;
 }

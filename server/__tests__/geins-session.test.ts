@@ -30,6 +30,8 @@ import {
   SESSION_MAX_AGE_S,
   forceRefreshSession,
   refreshSessionIfDue,
+  selectAccount,
+  sessionMaxAge,
   toClientSession,
 } from '../utils/geins-session';
 import { tokenAllowsAccount } from '../utils/geins-token';
@@ -53,6 +55,8 @@ const signedIn = (token: string, accountKey = 'account-1'): GeinsSession => ({
   secure: { accessToken: token, refreshToken: 'refresh-1' },
 });
 
+let onSessionRead: (() => void) | undefined;
+
 const server = () =>
   createTestServer({
     '/seed': defineEventHandler(async (event) => {
@@ -67,11 +71,19 @@ const server = () =>
         accountKey: session.accountKey,
       };
     }),
-    '/session': defineEventHandler(async (event) =>
-      toClientSession(await refreshSessionIfDue(event)),
-    ),
+    '/session': defineEventHandler(async (event) => {
+      // Cached on the event, so `refreshSessionIfDue` reads the same session.
+      await readSealedSession(event);
+      onSessionRead?.();
+      return toClientSession(await refreshSessionIfDue(event));
+    }),
     '/refresh': defineEventHandler(async (event) =>
       toClientSession(await forceRefreshSession(event, await readBody(event))),
+    ),
+    '/account': defineEventHandler(async (event) =>
+      toClientSession(
+        await selectAccount(event, (await readBody(event)).accountKey),
+      ),
     ),
   });
 
@@ -83,6 +95,7 @@ const seeded = async (session: GeinsSession) => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  onSessionRead = undefined;
 });
 
 describe('tokenAllowsAccount', () => {
@@ -119,6 +132,7 @@ describe('toClientSession', () => {
   it('never carries a token', () => {
     const client = toClientSession({
       ...signedIn(accessToken(3600)),
+      sessionExpiresAt: nowSeconds() + 86_400,
       mfa: { method: 'email' },
       secure: { accessToken: 'a', refreshToken: 'r', loginToken: 'l' },
     });
@@ -129,9 +143,20 @@ describe('toClientSession', () => {
         'isAuthenticated',
         'mfaActive',
         'mfaMethod',
+        'sessionExpiresAt',
         'tokenExpires',
       ].sort(),
     );
+  });
+
+  it('carries the session cap, a date and not a secret', () => {
+    const sessionExpiresAt = nowSeconds() + 86_400;
+    expect(
+      toClientSession({ ...signedIn(accessToken(3600)), sessionExpiresAt }),
+    ).toMatchObject({ isAuthenticated: true, sessionExpiresAt });
+    expect(
+      toClientSession(signedIn(accessToken(3600))).sessionExpiresAt,
+    ).toBeUndefined();
   });
 
   it('is unauthenticated mid-MFA and after RefreshTokenInvalid', () => {
@@ -163,13 +188,24 @@ describe('refreshSessionIfDue', () => {
       }),
     );
     const { request } = await seeded(signedIn(accessToken(60)));
-    const calls = Array.from({ length: 8 }, () => request('/session'));
-    await new Promise((r) => setTimeout(r, 10));
+    // Release the refresh only once every request has read the cookie: a
+    // fixed delay let a slow CI run finish it before the last ones joined.
+    const parallel = 8;
+    let reads = 0;
+    const allRead = new Promise<void>((done) => {
+      onSessionRead = () => {
+        if (++reads === parallel) done();
+      };
+    });
+    const calls = Array.from({ length: parallel }, () => request('/session'));
+    await allRead;
+    // From the read to joining the refresh in flight is microtasks only.
+    await new Promise((r) => setTimeout(r, 0));
     resolve({ accessToken: fresh, refreshToken: 'refresh-2' });
     const responses = await Promise.all(calls);
 
     expect(geinsAuth.refresh).toHaveBeenCalledTimes(1);
-    expect(geinsAuth.refresh).toHaveBeenCalledWith('refresh-1');
+    expect(geinsAuth.refresh).toHaveBeenCalledWith('refresh-1', 'account-1');
     for (const response of responses) {
       expect(response.body.tokenExpires).toBe(expiryOf(fresh));
       expect(
@@ -182,6 +218,94 @@ describe('refreshSessionIfDue', () => {
     geinsAuth.refresh.mockResolvedValue({ accessToken: accessToken(3600) });
     const { request } = await seeded(signedIn(accessToken(60)));
     expect((await request('/session')).body.accountKey).toBe('account-1');
+  });
+
+  it('refreshes without an account until one is picked', async () => {
+    geinsAuth.refresh.mockResolvedValue({ accessToken: accessToken(3600) });
+    const { request } = await seeded({
+      ...signedIn(accessToken(60)),
+      accountKey: undefined,
+    });
+    await request('/session');
+    expect(geinsAuth.refresh).toHaveBeenCalledWith('refresh-1', undefined);
+  });
+
+  it("doesn't share a refresh in flight with one for another account", async () => {
+    let resolve!: (value: unknown) => void;
+    geinsAuth.refresh.mockReturnValue(
+      new Promise((r) => {
+        resolve = r;
+      }),
+    );
+    const { request } = await seeded(signedIn(accessToken(60)));
+    const calls = [
+      request('/session'),
+      request('/account', {
+        method: 'POST',
+        body: { accountKey: 'account-2' },
+      }),
+    ];
+    await vi.waitFor(() => expect(geinsAuth.refresh).toHaveBeenCalledTimes(2));
+    resolve({ accessToken: accessToken(3600, ['account-1', 'account-2']) });
+    await Promise.all(calls);
+    expect(geinsAuth.refresh.mock.calls).toEqual(
+      expect.arrayContaining([
+        ['refresh-1', 'account-1'],
+        ['refresh-1', 'account-2'],
+      ]),
+    );
+  });
+
+  describe('when the user was removed from the account', () => {
+    const notAllowed = () =>
+      new AuthApiError(403, 'Insufficient permissions', {
+        code: 'account_not_allowed',
+      });
+
+    it('refreshes again without it and asks for an account, not a login', async () => {
+      const unscoped = accessToken(3600, []);
+      geinsAuth.refresh
+        .mockRejectedValueOnce(notAllowed())
+        .mockResolvedValueOnce({ accessToken: unscoped });
+      const { request } = await seeded(signedIn(accessToken(60)));
+      const { body } = await request('/session');
+      expect(body).toMatchObject({ isAuthenticated: true });
+      expect(body.accountKey).toBeUndefined();
+      expect(body.error).toBeUndefined();
+      expect(geinsAuth.refresh.mock.calls).toEqual([
+        ['refresh-1', 'account-1'],
+        ['refresh-1', undefined],
+      ]);
+      expect((await request('/proxy')).body).toEqual({ accessToken: unscoped });
+    });
+
+    it('drops the account even when the refresh without it fails', async () => {
+      geinsAuth.refresh
+        .mockRejectedValueOnce(notAllowed())
+        .mockRejectedValueOnce(new AuthApiError(503, 'Down'));
+      const due = accessToken(60);
+      const { request } = await seeded(signedIn(due));
+      const { body } = await request('/session');
+      expect(body).toMatchObject({
+        isAuthenticated: true,
+        error: 'RefreshFailed',
+      });
+      expect(body.accountKey).toBeUndefined();
+      expect((await request('/proxy')).body).toEqual({ accessToken: due });
+    });
+
+    it('still signs out when the refresh token is dead too', async () => {
+      geinsAuth.refresh
+        .mockRejectedValueOnce(notAllowed())
+        .mockRejectedValueOnce(
+          new AuthApiError(403, 'Rejected', { code: 'refresh_token_invalid' }),
+        );
+      const { request } = await seeded(signedIn(accessToken(60)));
+      expect((await request('/session')).body).toMatchObject({
+        isAuthenticated: false,
+        error: 'RefreshTokenInvalid',
+      });
+    });
   });
 
   it('drops an account the refreshed token no longer allows', async () => {
@@ -233,6 +357,92 @@ describe('refreshSessionIfDue', () => {
       });
       expect((await request('/proxy')).body.accessToken).toBe(due);
     });
+
+    it('keeps the tokens when Geins refuses the DPoP proof', async () => {
+      geinsAuth.refresh.mockRejectedValue(
+        new AuthApiError(400, 'Rejected', { code: 'dpop_proof_invalid' }),
+      );
+      const due = accessToken(60);
+      const { request } = await seeded(signedIn(due));
+      expect((await request('/session')).body).toMatchObject({
+        isAuthenticated: true,
+        error: 'RefreshFailed',
+      });
+      expect((await request('/proxy')).body.accessToken).toBe(due);
+    });
+  });
+
+  describe('with a DPoP-bound refresh token', () => {
+    const inDays = (days: number) => nowSeconds() + days * 24 * 60 * 60;
+    const maxAgeOf = (setCookies: string[]) =>
+      Number(/Max-Age=(\d+)/i.exec(setCookies[0] ?? '')?.[1]);
+
+    it('keeps refreshing with the same token, which Geins no longer rotates', async () => {
+      const { request } = await seeded(signedIn(accessToken(60)));
+      geinsAuth.refresh.mockResolvedValueOnce({ accessToken: accessToken(60) });
+      await request('/session');
+      geinsAuth.refresh.mockResolvedValueOnce({
+        accessToken: accessToken(3600),
+      });
+      expect((await request('/session')).body.isAuthenticated).toBe(true);
+      expect(geinsAuth.refresh.mock.calls).toEqual([
+        ['refresh-1', 'account-1'],
+        ['refresh-1', 'account-1'],
+      ]);
+    });
+
+    it("stores the session's cap, and the cookie never outlives it", async () => {
+      const cap = inDays(2);
+      geinsAuth.refresh.mockResolvedValue({
+        accessToken: accessToken(3600),
+        sessionExpiresAt: new Date(cap * 1000).toISOString(),
+      });
+      const { request } = await seeded(signedIn(accessToken(60)));
+      const { setCookies } = await request('/session');
+      expect(maxAgeOf(setCookies)).toBeLessThanOrEqual(cap - nowSeconds());
+      expect(maxAgeOf(setCookies)).toBeGreaterThan(cap - nowSeconds() - 5);
+    });
+
+    it('refuses a refresh past the cap without asking Geins', async () => {
+      const { request } = await seeded({
+        ...signedIn(accessToken(60)),
+        sessionExpiresAt: nowSeconds() - 1,
+      });
+      expect((await request('/session')).body).toEqual({
+        isAuthenticated: false,
+        mfaActive: false,
+        error: 'RefreshTokenInvalid',
+      });
+      expect(geinsAuth.refresh).not.toHaveBeenCalled();
+      expect((await request('/proxy')).body.accessToken).toBeUndefined();
+    });
+
+    it('refreshes before the cap', async () => {
+      geinsAuth.refresh.mockResolvedValue({ accessToken: accessToken(3600) });
+      const { request } = await seeded({
+        ...signedIn(accessToken(60)),
+        sessionExpiresAt: inDays(1),
+      });
+      expect((await request('/session')).body.isAuthenticated).toBe(true);
+      expect(geinsAuth.refresh).toHaveBeenCalledOnce();
+    });
+  });
+});
+
+describe('sessionMaxAge', () => {
+  const now = 1_000_000_000_000;
+  const nowS = now / 1000;
+
+  it('is 7 days without a cap, or with one further away', () => {
+    expect(sessionMaxAge({}, now)).toBe(SESSION_MAX_AGE_S);
+    expect(
+      sessionMaxAge({ sessionExpiresAt: nowS + SESSION_MAX_AGE_S + 60 }, now),
+    ).toBe(SESSION_MAX_AGE_S);
+  });
+
+  it('ends at the cap, and never at 0, which a seal reads as no expiry', () => {
+    expect(sessionMaxAge({ sessionExpiresAt: nowS + 3600 }, now)).toBe(3600);
+    expect(sessionMaxAge({ sessionExpiresAt: nowS - 60 }, now)).toBe(1);
   });
 });
 

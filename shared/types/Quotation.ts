@@ -172,6 +172,21 @@ export interface QuotationExternalReference {
 }
 
 /**
+ * Who the sale is attributed to (response), saved when the quotation was made:
+ * names are as they were then. An empty rep (and organisation) means no rep is
+ * attributed; an empty district means the company was in none. Absent with
+ * neither, and on quotations from before attribution was kept.
+ */
+export interface QuotationSales {
+  organizationId?: string;
+  organizationName?: string;
+  repId?: string;
+  repName?: string;
+  districtId?: string;
+  districtName?: string;
+}
+
+/**
  * Valid payment method (response)
  */
 export interface QuotationValidPaymentMethod {
@@ -364,6 +379,8 @@ export interface QuotationCreate extends CreateEntity<QuotationBase> {
   ownerId?: string;
   /** A free-text owner name, 1–200 characters. Never sent with `ownerId`. */
   ownerName?: string;
+  /** The seller's own reference person as free text, at most 200 characters */
+  ourReferenceName?: string;
   customerId?: string;
   terms?: string;
   billingAddressId?: string;
@@ -385,6 +402,11 @@ export interface QuotationUpdate extends UpdateEntity<QuotationBase> {
   ownerId?: string;
   /** A free-text owner name, 1–200 characters. Never sent with `ownerId`. */
   ownerName?: string;
+  /**
+   * The seller's own reference person as free text, at most 200 characters.
+   * `''` clears it. Leave it out when unchanged: it replaces a linked reference.
+   */
+  ourReferenceName?: string;
   customerId?: string;
   billingAddressId?: string;
   shippingAddressId?: string;
@@ -410,6 +432,12 @@ export interface Quotation extends ResponseEntity<QuotationBase> {
   orderId?: string;
   company?: QuotationCompany;
   owner?: QuotationOwner;
+  /**
+   * The seller's own reference person, with the owner's members: linked (`_id`
+   * set, `name` can be empty) or free text. Null when none is stored; it never
+   * falls back to the owner.
+   */
+  ourReference?: QuotationOwner | null;
   customer?: QuotationCustomer;
   validPaymentMethods?: QuotationValidPaymentMethod[];
   validShippingMethods?: QuotationValidShippingMethod[];
@@ -422,6 +450,7 @@ export interface Quotation extends ResponseEntity<QuotationBase> {
   request?: QuotationRequest;
   orderDetails?: QuotationOrderDetails;
   externalReference?: QuotationExternalReference;
+  sales?: QuotationSales | null;
   orderPublicId?: string | null;
   /** The last part of the quotation number. A copy takes the next one too. */
   revision?: number;
@@ -436,15 +465,18 @@ export interface Quotation extends ResponseEntity<QuotationBase> {
  */
 export interface QuotationList extends Omit<
   Quotation,
-  'items' | 'communication' | 'changelog' | 'company' | 'owner'
+  'items' | 'communication' | 'changelog' | 'company' | 'owner' | 'ourReference'
 > {
   company: string;
   products: string;
   sum: Price;
   expirationDate: string;
   dateCreated: string;
+  dateModified: string;
+  dateSent: string;
   channel: string;
   owner: string;
+  ourReference: string;
   buyer: string;
   requireConfirmation: string;
   /** The revision number as shown, e.g. "v 03" */

@@ -114,6 +114,10 @@ An array of field names (keys of `TBase`) to exclude from unsaved changes tracki
 
 An optional `ref<boolean>` that allows external tracking of changes beyond the entity data comparison. When set to `true`, it will mark the form as having unsaved changes regardless of data comparison. This is useful for tracking changes to related data or complex state that isn't directly reflected in the entity data.
 
+### `updateToast`
+
+An optional `MaybeRefOrGetter<boolean>` (default `true`), read when an update succeeds: when it's `false`, `updateEntity` skips its "updated" success toast so the page can show one itself after it has saved more than the entity — the sales organisation page does this while reps have changes, so its one toast can say which new reps need an invite. Error toasts are unaffected.
+
 ### `stepValidationMap`
 
 An object mapping step indices to form field names. This is used for validating specific steps in multi-step forms. For example, `{ 0: 'details', 1: 'settings' }` means step 0 validates the `details` field and step 1 validates the `settings` field.
@@ -471,6 +475,7 @@ interface EntityEditOptions<TBase, TResponse, TCreate, TUpdate, TOptions> {
   initialUpdateData: TUpdate;
   excludeSaveFields?: StringKeyOf<TBase>[];
   externalChanges?: Ref<boolean>;
+  updateToast?: MaybeRefOrGetter<boolean>;
   parseEntityData?: (entity: TResponse) => Promise<void> | void;
   prepareCreateData?: (formData: GenericObject) => TCreate;
   prepareUpdateData?: (formData: GenericObject, entity?: TUpdate) => TUpdate;

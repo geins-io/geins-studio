@@ -1,6 +1,6 @@
 # `useSalesDistrictDelete`
 
-The delete flow for a sales district, shared by the districts list's row menu and [`DistrictPanel`](/components/district/DistrictPanel.md). It picks the right dialog before opening [`DistrictDeleteDialog`](/components/district/DistrictDeleteDialog.md).
+The delete flow for a sales district, shared by the districts list's row menu and the district page's action menu. It picks the right dialog before opening [`DistrictDeleteDialog`](/components/district/DistrictDeleteDialog.md).
 
 ## Features
 

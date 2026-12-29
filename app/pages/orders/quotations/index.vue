@@ -5,6 +5,7 @@ import type {
   QuotationBatchQueryResult,
   ColumnOptions,
   ListFilterChip,
+  ListFilterDefinition,
   StringKeyOf,
 } from '#shared/types';
 import {
@@ -13,19 +14,25 @@ import {
   entityNewUrl,
   entityEditUrl,
 } from '#shared/utils/entities';
+import { matchesListFilters } from '#shared/utils/list-filter';
+import type { ListFilterAccessors } from '#shared/utils/list-filter';
+import type { QuotationSalesField } from '#shared/utils/quotation';
 import {
   isQuotationDeletable,
   openRevisionDraft,
+  quotationSalesFilterOptions,
+  quotationSalesFilterValue,
   revisionSuffix,
   withoutLinkedRevisionDrafts,
 } from '#shared/utils/quotation';
+import { formatSalesSource } from '#shared/utils/sales-district';
 import { useToast } from '@/components/ui/toast/use-toast';
 import {
   QUOTATION_LIST_QUERY_KEYS,
   matchesQuotationListFilters,
   parseQuotationListQuery,
 } from '@/lib/list-url-filters';
-import type { ColumnDef, VisibilityState } from '@tanstack/vue-table';
+import type { ColumnDef } from '@tanstack/vue-table';
 import { NuxtLink } from '#components';
 
 type Entity = Quotation;
@@ -47,7 +54,6 @@ const entityKey = ENTITIES.quotation.key;
 const newEntityUrl = entityNewUrl(entityKey);
 const loading = ref(true);
 const columns = ref<ColumnDef<EntityList>[]>([]);
-const visibilityState = ref<VisibilityState>({});
 
 const fetchError = ref(false);
 
@@ -76,21 +82,80 @@ const filterChips = computed<ListFilterChip<FilterType>[]>(() => {
   }
   return chips;
 });
-const hasFilters = computed(() => filterChips.value.length > 0);
-
-const filteredList = computed(() => {
-  if (!hasFilters.value) return dataList.value;
-  const now = Date.now();
-  return dataList.value.filter((item) =>
-    matchesQuotationListFilters(item, urlFilters.value, now),
-  );
-});
+const hasUrlFilters = computed(() => filterChips.value.length > 0);
 
 const removeFilter = (type: FilterType) => {
   const { [QUOTATION_LIST_QUERY_KEYS[type]]: _, ...rest } = route.query;
   navigateTo({ path: entityListUrl(entityKey), query: rest });
 };
-const clearFilter = () => navigateTo(entityListUrl(entityKey));
+const clearUrlFilters = () => navigateTo(entityListUrl(entityKey));
+
+// SALES FILTERS — on the sales saved on each quotation, in the browser like
+// the rest of the list. Options are the values found on the rows.
+interface SalesFilters {
+  salesOrganizations?: string[];
+  salesReps?: string[];
+  salesDistricts?: string[];
+}
+const salesFilters = ref<SalesFilters>({});
+const salesFilterDefinitions = computed<ListFilterDefinition<SalesFilters>[]>(
+  () => {
+    const options = (field: QuotationSalesField) =>
+      quotationSalesFilterOptions(dataList.value, field, t('not_recorded'));
+    return [
+      {
+        name: 'salesOrganizations',
+        label: 'sales_organisation',
+        kind: 'multiselect',
+        options: options('organization'),
+      },
+      {
+        name: 'salesReps',
+        label: 'sales_rep',
+        kind: 'multiselect',
+        options: options('rep'),
+      },
+      {
+        name: 'salesDistricts',
+        label: 'district',
+        kind: 'multiselect',
+        options: options('district'),
+      },
+    ];
+  },
+);
+const salesFilterAccessors: ListFilterAccessors<EntityList, SalesFilters> = {
+  salesOrganizations: (row) =>
+    quotationSalesFilterValue(row.sales, 'organization'),
+  salesReps: (row) => quotationSalesFilterValue(row.sales, 'rep'),
+  salesDistricts: (row) => quotationSalesFilterValue(row.sales, 'district'),
+};
+const listFilters = useListFilters<SalesFilters>({
+  definitions: salesFilterDefinitions,
+  filters: salesFilters,
+});
+const filterSheetOpen = ref(false);
+const hasSalesFilters = computed(() => listFilters.totalActive.value > 0);
+
+const hasFilters = computed(() => hasUrlFilters.value || hasSalesFilters.value);
+const filteredList = computed(() => {
+  if (!hasFilters.value) return dataList.value;
+  const now = Date.now();
+  return dataList.value.filter(
+    (row) =>
+      matchesQuotationListFilters(row, urlFilters.value, now) &&
+      matchesListFilters(
+        row,
+        salesFilterDefinitions.value,
+        salesFilters.value,
+        salesFilterAccessors,
+      ),
+  );
+});
+const clearAllFilters = () => {
+  listFilters.clearAll();
+  if (hasUrlFilters.value) clearUrlFilters();
+};
 
 // The revision number as the quotation number's suffix: "v 00", "v 03"
 const versionTag = (revision?: number) =>
@@ -101,7 +166,7 @@ const versionTag = (revision?: number) =>
 // Transform raw API quotation data to list view format
 const mapToListData = (list: Entity[]): EntityList[] => {
   return list.map((item) => {
-    const { items, ...rest } = item;
+    const { items, ourReference, ...rest } = item;
     return {
       ...rest,
       version: versionTag(item.revision),
@@ -125,6 +190,7 @@ const mapToListData = (list: Entity[]): EntityList[] => {
       expirationDate: item.validTo || '',
       dateCreated: item.createdAt || '',
       channel: getChannelNameById(item.channelId) || '',
+      ourReference: quotationOurReferenceText(ourReference),
     };
   });
 };
@@ -167,6 +233,7 @@ onMounted(() => {
       quotationNumber: t('ref_number'),
       sum: t('orders.total') + ` (${t('ex_vat')})`,
       version: t('version'),
+      ourReference: t('our_reference'),
     },
     columnTypes: {
       name: 'link',
@@ -174,6 +241,16 @@ onMounted(() => {
     },
     linkColumns: {
       name: { entityKey: entityKey, idField: '_id' },
+    },
+    // Only what another system owns: a sent quotation is read-only too, but its
+    // status says so.
+    columnLocks: {
+      name: ({ externalReference }) =>
+        externalReference
+          ? t('districts.read_only_tooltip', {
+              source: formatSalesSource(externalReference.system),
+            })
+          : undefined,
     },
     excludeColumns: [
       'suggestedShippingFee',
@@ -198,6 +275,22 @@ onMounted(() => {
       'revisedBy',
       'revisions',
       'revisionDraft',
+      'sales',
+    ],
+    defaultColumns: [
+      'name',
+      'quotationNumber',
+      'status',
+      'company',
+      'owner',
+      'buyer',
+      'products',
+      'sum',
+      'version',
+      'dateModified',
+      'dateSent',
+      'expirationDate',
+      'dateCreated',
     ],
   };
   // GET AND SET COLUMNS
@@ -205,13 +298,19 @@ onMounted(() => {
   // getColumns puts Status last, so moving it to 10 pushes Version to 11
   columns.value = setColumnOrder(columns.value, 'version', 10);
   columns.value = setColumnOrder(columns.value, 'status', 10);
-  // Ref number after Name. Moved last, so Status and Version keep their
-  // neighbours; setColumnOrder removes the column first, so count without it.
-  const afterName =
-    columns.value
-      .filter((col) => col.id !== 'quotationNumber')
-      .findIndex((col) => col.id === 'name') + 1;
-  columns.value = setColumnOrder(columns.value, 'quotationNumber', afterName);
+  // Moved last, so Status and Version keep their neighbours; setColumnOrder
+  // removes the column first, so count without it.
+  const placeAfter = (
+    key: StringKeyOf<EntityList>,
+    previous: StringKeyOf<EntityList>,
+  ) => {
+    const index = columns.value
+      .filter((col) => col.id !== key)
+      .findIndex((col) => col.id === previous);
+    columns.value = setColumnOrder(columns.value, key, index + 1);
+  };
+  placeAfter('quotationNumber', 'name');
+  placeAfter('ourReference', 'owner');
 
   const versionColumn = columns.value.find((col) => col.id === 'version');
   if (versionColumn) {
@@ -263,18 +362,6 @@ onMounted(() => {
   );
   loading.value = false;
 });
-
-// SET COLUMN VISIBILITY STATE
-const { getVisibilityState } = useTable<EntityList>();
-const hiddenColumns: StringKeyOf<EntityList>[] = [
-  '_id',
-  'currency',
-  'channel',
-  'orderId',
-  'terms',
-  'requireConfirmation',
-];
-visibilityState.value = getVisibilityState(hiddenColumns);
 
 const { toast } = useToast();
 const deleteQuotation = async (
@@ -343,7 +430,7 @@ const searchableFields: Array<keyof EntityList> = [
   <ListFilterChips
     :filters="filterChips"
     @remove="removeFilter"
-    @clear="clearFilter"
+    @clear="clearUrlFilters"
   />
   <NuxtErrorBoundary>
     <TableView
@@ -351,14 +438,19 @@ const searchableFields: Array<keyof EntityList> = [
       :entity-key="entityKey"
       :columns="columns"
       :data="filteredList"
-      :init-visibility-state="visibilityState"
-      :columns-version="2"
+      :columns-version="3"
       :searchable-fields="searchableFields"
       :filtered="hasFilters"
       :error="fetchError"
       :on-retry="refresh"
-      @clear-filters="clearFilter"
+      @clear-filters="clearAllFilters"
     >
+      <template #toolbar>
+        <ListFilterBar
+          :list-filters="listFilters"
+          @open-all="filterSheetOpen = true"
+        />
+      </template>
       <template #empty-actions>
         <ButtonIcon
           icon="new"
@@ -370,4 +462,5 @@ const searchableFields: Array<keyof EntityList> = [
       </template>
     </TableView>
   </NuxtErrorBoundary>
+  <ListFilterSheet v-model:open="filterSheetOpen" :list-filters="listFilters" />
 </template>

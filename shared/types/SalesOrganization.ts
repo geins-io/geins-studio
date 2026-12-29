@@ -3,6 +3,7 @@ import type {
   UpdateEntity,
   ResponseEntity,
   EntityBase,
+  Tooltip,
 } from './index';
 
 /**
@@ -30,6 +31,19 @@ export interface SalesGrantBase {
   readOnly: boolean;
 }
 export type SalesGrant = ResponseEntity<SalesGrantBase>;
+
+/** The districts and companies granted, by id: what the replace-all `PUT`s send. */
+export interface SalesOrganizationGrantIds {
+  districtIds: string[];
+  accountIds: string[];
+}
+
+/** One of the organisation's grant lists that Save couldn't store. */
+export interface SalesOrganizationGrantSaveFailure {
+  /** The list, as its i18n key. */
+  part: 'district' | 'company';
+  error: unknown;
+}
 
 export interface SalesOrganizationBase {
   name: string;
@@ -89,6 +103,12 @@ export interface SalesOrganizationList extends Omit<
 > {
   /** The linked company's name, or a dash. */
   linkedCompany: string;
+  /** `salesRepCount`, with the reps' names on hover. */
+  salesReps: Tooltip;
+  /** `districtCount`, with the granted districts' names on hover. */
+  districts: Tooltip;
+  /** `accountCount`, with the granted companies' names on hover. */
+  companies: Tooltip;
 }
 
 export interface SalesOrganizationListFilters {
@@ -109,6 +129,9 @@ export interface SalesOrganizationAccount extends EntityBase {
   salesDistrictName?: string;
   access: string;
 }
+
+/** Why the organisation's "Can act for" list is empty before it's read. */
+export type SalesOrganizationReachEmptyReason = 'inactive' | 'no_grants';
 
 export interface SalesOrganizationAccountQuery {
   search?: string;

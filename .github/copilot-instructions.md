@@ -113,7 +113,7 @@ app/
 
 shared/types/           # All TypeScript interfaces
 shared/utils/           # Shared utilities
-server/api/             # Nitro proxy + NextAuth.js handler
+server/api/             # Nitro proxy + auth routes
 i18n/locales/           # en.json, sv.json
 docs/                   # VitePress documentation
 ```

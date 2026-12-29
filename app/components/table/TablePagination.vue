@@ -24,6 +24,21 @@ const totalRows = computed(
     props.table.options.rowCount ??
     props.table.getFilteredRowModel().rows.length,
 );
+// Locked rows can't be picked here, so neither number counts them. Server mode
+// keeps `rowCount`: it doesn't know which rows on other pages are locked.
+const selectableTotal = computed(
+  () =>
+    props.table.options.rowCount ??
+    props.table.getFilteredRowModel().rows.filter((row) => row.getCanSelect())
+      .length,
+);
+const selectedTotal = computed(
+  () =>
+    props.selectedCount ??
+    props.table
+      .getFilteredSelectedRowModel()
+      .rows.filter((row) => row.getCanSelect()).length,
+);
 const viewport = useViewport();
 
 const setPageSize = (value: AcceptableValue) => {
@@ -45,13 +60,11 @@ const setPageSize = (value: AcceptableValue) => {
           t(
             'rows_selected',
             {
-              selected:
-                selectedCount ??
-                table.getFilteredSelectedRowModel().rows.length,
-              total: totalRows,
+              selected: selectedTotal,
+              total: selectableTotal,
               entityKey,
             },
-            totalRows,
+            selectableTotal,
           )
         }}
       </span>

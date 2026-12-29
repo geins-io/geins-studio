@@ -1,4 +1,5 @@
 import { promiseTimeout, useEventListener } from '@vueuse/core';
+import { sessionEndsWithin } from '#shared/utils/auth-session';
 
 const REFRESH_CHECK_INTERVAL_MS = 60_000;
 // Long enough for another tab's token rotation to land in the shared cookie
@@ -40,12 +41,53 @@ export default defineNuxtPlugin(async (_nuxtApp) => {
       geinsLogWarn('proactive refresh failed:', error);
     }
   };
+  // A session ends for good at its cap, however active the user is. Close to
+  // it, sign out at a natural moment (load, tab back in view) so the user signs
+  // in for a fresh one, never from the poll: that would land mid-edit.
+  const nearSessionCap = () =>
+    isAuthenticated.value &&
+    !!session.value &&
+    sessionEndsWithin(session.value);
+  const signInAgain = async (): Promise<boolean> => {
+    try {
+      // The address bar, not `router.currentRoute`: on load, plugins run
+      // before the router's first navigation.
+      const { pathname, search, hash } = window.location;
+      await logout({
+        redirect: `${pathname}${search}${hash}`,
+        reason: 'session-ended',
+      });
+      return true;
+    } catch (error) {
+      geinsLogWarn('signing out close to the session cap failed:', error);
+      return false;
+    }
+  };
+  // The tab's copy of the session may be old: if another tab signed in again
+  // meanwhile, `logout()` would revoke that new session. Re-read it first.
+  const signInAgainIfStillNearCap = async () => {
+    try {
+      await refresh();
+    } catch (error) {
+      geinsLogWarn('re-reading the session close to its cap failed:', error);
+      return;
+    }
+    if (nearSessionCap()) {
+      await signInAgain();
+    }
+  };
+
   // Before the await below: code after it runs outside the app's effect scope,
   // where `usePollWhile` can't register its cleanup. Neither does anything
   // until `isAuthenticated`, so the session read still comes first.
   usePollWhile(isAuthenticated, refreshIfDue, REFRESH_CHECK_INTERVAL_MS);
   useEventListener(document, 'visibilitychange', () => {
-    if (document.visibilityState === 'visible') {
+    if (document.visibilityState !== 'visible') {
+      return;
+    }
+    if (nearSessionCap()) {
+      void signInAgainIfStillNearCap();
+    } else {
       void refreshIfDue();
     }
   });
@@ -55,6 +97,12 @@ export default defineNuxtPlugin(async (_nuxtApp) => {
     await syncSession();
   } catch (error) {
     geinsLogWarn('reading the session failed:', error);
+  }
+
+  if (nearSessionCap() && (await signInAgain())) {
+    // The page is leaving. Stop here: the route middleware would find no
+    // session and replace this navigation with its own login redirect.
+    return new Promise<never>(() => {});
   }
 
   // Another tab's login, account switch, refresh or logout. Each tab re-reads

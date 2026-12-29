@@ -41,7 +41,7 @@ const {
 
 ### `session`
 
-A `useState('geins-session')` ref holding the client session: whether Geins issued tokens, the account, the access token's expiry, the MFA step and the last refresh error. Never a token. `null` until the first read; the `auth-state` plugin reads it before the route middleware runs.
+A `useState('geins-session')` ref holding the client session: whether Geins issued tokens, the account, the access token's expiry, when the session ends for good (`sessionExpiresAt`, only for a DPoP-bound token), the MFA step and the last refresh error. Never a token. `null` until the first read; the `auth-state` plugin reads it before the route middleware runs.
 
 ### `isAuthenticated`
 
@@ -97,17 +97,23 @@ Posts the MFA code to `POST /api/auth/verify`. The login token stays in the seal
 setAccount(accountKey: string): Promise<SignInResponse>
 ```
 
-Picks the account through `POST /api/auth/account`, at login and from the sidebar switcher. The server checks the key against the token's own account claims and answers `403` for an account the user isn't a member of (a Super Admin may use any account). It runs under the same Web Lock as `refresh`: the route rewrites the session cookie it read, and must not overwrite a token another tab rotates in between.
+Picks the account through `POST /api/auth/account`, at login and from the sidebar switcher. The server refreshes the tokens with Geins for that account, so the access token carries that account only, and stores both. It runs under the same Web Lock as `refresh`, since the refresh may rotate the refresh token.
 
-- **Returns:** `{ ok, status }`
+- **Returns:** `{ ok, status }`. `403`: the user isn't in the account (a Super Admin may use any); the session is kept. `401`: the refresh token was dead, and the server ended the session; `setAccount` re-reads it, so the tab logs out as after any failed refresh. `502`: Geins failed; the session is kept.
 
 ### `logout`
 
 ```ts
-logout(): Promise<void>
+logout(options?: LogoutOptions): Promise<void>
 ```
 
 Drops the session cookies (`POST /api/auth/logout`), then does a full load of `/auth/logout`, where the auth middleware signals the other tabs (`signed-out`) to go to the login page. Throws if the logout request fails, so a caller can try again. The route also revokes the Geins refresh token, best-effort: a failed revoke never fails the logout.
+
+- **Parameters:**
+  - `options.redirect`: the in-app path to come back to after login. `/auth/logout` passes it on as the login page's `redirect`
+  - `options.reason`: why Studio signed the user out, passed on the same way. `session-ended` makes the login page say the session has ended; the `auth-state` plugin uses it close to the session cap (see [DPoP-bound refresh tokens](/concepts/authentication#dpop-bound-refresh-tokens))
+
+A full page load skips the unsaved-changes guard: edits left unsaved on the page are lost.
 
 ### `refresh`
 
@@ -198,7 +204,7 @@ interface UseGeinsAuthReturnType {
   login: (credentials: LoginCredentials) => Promise<SignInResponse>;
   verify: (mfaCode: string) => Promise<SignInResponse>;
   setAccount: (accountKey: string) => Promise<SignInResponse>;
-  logout: () => Promise<void>;
+  logout: (options?: LogoutOptions) => Promise<void>;
   refresh: () => Promise<Session>;
   forceRefresh: (rejectedTokenExpires: number | undefined) => Promise<Session>;
   syncSession: () => Promise<Session>;
@@ -211,9 +217,15 @@ interface Session {
   isAuthenticated: boolean;
   accountKey?: string;
   tokenExpires?: number;
+  sessionExpiresAt?: number;
   mfaActive?: boolean;
   mfaMethod?: string;
   error?: AuthSessionError;
+}
+
+interface LogoutOptions {
+  redirect?: string;
+  reason?: LogoutReason; // 'session-ended'
 }
 
 interface SignInResponse {

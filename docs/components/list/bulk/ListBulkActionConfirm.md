@@ -12,7 +12,7 @@
 - **Warning** — `action.warning(value)` shows a warning [`Feedback`](/components/Feedback) callout. Use it for a real consequence (a move changes each asset's URL), not for reassurance.
 - **Note** — `action.note(value)` is a muted line: what's kept, whether trash can be restored, or that a purge can't be undone.
 - `scopeNote` adds a line about what the selection covers (e.g. "This includes assets in its subfolders.").
-- Everything under the title is the dialog's description, so screen readers get the value and the consequences too.
+- Everything under the title is the dialog's description and sits in the dialog header, so the title spacing matches [`DialogDelete`](/components/dialog/DialogDelete) and screen readers get the value and the consequences too.
 - The button says `action.label` and shows a loading state while the chunks run. The dialog closes and emits `done` with the `BulkRunResult`, success or not. Toasts come from `useBulkRunner`.
 - Destructive actions get a destructive button. Keep it for hard deletes; soft actions (move to trash) stay regular.
 

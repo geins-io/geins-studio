@@ -207,7 +207,10 @@ function list(options?: CustomerCompanyApiOptions): Promise<CustomerCompany[]>;
 function create(data: CustomerCompanyCreate, options?: CustomerCompanyApiOptions): Promise<CustomerCompany>;
 function update(id: string, data: CustomerCompanyUpdate, options?: CustomerCompanyApiOptions): Promise<CustomerCompany>;
 function delete(id: string): Promise<void>;
+function salesCoverage(companyId: string, fetchOptions?: RepoFetchOptions): Promise<SalesCoverage>;
 ```
+
+`salesCoverage` answers who sells to the company (`GET /wholesale/account/{id}/sales-coverage`): the active sales organisations and reps whose grants reach it, directly or through its district.
 
 ##### `tags`
 
@@ -232,6 +235,37 @@ function create(data: CompanyBuyerCreate): Promise<CompanyBuyer>;
 function update(id: string, data: CompanyBuyerUpdate): Promise<CompanyBuyer>;
 function delete(id: string): Promise<void>;
 function assign(id: string): Promise<void>;
+```
+
+#### `salesRep`
+
+`customerApi.salesRep` — `ENTITIES.sales_rep`, so create, update and delete carry `errorContext` for the global error toast. DELETE also removes the rep's grants, and its storefront login unless the person is an active buyer too.
+
+```ts
+function create(data: SalesRepCreate): Promise<SalesRep>;
+// PATCH: send `active` only when it changes; `apiUsername: ''` removes the Studio user
+function update(id: string, data: SalesRepUpdate): Promise<SalesRep>;
+function delete(id: string): Promise<void>;
+// POST /wholesale/sales-reps/query — one page (pageSize at most 1000)
+function query(
+  body?: SalesRepQuery,
+  fetchOptions?: RepoFetchOptions,
+): Promise<PagedResult<SalesRep>>;
+// Every page of `query` (1000 at a time, `fetchAllPages`), with no error toast
+function queryAll(
+  body?: Omit<SalesRepQuery, 'page' | 'pageSize'>,
+): Promise<SalesRep[]>;
+```
+
+Use `queryAll` to read every matching rep instead of paging `query` by hand; a failed page rejects the whole call.
+
+##### `id(salesRepId: string)`
+
+`customerApi.salesRep.id(salesRepId).account` — the rep's direct company grants, one at a time; both are idempotent.
+
+```ts
+function add(accountId: string): Promise<void>; // PUT …/sales-reps/{id}/accounts/{accountId}
+function remove(accountId: string): Promise<void>; // DELETE; a read-only grant answers 422
 ```
 
 #### `validateVatNumber`

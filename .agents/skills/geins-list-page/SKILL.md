@@ -43,9 +43,9 @@ Use `Omit<Entity, ...fields>` to replace fields that need display transformation
 
 ```vue
 <script setup lang="ts">
-import type { Entity, EntityList, ColumnOptions, StringKeyOf } from '#shared/types';
+import type { Entity, EntityList, ColumnOptions } from '#shared/types';
 import { ENTITIES, entityNewUrl, entityEditUrl } from '#shared/utils/entities';
-import type { ColumnDef, VisibilityState } from '@tanstack/vue-table';
+import type { ColumnDef } from '@tanstack/vue-table';
 
 type Entity = ApiResponseType;
 type EntityList = TableDisplayType;
@@ -63,7 +63,6 @@ const entityName = ENTITIES.{entity}.key;
 const newEntityUrl = entityNewUrl(entityName);
 const loading = ref(true);
 const columns = ref<ColumnDef<EntityList>[]>([]);
-const visibilityState = ref<VisibilityState>({});
 
 usePageError({ entityName, entityList: true, scope });
 const fetchError = ref(false);
@@ -107,6 +106,8 @@ onMounted(() => {
     linkColumns: { name: { entityKey: entityName, idField: '_id' } },
     columnTitles: { active: t('status') },
     excludeColumns: ['fieldsToHide'],
+    // Visible by default. Fields the API adds later start hidden (still in Column options).
+    defaultColumns: ['name', 'arrayField', 'active'],
   };
 
   columns.value = getColumns(dataList.value, columnOptions);
@@ -116,11 +117,6 @@ onMounted(() => {
   );
   loading.value = false;
 });
-
-// 5. VISIBILITY
-const { getVisibilityState } = useTable<EntityList>();
-const hiddenColumns: StringKeyOf<EntityList>[] = ['_id'];
-visibilityState.value = getVisibilityState(hiddenColumns);
 </script>
 ```
 
@@ -141,7 +137,6 @@ visibilityState.value = getVisibilityState(hiddenColumns);
       :entity-name="entityName"
       :columns="columns"
       :data="dataList"
-      :init-visibility-state="visibilityState"
       :error="fetchError"
       :on-retry="refresh"
     >
@@ -204,21 +199,23 @@ import { createTooltip } from '@/utils/tooltip';  // auto-imported
 
 const markets = createTooltip({
   items: channel.markets,        // the array to summarize
-  entityName: 'market',          // i18n key for "N markets" / "No markets"
+  entityKey: 'market',           // i18n key for "N markets" / "No markets"
   formatter: (m) => m.country.name,  // how to render each item in tooltip
   t,                             // translation function
 });
-// Result: { displayValue: "2 markets", contentValue: "Sweden, Norway", disabled: false }
+// Result: { displayValue: "2 markets", contentValue: ["Sweden", "Norway"], disabled: false }
 ```
 
 The `Tooltip` type (`shared/types/Global.ts`):
 ```ts
 interface Tooltip {
   displayValue: string;   // shown in the cell
-  contentValue: string;   // shown on hover
+  contentValue: string[]; // shown on hover: the first 10, then "+n more"
   disabled?: boolean;     // true when empty (no hover)
 }
 ```
+
+When the API gives the count and the names come from another read, pass `count` too: if the names failed to load (`items: undefined`) or don't add up to it, the cell shows the API's count without a hover rather than a wrong number or "No …". Load such names in the same `useAsyncData` as the rows, once per page (group them in the browser, never one call per row), and give the column a `sortingFn` on the numeric count — a `Tooltip` object doesn't sort. Ref: `app/pages/customers/sales-organisations/index.vue`.
 
 Set `columnTypes: { fieldName: 'tooltip' }` in column options to render `TableCellTooltip`.
 
@@ -241,7 +238,7 @@ addActionsColumn(columns, props, type, availableActions);
 ```
 
 - `type`: `'actions'` (dropdown menu), `'delete'` (single button), `'edit'` (single button)
-- `availableActions`: subset of `['edit', 'copy', 'delete']`
+- `availableActions`: subset of `['edit', 'copy', 'delete', 'remove']`
 - For edit-only: `addActionsColumn(columns, { onEdit: ... }, 'actions', ['edit'])`
 - For full CRUD: pass `onEdit`, `onCopy`, `onDelete` handlers
 - `disabledActions`: static array or `(item) => string[]` callback for per-row logic
@@ -263,7 +260,7 @@ Wrap `TableView` in `<NuxtErrorBoundary>` as a runtime safety net for unexpected
 
 ## Changing an existing list's default columns
 
-`TableView` saves column visibility and order in per-user cookies on the **first visit**, so editing `hiddenColumns` (or the default order) on a list people have opened only reaches new users. Bump the list's `:columns-version` in the same change — everyone's saved column options on that list reset once to the new defaults. Ref: `app/pages/orders/quotations/index.vue`.
+`TableView` saves column visibility and order in per-user cookies on the **first visit**, so editing `defaultColumns` (or the default order) on a list people have opened only reaches new users. Bump the list's `:columns-version` in the same change — everyone's saved column options on that list reset once to the new defaults. Ref: `app/pages/orders/quotations/index.vue`.
 
 ## Checklist for new list pages
 
@@ -272,8 +269,8 @@ Wrap `TableView` in `<NuxtErrorBoundary>` as a runtime safety net for unexpected
 - [ ] `definePageMeta({ pageType: 'list' })`
 - [ ] `mapToListData` with `createTooltip()` for array → Tooltip transformation
 - [ ] `columnTypes` set for link, tooltip, status columns
-- [ ] `excludeColumns` for fields not shown in table
-- [ ] `hiddenColumns` for fields hidden by default (toggleable)
+- [ ] `excludeColumns` for fields never shown in the table
+- [ ] `defaultColumns` for the columns visible by default — anything else (incl. fields the API adds later) starts hidden but toggleable
 - [ ] Actions column with appropriate `availableActions`
 - [ ] `NuxtErrorBoundary` + `fetchError` pattern
 - [ ] `pnpm typecheck && pnpm lint:check && pnpm test:changed` pass

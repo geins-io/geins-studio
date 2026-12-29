@@ -8,11 +8,13 @@ For a value that must come from the list, use [`FormInputSelectSearch`](/compone
 
 - Plain-text model bound via `defineModel<string | null>()`; typed text stays when you leave the field
 - Focusing, clicking, the arrow keys or the chevron open the list with **every** suggestion; it filters (case- and accent-insensitive, via reka-ui `useFilter`) only while you type
+- Works in a dialog or panel as it is: when one focuses the field as it opens, the list stays closed until you click, type or use the arrow keys, and Escape closes an open list before it closes the panel
 - Optional heading above the suggestions
 - Check mark on the suggestion whose name matches the text exactly (trimmed, case-insensitive)
 - An `Add {entity}: {text}` row at the bottom whenever the trimmed text matches no suggestion exactly — styled like `FormInputTagsSearch`'s add-new row. A prefix of a suggestion still gets the row
 - Enter commits what you typed: while typing, the highlighted row is the exact match or the add row, never the first suggestion. Arrow keys still move to any suggestion
 - Picking a suggestion fills the field and emits `select`; Escape, Tab or the add row close the list and keep the text
+- Optional `item` slot for a suggestion row's content (e.g. a muted detail beside the name); the field still fills with `name`
 - Portaled dropdown with `disableTeleport` escape hatch
 - Works inside `<FormField v-slot="{ componentField }">`; `id`/`aria-*`/`name`/`onBlur` land on the input
 
@@ -129,6 +131,31 @@ The text in the field — a suggestion's `name` or free text. `null` (e.g. a for
 ```
 
 A suggestion row was picked (click or Enter). Not fired for typed text; use `findEntityByName` for that.
+
+## Slots
+
+### `item`
+
+```ts
+item?: (props: { item: T }) => unknown
+```
+
+A suggestion row's content. Defaults to `item.name`. Picking the row still fills the field with `name`, so show the name in it. The quotation owner field adds the rep's organisation:
+
+```vue
+<FormInputCombobox
+  v-bind="componentField"
+  :data-set="ownerOptions"
+  entity-key="owner"
+>
+  <template #item="{ item }">
+    <span class="truncate">{{ item.name }}</span>
+    <span v-if="item.organizationName" class="text-muted-foreground truncate text-xs">
+      {{ item.organizationName }}
+    </span>
+  </template>
+</FormInputCombobox>
+```
 
 ## Helpers
 

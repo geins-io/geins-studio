@@ -56,7 +56,7 @@ table: Table<TData>;
 rowsSelectable: boolean;
 ```
 
-When `true`, the row counter renders "X of Y selected" instead of "Y total".
+When `true`, the row counter renders "X of Y selected" instead of "Y total". [Locked rows](/components/table/TableView#locked-rows) are in neither number, ticked or not: they can't be picked here.
 
 ### `entityKey`
 
@@ -94,7 +94,7 @@ Overrides the "N selected" count, which otherwise comes from the row model. `Tab
 
 ## Row total
 
-The total is `table.options.rowCount` when set (server mode), otherwise the number of filtered rows. It deliberately isn't `table.getRowCount()`: without `rowCount` that counts the expanded row model, so an expanding table's total would grow as rows are expanded.
+The total is `table.options.rowCount` when set (server mode), otherwise the number of filtered rows. It deliberately isn't `table.getRowCount()`: without `rowCount` that counts the expanded row model, so an expanding table's total would grow as rows are expanded. "X of Y selected" leaves locked rows out of it, except in server mode: the locked rows on other pages aren't known.
 
 ## Dependencies
 

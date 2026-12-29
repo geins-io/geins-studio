@@ -169,14 +169,15 @@ Validates a VAT number using the VEIS system.
 getAddresses(billing: AddressUpdate, shipping?: AddressUpdate): AddressUpdate[]
 ```
 
-Formats billing and shipping addresses for API submission.
+Builds the `addresses` of a new company from the create form's billing and shipping address.
 
 - **Parameters**:
   - `billing`: Billing address data
   - `shipping`: Optional shipping address data
 
 - **Returns**: Array of properly formatted addresses
-- **Logic**: Sets appropriate `addressType` values based on parameters
+- **Logic**: The billing address is `billingandshipping` without a shipping address, `billing` with one
+- **Create only**: Never use it on an existing company. A company can hold more addresses than these two, and `PATCH` replaces the whole list, so it would delete the others and retype a `billingandshipping` address. See [Customers → Company addresses](../domains/customers.md#api-shape-quirks).
 
 ## Type Definitions
 

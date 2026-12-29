@@ -47,6 +47,8 @@ export interface AuthResponse extends AuthTokens {
   mfaRequired?: boolean;
   mfaMethod?: string;
   accounts?: AuthAccounts[];
+  /** ISO date when the session ends for good. Only for a DPoP-bound refresh token. */
+  sessionExpiresAt?: string;
 }
 
 /**
@@ -66,6 +68,8 @@ export interface TokenSession extends AuthTokens {
   isAuthenticated?: boolean;
   tokenExpires?: number;
   refreshedAt?: number;
+  /** When the session ends for good, in epoch seconds (`AuthResponse.sessionExpiresAt`). */
+  sessionExpiresAt?: number;
   mfaActive?: boolean;
   error?: AuthSessionError;
 }
@@ -79,6 +83,8 @@ export interface Session {
   accountKey?: string;
   /** The access token's `exp`, in seconds. Also identifies the token. */
   tokenExpires?: number;
+  /** When the session ends for good, in epoch seconds. Only for a DPoP-bound token. */
+  sessionExpiresAt?: number;
   /** Waiting for the MFA code; the login token stays on the server. */
   mfaActive?: boolean;
   mfaMethod?: string;
@@ -124,6 +130,19 @@ export type AuthBroadcastMessage =
 export interface SignInResponse {
   ok: boolean;
   status: number;
+}
+
+/**
+ * Why Studio signed the user out, shown on the login page (its `reason` query
+ * param). `session-ended`: the session was close to its cap.
+ */
+export type LogoutReason = 'session-ended';
+
+/** Options for `logout` in `useGeinsAuth`. */
+export interface LogoutOptions {
+  /** The in-app path to come back to after login (the login page's `redirect`). */
+  redirect?: string;
+  reason?: LogoutReason;
 }
 
 export type AuthFormMode =

@@ -46,5 +46,6 @@ npx shadcn-vue@latest add <component>
 ## Notes
 
 - Most shadcn-vue primitives are **auto-imported by Nuxt** — you don't need explicit imports for `Button`, `Badge`, `Tabs`, etc. inside `<template>`. The exception is `useToast`, which is imported explicitly: `import { useToast } from '@/components/ui/toast/use-toast'`.
+- `Button` is `type="button"` by default, unlike upstream, where a button without a type submits. The edit pages wrap the whole page in a `<form>`, and Enter in a text field presses the form's first submit button, even a hidden one. Set `type="submit"` on the button that Enter should press, such as Create or Log in. A raw `<button>` needs its own `type="button"`.
 - When a primitive needs a Geins-specific wrapper (theming, alias map, additional behavior), we build a thin component on top of it — see [ButtonIcon](/components/button/ButtonIcon) for the canonical pattern.
 - Reka UI gotcha: `TabsContent` panels containing `<FormField>` components must use `force-mount class="data-[state=inactive]:hidden"` — switching tabs unmounts otherwise and VeeValidate clears values silently.

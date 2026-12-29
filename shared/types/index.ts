@@ -23,3 +23,4 @@ export * from './BackgroundJob';
 export * from './Dashboard';
 export * from './SalesRep';
 export * from './SalesDistrict';
+export * from './SalesCoverage';
