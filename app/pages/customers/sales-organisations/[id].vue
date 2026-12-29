@@ -518,15 +518,6 @@ const toastSaved = () => {
         { count: inviteCount },
         inviteCount,
       ),
-      action: () =>
-        h(
-          ToastAction,
-          {
-            altText: t('sales_organisations.invite_show_them'),
-            onClick: showSalesReps,
-          },
-          () => t('sales_organisations.invite_show_them'),
-        ),
     }),
   });
 };
@@ -779,7 +770,6 @@ watch(activeSalesRepKey, (key, leftKey) => {
     salesReps.removeDraft(left.key);
   }
 });
-// The after-Save toast's "Show them": the list, since there's no invite state to filter on.
 const showSalesReps = () => {
   if (activeSalesRepKey.value) closeSalesRep();
   else currentTab.value = salesRepsTab;
