@@ -26,7 +26,7 @@ Used to show that data is being loaded. The skeleton is a placeholder for the da
 
 #### Data table skeleton
 
-Will show a a table filled with cells containing a loading animation.
+On the first load, shows a table filled with cells containing a loading animation. Later loads keep the rows and dim them (see [`TableView`](/components/table/TableView#loading)).
 
 ```vue{3}
 <template>

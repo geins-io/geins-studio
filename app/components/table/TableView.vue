@@ -185,12 +185,33 @@ if (import.meta.dev && serverMode) {
     geinsLogWarn('TableMode.Minimal is not supported with dataSource="server"');
 }
 
-// Server mode keeps the current rows on screen while the next page loads.
+// Client mode: what was on screen when `loading` last turned on. The parent may
+// have filtered `data` already, so a reload keeps these rows until it's done.
+interface SettledRows {
+  rows: TData[];
+  /** Rows, or a filter's empty result: a reload dims it instead of a skeleton. */
+  keep: boolean;
+}
+const settled = computed<SettledRows | undefined>((previous) =>
+  props.loading
+    ? previous
+    : {
+        rows: props.data,
+        keep: props.data.length > 0 || (props.filtered && !props.error),
+      },
+);
+
 const showSkeleton = computed(
-  () => props.loading && (!serverMode || props.data.length === 0),
+  () =>
+    props.loading &&
+    (serverMode ? props.data.length === 0 : !settled.value?.keep),
 );
 const refetching = computed(() => props.loading && !showSkeleton.value);
 const { dimmed } = useRefetchDim(refetching);
+const tableData = computed(() => {
+  if (showSkeleton.value) return skeletonData;
+  return serverMode ? props.data : (settled.value?.rows ?? props.data);
+});
 
 onUnmounted(() => {
   tableMaximized.value = false;
@@ -445,7 +466,7 @@ const columnPinningState = computed(() => {
 const table = useVueTable({
   getRowId: (row: TData) => String(row[props.idColumn as keyof TData]),
   get data() {
-    return showSkeleton.value ? skeletonData : props.data;
+    return tableData.value;
   },
   get columns() {
     return showSkeleton.value ? skeletonColumns : props.columns;
@@ -526,6 +547,8 @@ const table = useVueTable({
   enableRowSelection: (row) =>
     showSkeleton.value || (props.canSelectRow?.(row.original) ?? true),
   onRowSelectionChange: (updaterOrValue) => {
+    // The kept rows may be gone after the reload, and would stay selected unseen.
+    if (!serverMode && refetching.value) return;
     const previous = rowSelection.value;
     valueUpdater(updaterOrValue, rowSelection);
     if (props.canSelectRow) {

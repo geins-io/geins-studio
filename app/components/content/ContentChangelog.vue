@@ -222,7 +222,7 @@ const ready = computed(() => columns.value.length > 0 || !props.loading);
       :data="rows"
       entity-key="changelog_entry"
       :mode="TableMode.Simple"
-      :loading="loading && rows.length === 0"
+      :loading="loading"
       :error="error"
       :on-retry="() => emit('retry')"
     />
