@@ -17,7 +17,7 @@ const props = defineProps<{
    */
   warningTitle?: string;
   warningDescription?: string;
-  /** Replaces the confirm button's default "Continue". Already translated. */
+  /** Replaces the confirm button's default "Delete". Already translated. */
   confirmLabel?: string;
   /** Confirm button variant. A soft delete (e.g. move to trash) isn't red. */
   confirmVariant?: ButtonVariants['variant'];
@@ -59,7 +59,7 @@ const _emit = defineEmits(['confirm', 'cancel']);
           :variant="props.confirmVariant ?? 'destructive'"
           @click.prevent.stop="$emit('confirm')"
         >
-          {{ props.confirmLabel ?? $t('continue') }}
+          {{ props.confirmLabel ?? $t('delete') }}
         </Button>
       </AlertDialogFooter>
     </AlertDialogContent>

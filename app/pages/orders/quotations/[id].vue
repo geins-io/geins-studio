@@ -2947,6 +2947,8 @@ definePageMeta({
                         </template>
                       </p>
                     </div>
+                  </div>
+                  <div class="grid grid-cols-2 gap-4 border-t pt-4">
                     <div>
                       <p class="text-muted-foreground mb-1 text-xs font-medium">
                         {{ $t('our_reference') }}
