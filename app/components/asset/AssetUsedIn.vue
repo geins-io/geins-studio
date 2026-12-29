@@ -404,6 +404,8 @@ const removeDescription = computed(() => {
       entity-key="link"
       :loading="removing"
       :description="removeDescription"
+      :confirm-label="$t('remove_entity', { entityKey: 'link' })"
+      confirm-variant="default"
       @confirm="confirmRemove"
     />
   </section>
