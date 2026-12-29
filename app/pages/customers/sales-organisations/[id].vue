@@ -318,8 +318,7 @@ const fetchTags = async () => {
 
 // COUNTS (summary + delete check)
 const salesRepCount = ref<number | null>(null);
-// The first companies' names, for the hover: the organisation can reach thousands.
-const REACH_NAMES = 20;
+// Holds only the names the hover shows: the organisation can reach thousands.
 const reach = ref<{ names: string[]; total: number } | null>(null);
 const internalCount = ref<number | null>(null);
 // Delete waits for these so it opens the right dialog first time.
@@ -328,7 +327,7 @@ const fetchCounts = async () => {
   const api = customerApi.salesOrganization;
   const [reps, reached, internal] = await Promise.allSettled([
     api.id(entityId.value).salesRepCount(),
-    api.id(entityId.value).accounts({ pageSize: REACH_NAMES }),
+    api.id(entityId.value).accounts({ pageSize: TOOLTIP_MAX_NAMES }),
     api.query({ types: ['internal'], pageSize: 1 }),
   ]);
   salesRepCount.value = reps.status === 'fulfilled' ? reps.value : null;
@@ -639,7 +638,7 @@ const salesRepColumns = computed<ColumnDef<SalesRepRow>[]>(() => {
         urlId: '',
         name: '',
         email: '',
-        districts: { displayValue: '', contentValue: '' },
+        districts: { displayValue: '', contentValue: [] },
         districtCount: 0,
         worksIn: [],
         status: true,
@@ -857,7 +856,7 @@ const grantItem = (
   return {
     label,
     value: list,
-    displayValue: list.join(', '),
+    names: list,
     displayType: DataItemDisplayType.Array,
     entityKey,
   };
@@ -880,7 +879,7 @@ const salesRepItem = (): DataItem => {
   return {
     label,
     value: names,
-    displayValue: names.join(', '),
+    names,
     displayType: DataItemDisplayType.Array,
     entityKey: 'sales_rep',
   };
@@ -899,9 +898,7 @@ const reachItem = ({
     label,
     value: names,
     count: total,
-    displayValue: namesWithRest(names, total, (count) =>
-      t('more_count', { count }),
-    ),
+    names,
     displayType: DataItemDisplayType.Array,
     entityKey: 'company',
   };

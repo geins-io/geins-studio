@@ -950,7 +950,6 @@
     "leaves_title": "One company leaves the district | {count} companies leave the district",
     "leaves_description": "Saving leaves {companies} with no district, so reps reach them only if they have them directly.",
     "save_failed_kept": "The one that failed is still unsaved. | The {count} that failed are still unsaved.",
-    "open_in_companies": "Open in companies",
     "held_by": "Held by",
     "held_by_description": "Sales organisations and reps who can act for every company in this district. Given on the organisation or on the rep.",
     "no_holders": "No sales organisation or rep holds this district yet.",

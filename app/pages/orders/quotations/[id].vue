@@ -2212,7 +2212,7 @@ const productsSummary = computed<DataItem[]>(() => {
   dataList.push({
     label: t('orders.price_lists_applied'),
     value: priceLists.map((pl) => pl._id),
-    displayValue: priceLists.map((pl) => pl.name).join(', '),
+    names: priceLists.map((pl) => pl.name),
     entityKey: 'price_list',
     displayType: DataItemDisplayType.Array,
   });

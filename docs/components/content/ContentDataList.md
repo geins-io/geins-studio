@@ -6,7 +6,7 @@ Renders a labeled separator followed by a key/value list, with support for plain
 
 - Each `DataItem` can render as plain text, a copyable badge, a tooltip, a `NuxtLink`, or a `Badge`
 - A `Badge` row takes its tone from `variant` (default `neutral`) and, with `tooltip`, explains itself on hover (focusable, so keyboards reach it too)
-- An `Array` row shows how many values it has ("3 companies"), with `displayValue` on hover. When `value` holds only the first ones, `count` gives the real number
+- An `Array` row shows how many values it has ("3 companies"), with `names` on hover: the first 10, then "+n more". When `value` and `names` hold only the first ones, `count` gives the real number
 - A `Link` row to something else, another entity included, takes `target: '_blank'`. It then gets `rel="noopener noreferrer"` and a `LucideExternalLink` indicator. Leave `target` out only for another version of the same entity
 - Uses `v-auto-animate` for smooth item additions/removals
 - Optional section `label` passed to the `Separator` component
@@ -48,9 +48,9 @@ const items: DataItem[] = [
 const items: DataItem[] = [
   {
     label: 'Reaches',
-    value: firstNames, // 20 of 312
+    value: firstNames, // 10 of 312
     count: 312, // leave out when `value` holds them all
-    displayValue: `${firstNames.join(', ')}, +292 more`,
+    names: firstNames,
     displayType: DataItemDisplayType.Array,
     entityKey: 'company',
   },
@@ -121,6 +121,7 @@ interface DataItem {
   label: string;
   value: unknown;
   displayValue?: string;
+  names?: string[]; // Array rows, shown on hover
   displayType?: DataItemDisplayType;
   href?: string;
   target?: '_blank' | '_self';

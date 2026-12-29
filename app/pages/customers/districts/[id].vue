@@ -323,7 +323,7 @@ const namesItem = (
   return {
     label,
     value: names,
-    displayValue: names.join(', '),
+    names,
     displayType: DataItemDisplayType.Array,
     entityKey: itemKey,
   };

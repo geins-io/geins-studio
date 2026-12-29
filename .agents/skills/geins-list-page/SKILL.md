@@ -199,18 +199,18 @@ import { createTooltip } from '@/utils/tooltip';  // auto-imported
 
 const markets = createTooltip({
   items: channel.markets,        // the array to summarize
-  entityName: 'market',          // i18n key for "N markets" / "No markets"
+  entityKey: 'market',           // i18n key for "N markets" / "No markets"
   formatter: (m) => m.country.name,  // how to render each item in tooltip
   t,                             // translation function
 });
-// Result: { displayValue: "2 markets", contentValue: "Sweden, Norway", disabled: false }
+// Result: { displayValue: "2 markets", contentValue: ["Sweden", "Norway"], disabled: false }
 ```
 
 The `Tooltip` type (`shared/types/Global.ts`):
 ```ts
 interface Tooltip {
   displayValue: string;   // shown in the cell
-  contentValue: string;   // shown on hover
+  contentValue: string[]; // shown on hover: the first 10, then "+n more"
   disabled?: boolean;     // true when empty (no hover)
 }
 ```

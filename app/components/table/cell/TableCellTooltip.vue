@@ -4,11 +4,8 @@ const _props = defineProps<Tooltip>();
 </script>
 <template>
   <div>
-    <ContentTextTooltip v-if="!disabled">
+    <ContentTextTooltip v-if="!disabled" :names="contentValue">
       {{ displayValue }}
-      <template #tooltip>
-        {{ contentValue }}
-      </template>
     </ContentTextTooltip>
     <span v-else class="text-muted-foreground">
       {{ displayValue }}

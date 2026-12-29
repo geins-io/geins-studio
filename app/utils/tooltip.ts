@@ -1,3 +1,21 @@
+/** The most names a tooltip lists; `ContentTextTooltip` counts the rest. */
+export const TOOLTIP_MAX_NAMES = 10;
+
+/**
+ * What a tooltip shows of a list: the first names, and how many more there are.
+ * `total` is the real number when `names` holds only the first ones.
+ */
+export function tooltipNames(
+  names: readonly string[],
+  total = names.length,
+): { text: string; more: number } {
+  const shown = names.slice(0, TOOLTIP_MAX_NAMES);
+  return {
+    text: shown.map((name) => name.trim()).join(', '),
+    more: Math.max(0, total - shown.length),
+  };
+}
+
 interface TooltipOptions<T> {
   items?: T[];
   /**
@@ -28,7 +46,6 @@ export const createTooltip = <T>(options: TooltipOptions<T>): Tooltip => {
     displayValue: total
       ? t('nr_of_entity', { count: total, entityKey }, total)
       : emptyMessage || t('no_entity', { entityKey }, 2),
-    contentValue:
-      hasItems && formatter ? (items ?? []).map(formatter).join(', ') : '',
+    contentValue: hasItems && formatter ? (items ?? []).map(formatter) : [],
   };
 };
