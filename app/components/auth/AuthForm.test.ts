@@ -1,5 +1,7 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { describe, it, expect } from 'vitest';
+import type { AuthAccounts, AuthFormMode } from '#shared/types';
+import type { VueWrapper } from '@vue/test-utils';
 import { AuthForm } from '#components';
 
 describe('AuthForm', () => {
@@ -49,4 +51,74 @@ describe('AuthForm', () => {
       expect(submit[0]?.classes()).toContain('w-full');
     },
   );
+
+  describe('verify step focus', () => {
+    const mountAttached = (mode: AuthFormMode) =>
+      mountSuspended(AuthForm, { props: { mode }, attachTo: document.body });
+
+    const firstCodeBox = (component: VueWrapper) =>
+      component.find('[data-slot="pin-input-slot"]').element;
+
+    it('focuses the first code box when it opens on the step', async () => {
+      const component = await mountAttached('verify');
+      expect(document.activeElement).toBe(firstCodeBox(component));
+      component.unmount();
+    });
+
+    it('focuses the first code box each time the step opens', async () => {
+      const component = await mountAttached('login');
+      await component.setProps({ mode: 'verify' });
+      expect(document.activeElement).toBe(firstCodeBox(component));
+
+      await component.setProps({ mode: 'login' });
+      await component.setProps({ mode: 'verify' });
+      expect(document.activeElement).toBe(firstCodeBox(component));
+      component.unmount();
+    });
+  });
+
+  describe('account search', () => {
+    const names = ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon', 'Zeta'];
+    const accountsOf = (count: number): AuthAccounts[] =>
+      names.slice(0, count).map((name) => ({
+        accountKey: name.toLowerCase(),
+        name,
+        roles: [],
+      }));
+    const mountPicker = (count: number) =>
+      mountSuspended(AuthForm, {
+        props: { mode: 'account', accounts: accountsOf(count) },
+      });
+    const listed = (component: VueWrapper) =>
+      component.findAll('li button').map((button) => button.text());
+
+    it('shows the search only above 5 accounts', async () => {
+      const five = await mountPicker(5);
+      expect(five.find('input[type="search"]').exists()).toBe(false);
+
+      const six = await mountPicker(6);
+      expect(six.find('input[type="search"]').exists()).toBe(true);
+    });
+
+    it('filters by name, ignoring case and surrounding spaces', async () => {
+      const component = await mountPicker(6);
+      await component.find('input[type="search"]').setValue(' ETA ');
+      expect(listed(component)).toEqual(['Beta', 'Zeta']);
+    });
+
+    it('shows the empty text without matches', async () => {
+      const component = await mountPicker(6);
+      await component.find('input[type="search"]').setValue('nothing');
+      expect(listed(component)).toEqual([]);
+      expect(component.text()).toContain('no_entity_found');
+    });
+
+    // A refused account is reloaded out of the list, which can hide the field.
+    it('lists every account once the search is gone', async () => {
+      const component = await mountPicker(6);
+      await component.find('input[type="search"]').setValue('zeta');
+      await component.setProps({ accounts: accountsOf(5) });
+      expect(listed(component)).toHaveLength(5);
+    });
+  });
 });
