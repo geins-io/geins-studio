@@ -7,6 +7,8 @@ import type {
 } from '#shared/types';
 import {
   SELLS_FOR_US,
+  companyFilterFromQuery,
+  companyFilterToQuery,
   companyListFilterQuery,
   companyListFiltersFromQuery,
   findDistrictPlacement,
@@ -15,8 +17,6 @@ import {
   salesRepFilterOptions,
   sameSalesReps,
   sellsForUsValue,
-  singleFilterFromQuery,
-  singleFilterToQuery,
   splitCompanySalesReps,
   unionAccountIds,
 } from '../company-sales';
@@ -142,7 +142,6 @@ describe('company sales filters', () => {
     label: name,
     kind: 'multiselect',
     options: [],
-    single: true,
   });
   const definitions = [
     filter('salesRep'),
@@ -158,6 +157,7 @@ describe('company sales filters', () => {
   const repSets = new Map([
     ['r1', new Set(['c1'])],
     ['r2', new Set(['c1', 'c3'])],
+    ['r3', new Set(['c2'])],
   ]);
   const orgSets = new Map([
     ['org-1', unionAccountIds([repSets.get('r1')!, repSets.get('r2')!])],
@@ -186,6 +186,10 @@ describe('company sales filters', () => {
   it('keeps the companies the picked rep reaches', () => {
     expect(kept({ salesRep: ['r1'] })).toEqual(['c1']);
     expect(kept({ salesRep: ['r2'] })).toEqual(['c1', 'c3']);
+  });
+
+  it('keeps the companies any of the picked reps reaches', () => {
+    expect(kept({ salesRep: ['r1', 'r3'] })).toEqual(['c1', 'c2']);
   });
 
   it("keeps the companies any of the organisation's reps reach", () => {
@@ -258,24 +262,29 @@ describe('sales filter options', () => {
   });
 });
 
-describe('singleFilterFromQuery / singleFilterToQuery', () => {
-  it('reads one trimmed value, the first of repeated keys', () => {
-    expect(singleFilterFromQuery(' r1 ')).toEqual(['r1']);
-    expect(singleFilterFromQuery(['r1', 'r2'])).toEqual(['r1']);
+describe('companyFilterFromQuery / companyFilterToQuery', () => {
+  it('reads one value or a comma list', () => {
+    expect(companyFilterFromQuery(' r1 ')).toEqual(['r1']);
+    expect(companyFilterFromQuery('r1,r2')).toEqual(['r1', 'r2']);
+  });
+
+  it('takes the first of repeated keys and drops blanks and duplicates', () => {
+    expect(companyFilterFromQuery(['4,,4', '7'])).toEqual(['4']);
   });
 
   it('drops empty, missing and disallowed values', () => {
-    expect(singleFilterFromQuery('')).toBeUndefined();
-    expect(singleFilterFromQuery(null)).toBeUndefined();
-    expect(singleFilterFromQuery(undefined)).toBeUndefined();
-    expect(singleFilterFromQuery('maybe', ['yes', 'no'])).toBeUndefined();
-    expect(singleFilterFromQuery('no', ['yes', 'no'])).toEqual(['no']);
+    expect(companyFilterFromQuery('')).toBeUndefined();
+    expect(companyFilterFromQuery(' , ')).toBeUndefined();
+    expect(companyFilterFromQuery(null)).toBeUndefined();
+    expect(companyFilterFromQuery(undefined)).toBeUndefined();
+    expect(companyFilterFromQuery('maybe', ['yes', 'no'])).toBeUndefined();
+    expect(companyFilterFromQuery('maybe,no', ['yes', 'no'])).toEqual(['no']);
   });
 
-  it('writes the value, or nothing', () => {
-    expect(singleFilterToQuery(['r1'])).toBe('r1');
-    expect(singleFilterToQuery([])).toBeUndefined();
-    expect(singleFilterToQuery(undefined)).toBeUndefined();
+  it('writes a comma list, or nothing', () => {
+    expect(companyFilterToQuery(['4', NO_DISTRICT])).toBe('4,none');
+    expect(companyFilterToQuery([])).toBeUndefined();
+    expect(companyFilterToQuery(undefined)).toBeUndefined();
   });
 });
 
@@ -336,9 +345,9 @@ describe('companyListFilterQuery', () => {
   it('round-trips through the URL', () => {
     const filters = {
       district: ['d1'],
-      salesRep: ['r1'],
-      salesOrganization: ['org-1'],
-      sellsForUs: ['yes'],
+      salesRep: ['r1', 'r2'],
+      salesOrganization: ['org-1', 'org-2'],
+      sellsForUs: ['yes', 'no'],
     };
     const query = companyListFilterQuery({}, filters)!;
     expect(companyListFiltersFromQuery(query)).toEqual(filters);

@@ -149,7 +149,7 @@ export function useCompanySalesFilters(): UseCompanySalesFiltersReturnType {
       return unionAccountIds(sets);
     });
 
-  async function load(
+  async function runLoad(
     kind: CompanySalesFilterKind,
     id: string,
   ): Promise<boolean> {
@@ -168,6 +168,20 @@ export function useCompanySalesFilters(): UseCompanySalesFiltersReturnType {
     }
   }
 
+  // Every filter change loads all picks again: callers share a running load, so
+  // one failure raises one toast.
+  const loads = new Map<string, Promise<boolean>>();
+  function load(kind: CompanySalesFilterKind, id: string): Promise<boolean> {
+    const key = cacheKey(kind, id);
+    const running = loads.get(key);
+    if (running) return running;
+    const promise = runLoad(kind, id).finally(() => {
+      if (loads.get(key) === promise) loads.delete(key);
+    });
+    loads.set(key, promise);
+    return promise;
+  }
+
   return {
     loadSalesRepOptions: () => options('salesRep'),
     loadSalesOrganizationOptions: () => options('salesOrganization'),
@@ -177,6 +191,7 @@ export function useCompanySalesFilters(): UseCompanySalesFiltersReturnType {
       generation++;
       loaded.clear();
       inFlight.clear();
+      loads.clear();
     },
   };
 }

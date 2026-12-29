@@ -132,6 +132,22 @@ describe('useCompanySalesFilters', () => {
     );
   });
 
+  it('toasts once when the same pick is loaded again while it runs', async () => {
+    accountsQueryAll.mockRejectedValue(apiError);
+    const filters = useCompanySalesFilters();
+    await expect(
+      Promise.all([
+        filters.load('salesRep', 'r1'),
+        filters.load('salesRep', 'r1'),
+      ]),
+    ).resolves.toEqual([false, false]);
+    expect(showGlobalErrorToast).toHaveBeenCalledTimes(1);
+
+    // Settled, so picking it again tries again.
+    accountsQueryAll.mockImplementation(accounts);
+    await expect(filters.load('salesRep', 'r1')).resolves.toBe(true);
+  });
+
   it('stops querying reps after the first failure', async () => {
     organizationReps = ALL_REPS;
     accountsQueryAll.mockImplementation((repId: string) =>

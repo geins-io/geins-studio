@@ -19,26 +19,37 @@ const emit = defineEmits<{ confirm: [] }>();
         <AlertDialogTitle>
           {{ $t('sales_organisations.remove_rep_title', { name: props.name }) }}
         </AlertDialogTitle>
-        <AlertDialogDescription as="div" class="space-y-3">
+        <AlertDialogDescription as="div" class="space-y-4">
           <p>{{ $t('sales_organisations.remove_rep_description') }}</p>
-          <div>
-            <p class="text-foreground font-medium">
-              {{ $t('sales_organisations.remove_rep_history_title') }}
-            </p>
-            <p>{{ $t('sales_organisations.remove_rep_history') }}</p>
-          </div>
-          <div v-if="props.storefront">
-            <p class="text-foreground font-medium">
-              {{ $t('sales_organisations.remove_rep_login_title') }}
-            </p>
-            <p>{{ $t('sales_organisations.remove_rep_login') }}</p>
-          </div>
-          <div>
-            <p class="text-foreground font-medium">
-              {{ $t('sales_organisations.remove_rep_deactivate_title') }}
-            </p>
-            <p>{{ $t('sales_organisations.remove_rep_deactivate') }}</p>
-          </div>
+          <Feedback type="info">
+            <template #title>
+              <span class="text-base">
+                {{ $t('sales_organisations.remove_rep_effects_title') }}
+              </span>
+            </template>
+            <template #description>
+              <div class="space-y-3">
+                <div>
+                  <p class="font-semibold">
+                    {{ $t('sales_organisations.remove_rep_history_title') }}
+                  </p>
+                  <p>{{ $t('sales_organisations.remove_rep_history') }}</p>
+                </div>
+                <div v-if="props.storefront">
+                  <p class="font-semibold">
+                    {{ $t('sales_organisations.remove_rep_login_title') }}
+                  </p>
+                  <p>{{ $t('sales_organisations.remove_rep_login') }}</p>
+                </div>
+                <div>
+                  <p class="font-semibold">
+                    {{ $t('sales_organisations.remove_rep_deactivate_title') }}
+                  </p>
+                  <p>{{ $t('sales_organisations.remove_rep_deactivate') }}</p>
+                </div>
+              </div>
+            </template>
+          </Feedback>
         </AlertDialogDescription>
       </AlertDialogHeader>
       <AlertDialogFooter>

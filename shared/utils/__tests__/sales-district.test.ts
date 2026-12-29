@@ -10,8 +10,6 @@ import {
   organizationsHoldingDistrict,
   toItems,
   NO_DISTRICT,
-  districtFilterFromQuery,
-  districtFilterToQuery,
   districtPlacementCall,
   diffDistrictCompanies,
   districtCompanyMoves,
@@ -246,43 +244,6 @@ describe('formatSalesSource', () => {
   it('capitalises the source id', () => {
     expect(formatSalesSource('monitor')).toBe('Monitor');
     expect(formatSalesSource('')).toBe('');
-  });
-});
-
-describe('districtFilterFromQuery', () => {
-  it('reads one id, a comma list and `none`', () => {
-    expect(districtFilterFromQuery('4')).toEqual(['4']);
-    expect(districtFilterFromQuery('4,7')).toEqual(['4', '7']);
-    expect(districtFilterFromQuery(NO_DISTRICT)).toEqual([NO_DISTRICT]);
-  });
-
-  it('takes the first of repeated keys and drops blanks and duplicates', () => {
-    expect(districtFilterFromQuery(['4,,4', '7'])).toEqual(['4']);
-  });
-
-  it('ignores a missing or empty param', () => {
-    expect(districtFilterFromQuery(undefined)).toBeUndefined();
-    expect(districtFilterFromQuery(null)).toBeUndefined();
-    expect(districtFilterFromQuery('')).toBeUndefined();
-    expect(districtFilterFromQuery(' , ')).toBeUndefined();
-  });
-});
-
-describe('districtFilterToQuery', () => {
-  it('writes the values as a comma list', () => {
-    expect(districtFilterToQuery(['4', NO_DISTRICT])).toBe('4,none');
-  });
-
-  it('drops the key when nothing is selected', () => {
-    expect(districtFilterToQuery(undefined)).toBeUndefined();
-    expect(districtFilterToQuery([])).toBeUndefined();
-  });
-
-  it('round-trips with districtFilterFromQuery', () => {
-    const values = ['4', '7', NO_DISTRICT];
-    expect(districtFilterFromQuery(districtFilterToQuery(values))).toEqual(
-      values,
-    );
   });
 });
 
