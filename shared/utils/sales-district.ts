@@ -7,7 +7,6 @@ import type {
   SalesOrganization,
 } from '#shared/types';
 import { entityEditUrl } from './entities';
-import { listParam } from './list-query';
 
 /** Why the API would refuse to delete a district. */
 export type SalesDistrictDeleteBlock =
@@ -137,19 +136,6 @@ export async function fetchAllPages<T>(
 
 /** District filter value (and `?district=none`) for companies in no district. */
 export const NO_DISTRICT = 'none';
-
-const districtParam = listParam();
-
-/** `?district=` → the District filter's values (ids and/or `none`). */
-export function districtFilterFromQuery(raw: unknown): string[] | undefined {
-  const value = Array.isArray(raw) ? raw[0] : raw;
-  return typeof value === 'string' ? districtParam.parse(value) : undefined;
-}
-
-/** The District filter's values → `?district=`; `undefined` drops the key. */
-export function districtFilterToQuery(values?: string[]): string | undefined {
-  return values?.length ? districtParam.serialize(values) : undefined;
-}
 
 /** The call that puts a company in `target` (a district id or `NO_DISTRICT`). */
 export type DistrictPlacementCall =

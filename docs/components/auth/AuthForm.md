@@ -8,7 +8,7 @@
 - Per-mode validation schemas (vee-validate + zod) — auto-resets when `mode` changes
 - Auto-focuses the email field on the login mode
 - Built-in PIN input for the 6-digit MFA code (focuses the first box each time the step opens, auto-submits on complete)
-- Account picker list when the user belongs to multiple accounts, with a search by name above it for more than 5 accounts
+- Account picker list when the user belongs to multiple accounts, with a search by name above it for more than 5 accounts, focused when the step opens
 - Owns the password-reset request and reset flows internally — calls `userApi.password.beginRestore` and `userApi.password.restore` directly
 - Surfaces errors via [`Feedback`](/components/Feedback) with mode-specific titles and descriptions
 - "Back to login" button on every non-login mode

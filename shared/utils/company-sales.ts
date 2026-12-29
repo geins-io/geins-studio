@@ -8,10 +8,7 @@ import type {
   SalesOrganization,
   SalesRep,
 } from '#shared/types';
-import {
-  districtFilterFromQuery,
-  districtFilterToQuery,
-} from './sales-district';
+import { listParam } from './list-query';
 
 /** Who sells to a company, split the way the company page shows it. */
 export interface CompanySalesReps {
@@ -143,21 +140,20 @@ export const COMPANY_LIST_FILTER_KEYS = {
   sellsForUs: 'sellsForUs',
 } as const satisfies Record<keyof CustomerCompanyListFilters, string>;
 
-/** A single filter's value from the URL; `allowed` restricts it. Anything else → undefined. */
-export function singleFilterFromQuery(
+/** `?key=a,b` → a filter's values; `allowed` restricts them. None → undefined. */
+export function companyFilterFromQuery(
   raw: unknown,
   allowed?: readonly string[],
 ): string[] | undefined {
   const value: unknown = Array.isArray(raw) ? raw[0] : raw;
-  if (typeof value !== 'string') return undefined;
-  const trimmed = value.trim();
-  if (!trimmed || (allowed && !allowed.includes(trimmed))) return undefined;
-  return [trimmed];
+  return typeof value === 'string'
+    ? listParam(allowed).parse(value)
+    : undefined;
 }
 
-/** A single filter's value for the URL; `undefined` drops the key. */
-export function singleFilterToQuery(values?: string[]): string | undefined {
-  return values?.[0] || undefined;
+/** A filter's values → `?key=a,b`; `undefined` drops the key. */
+export function companyFilterToQuery(values?: string[]): string | undefined {
+  return values?.length ? listParam().serialize(values) : undefined;
 }
 
 /** The companies list's filters from the URL; unset ones are left out. */
@@ -166,10 +162,10 @@ export function companyListFiltersFromQuery(
 ): CustomerCompanyListFilters {
   const keys = COMPANY_LIST_FILTER_KEYS;
   const filters: CustomerCompanyListFilters = {
-    district: districtFilterFromQuery(query[keys.district]),
-    salesRep: singleFilterFromQuery(query[keys.salesRep]),
-    salesOrganization: singleFilterFromQuery(query[keys.salesOrganization]),
-    sellsForUs: singleFilterFromQuery(
+    district: companyFilterFromQuery(query[keys.district]),
+    salesRep: companyFilterFromQuery(query[keys.salesRep]),
+    salesOrganization: companyFilterFromQuery(query[keys.salesOrganization]),
+    sellsForUs: companyFilterFromQuery(
       query[keys.sellsForUs],
       Object.values(SELLS_FOR_US),
     ),
@@ -188,10 +184,10 @@ export function companyListFilterQuery(
   filters: CustomerCompanyListFilters,
 ): UrlQuery | undefined {
   const values: Record<keyof CustomerCompanyListFilters, string | undefined> = {
-    district: districtFilterToQuery(filters.district),
-    salesRep: singleFilterToQuery(filters.salesRep),
-    salesOrganization: singleFilterToQuery(filters.salesOrganization),
-    sellsForUs: singleFilterToQuery(filters.sellsForUs),
+    district: companyFilterToQuery(filters.district),
+    salesRep: companyFilterToQuery(filters.salesRep),
+    salesOrganization: companyFilterToQuery(filters.salesOrganization),
+    sellsForUs: companyFilterToQuery(filters.sellsForUs),
   };
   const next: UrlQuery = { ...query };
   let changed = false;

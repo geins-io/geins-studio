@@ -282,8 +282,8 @@ const selectedIds = ref<string[]>([]);
 const filters = ref<CustomerCompanyListFilters>(
   companyListFiltersFromQuery(route.query),
 );
-// The API answers the companies of one rep or organisation at a time, so these
-// filters are single.
+// The API answers the companies of one rep or organisation at a time, so every
+// pick loads its own.
 const SALES_FILTER_KINDS = ['salesRep', 'salesOrganization'] as const;
 const filterDefinitions = computed<
   ListFilterDefinition<CustomerCompanyListFilters>[]
@@ -305,7 +305,6 @@ const filterDefinitions = computed<
     name: 'salesRep',
     label: 'sales_rep',
     kind: 'multiselect',
-    single: true,
     icon: 'UserRound',
     options: salesFilters.loadSalesRepOptions,
   },
@@ -313,7 +312,6 @@ const filterDefinitions = computed<
     name: 'salesOrganization',
     label: 'sales_organisation',
     kind: 'multiselect',
-    single: true,
     icon: 'Building2',
     options: salesFilters.loadSalesOrganizationOptions,
   },
@@ -321,7 +319,6 @@ const filterDefinitions = computed<
     name: 'sellsForUs',
     label: 'customers.sells_for_us',
     kind: 'multiselect',
-    single: true,
     icon: 'Handshake',
     options: [
       { value: SELLS_FOR_US.yes, label: t('customers.sells_for_us_yes') },
@@ -366,10 +363,10 @@ function loadSalesFilters() {
   for (const kind of SALES_FILTER_KINDS) {
     for (const id of filters.value[kind] ?? []) {
       void salesFilters.load(kind, id).then((loaded) => {
-        // Unloaded (an unknown id from the URL, or a failed call), the filter
-        // would match nothing and keep the list loading.
+        // Unloaded (an unknown id from the URL, or a failed call), the pick
+        // would keep the list loading. The other picks stay.
         if (!loaded && filters.value[kind]?.includes(id))
-          listFilters.clear(kind);
+          listFilters.toggleValue(kind, id);
       });
     }
   }

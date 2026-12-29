@@ -837,6 +837,7 @@
     "sales_reps_empty_external": "Add the people who sell for this organisation.",
     "remove_rep_title": "Remove {name}?",
     "remove_rep_description": "They stop being a sales rep here and lose access to their customers when you save the sales organisation.",
+    "remove_rep_effects_title": "What this affects",
     "remove_rep_history_title": "Quotations and orders",
     "remove_rep_history": "Quotations keep their name. Orders show only the sales organisation.",
     "remove_rep_login_title": "Storefront login",

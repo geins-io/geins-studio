@@ -100,6 +100,21 @@ describe('AuthForm', () => {
       expect(six.find('input[type="search"]').exists()).toBe(true);
     });
 
+    it('focuses the search when the step opens and after a refused pick', async () => {
+      const component = await mountSuspended(AuthForm, {
+        props: { mode: 'login', accounts: accountsOf(6) },
+        attachTo: document.body,
+      });
+      const search = () => component.find('input[type="search"]').element;
+      await component.setProps({ mode: 'account' });
+      expect(document.activeElement).toBe(search());
+
+      await component.setProps({ loading: true });
+      await component.setProps({ loading: false });
+      expect(document.activeElement).toBe(search());
+      component.unmount();
+    });
+
     it('filters by name, ignoring case and surrounding spaces', async () => {
       const component = await mountPicker(6);
       await component.find('input[type="search"]').setValue(' ETA ');

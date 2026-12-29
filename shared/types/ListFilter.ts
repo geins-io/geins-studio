@@ -49,11 +49,6 @@ export interface ListFilterMultiselectDefinition<
   options: ListFilterOption[] | (() => Promise<ListFilterOption[]>);
   /** Default: more than 10 options. */
   searchable?: boolean;
-  /**
-   * At most one value: picking another replaces it. For filters the API can
-   * only answer one value at a time.
-   */
-  single?: boolean;
 }
 
 export interface ListFilterDateRangeDefinition<

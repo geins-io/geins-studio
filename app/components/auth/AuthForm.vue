@@ -72,6 +72,7 @@ const resetLoading = ref(false);
 const verificationCode = ref<string[]>([]);
 const pinInput = useTemplateRef<ComponentPublicInstance>('pinInput');
 const accountSearch = ref('');
+const accountSearchBox = useTemplateRef<HTMLElement>('accountSearchBox');
 
 // Create a unified form schema that switches based on mode
 const formSchema = computed(() => {
@@ -276,6 +277,24 @@ const accounts = computed(() =>
 const showAccountSearch = computed(
   () => accountMode.value && accounts.value.length > ACCOUNT_SEARCH_THRESHOLD,
 );
+
+// Hidden while the picked account loads, so a refused pick focuses it again.
+const accountSearchVisible = computed(
+  () => showAccountSearch.value && !props.loading,
+);
+const focusAccountSearch = () => {
+  accountSearchBox.value?.querySelector('input')?.focus();
+};
+watch(
+  accountSearchVisible,
+  (visible) => {
+    if (visible) focusAccountSearch();
+  },
+  { flush: 'post' },
+);
+onMounted(() => {
+  if (accountSearchVisible.value) focusAccountSearch();
+});
 
 const visibleAccounts = computed(() => {
   const query = accountSearch.value.trim().toLowerCase();
@@ -562,7 +581,7 @@ const backToLogin = () => {
 
         <!-- Account Selection -->
         <div v-else-if="accountMode || logoutMode" class="grid gap-4">
-          <div v-if="showAccountSearch && !loading" class="px-2">
+          <div v-if="accountSearchVisible" ref="accountSearchBox" class="px-2">
             <InputGroup>
               <InputGroupInput
                 v-model="accountSearch"
@@ -576,9 +595,10 @@ const backToLogin = () => {
               </InputGroupAddon>
             </InputGroup>
           </div>
+          <!-- The vertical padding keeps the scroll box from clipping a focus ring. -->
           <ul
             v-if="!loading"
-            class="flex max-h-58 flex-col gap-2 overflow-auto px-2"
+            class="-my-1 flex max-h-60 scroll-py-1 flex-col gap-2 overflow-auto px-2 py-1"
           >
             <li
               v-for="account in visibleAccounts"

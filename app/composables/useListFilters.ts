@@ -154,13 +154,11 @@ export function useListFilters<TFilters extends object>(
       ),
       toggleValue: (name, value) => {
         const current = values(name);
-        const def = definition(name);
-        const single = def?.kind === 'multiselect' && def.single;
         write(
           name,
           current.includes(value)
             ? current.filter((v) => v !== value)
-            : [...(single ? [] : current), value],
+            : [...current, value],
         );
       },
       setRange: (name, value) => write(name, value),

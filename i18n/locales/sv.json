@@ -837,6 +837,7 @@
     "sales_reps_empty_external": "Lägg till personerna som säljer åt den här organisationen.",
     "remove_rep_title": "Ta bort {name}?",
     "remove_rep_description": "Personen slutar vara säljare här och förlorar åtkomsten till sina kunder när du sparar säljorganisationen.",
+    "remove_rep_effects_title": "Det här påverkas",
     "remove_rep_history_title": "Offerter och ordrar",
     "remove_rep_history": "Offerter behåller personens namn. Ordrar visar bara säljorganisationen.",
     "remove_rep_login_title": "Inloggning till butiken",
