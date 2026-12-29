@@ -11,7 +11,7 @@ globs:
 - Nuxt 4 (SPA mode, ssr: false), TypeScript, Vue 3 Composition API (<script setup>)
 - shadcn-vue (new-york style) + Tailwind CSS 4 + Reka UI primitives
 - vee-validate + Zod for forms, TanStack Table for data tables
-- Pinia for state, @sidebase/nuxt-auth for auth
+- Pinia for state, a sealed server session for auth (`server/utils/sealed-session.ts`, `useGeinsAuth`)
 
 ## File Placement
 

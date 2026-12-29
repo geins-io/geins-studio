@@ -10,6 +10,7 @@ Full selection display panel for a single include-or-exclude axis. Shows the cur
 - When multiple condition types are active, shows an AND/OR `RadioGroup` toggle
 - `noSelectionLabel` adapts to `selectionStrategy` (shows "All products" vs "No products")
 - Filters nav tabs based on `mode` (Simple hides category/brand)
+- Shows the caller's own lists instead (`lists`), e.g. districts and companies
 
 ## Usage
 
@@ -39,6 +40,25 @@ const selection = defineModel<SelectorSelectionInternal>('selection', {
   />
 </template>
 ```
+
+### Other lists
+
+Pass `lists` to select something other than products, categories and brands. The picks live in `selection.lists` by list `id`, and Browse gets the same lists; see [`SelectorPanel`](/components/selector/SelectorPanel#other-lists) for what a list holds.
+
+```vue
+<SelectorSelection
+  v-model:selection="selection"
+  :type="SelectorSelectionType.Include"
+  :mode="SelectorMode.Simple"
+  :lists="lists"
+  :browse-disabled="loading"
+  entity-key="company"
+>
+  <template #empty>{{ $t('sales_organisations.grants_empty') }}</template>
+</SelectorSelection>
+```
+
+Every pick gets a tag, joined by "or", with "and also" between the lists. A list with a `tagLabel` gets one tag for all its picks, whose remove takes them all. A pick in `fixedIds` can't be removed.
 
 ## Props
 
@@ -84,12 +104,12 @@ mode: SelectorMode;
 ### `entities`
 
 ```ts
-entities: SelectorEntity[]
+entities?: SelectorEntity[]
 ```
 
 - **Type:** `SelectorEntity[]`
-- **Required:** yes
-- **Description:** Entity pool forwarded to `SelectorPanel`.
+- **Default:** `[]`
+- **Description:** Entity pool forwarded to `SelectorPanel`. Not used with `lists`.
 
 ### `selectionStrategy`
 
@@ -110,6 +130,40 @@ disabled?: boolean
 - **Default:** `false`
 - **Description:** View-only. Hides the Browse button (and its `SelectorPanel`), makes the tags non-removable and disables the and/or condition.
 
+### `lists`
+
+```ts
+lists?: SelectorList[]
+```
+
+- **Type:** `SelectorList[]`
+- **Description:** The caller's own lists, instead of products, categories and brands. See [Other lists](#other-lists).
+
+### `browseDisabled`
+
+```ts
+browseDisabled?: boolean
+```
+
+- **Type:** `boolean`
+- **Default:** `false`
+- **Description:** Turns Browse off while its lists load; the tags stay removable.
+
+### `saveWarning`
+
+```ts
+saveWarning?: (selection: SelectorSelectionInternal) => string | undefined
+```
+
+- **Type:** `(selection: SelectorSelectionInternal) => string | undefined`
+- **Description:** Forwarded to `SelectorPanel`: what to warn about above its Save.
+
+## Slots
+
+### `empty`
+
+Replaces the "All products" / "No products" tag when nothing is selected.
+
 ## Model
 
 ### `selection`
@@ -118,7 +172,7 @@ disabled?: boolean
 v-model:selection="value"  // SelectorSelectionInternal
 ```
 
-The full internal selection object including `ids`, `categoryIds`, `brandIds`, `price`, `stock`, and `condition`.
+The full internal selection object including `ids`, `categoryIds`, `brandIds`, `price`, `stock`, and `condition`, or `lists` for the caller's own lists.
 
 ## Type Definitions
 

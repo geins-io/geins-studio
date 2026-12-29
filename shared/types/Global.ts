@@ -46,7 +46,21 @@ export const enum DataItemDisplayType {
   Array = 'array',
   Copy = 'copy',
   Link = 'link',
+  Badge = 'badge',
 }
+
+/** The badge tones a summary row can show; each is a `Badge` variant. */
+export type DataItemBadgeVariant =
+  | 'neutral'
+  | 'info'
+  | 'success'
+  | 'warning'
+  | 'danger'
+  | 'purple'
+  | 'teal'
+  | 'indigo'
+  | 'pink'
+  | 'slate';
 export interface EntityBase {
   _id: string;
   _type: string;
@@ -81,14 +95,38 @@ export interface DataItem {
     | Array<Record<string, unknown>>
     | Record<string, unknown>;
   displayValue?: string;
+  /** The names a `DataItemDisplayType.Array` row shows on hover. */
+  names?: string[];
   displayType?: DataItemDisplayType;
   entityKey?: string;
+  /** The number a `DataItemDisplayType.Array` row shows, when `value` holds only the first ones. */
+  count?: number;
   href?: string;
   target?: string;
+  /** The badge's tone, for `DataItemDisplayType.Badge`. Defaults to neutral. */
+  variant?: DataItemBadgeVariant;
+  /** Shown on hover of a `DataItemDisplayType.Badge` row. */
+  tooltip?: string;
 }
 export interface PlainDataItem {
   label: string;
   value: string;
+  /** Listed, but can't be picked (`FormInputSelectSearch`). */
+  disabled?: boolean;
+  /** Muted text at the end of the row, e.g. why it's disabled (`FormInputSelectSearch`). */
+  note?: string;
+}
+
+/** A row in `FormInputPickList`. */
+export interface PickListOption {
+  value: string;
+  label: string;
+  /** A muted second line. */
+  description?: string;
+  /** Shown ticked and can't be changed, e.g. already added. */
+  locked?: boolean;
+  /** Short text at the end of the row, e.g. why it's locked. */
+  note?: string;
 }
 
 export interface NavigationItem {
@@ -207,7 +245,8 @@ export type Customer = ResponseEntity<CustomerBase>;
 
 export interface Tooltip {
   displayValue: string;
-  contentValue: string;
+  /** The names shown on hover: the first ones, then how many more. */
+  contentValue: string[];
   disabled?: boolean;
 }
 

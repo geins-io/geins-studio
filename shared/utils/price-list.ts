@@ -42,6 +42,19 @@ export function isErpControlledCompany(
   return !!company?.externalId?.trim();
 }
 
+/**
+ * The system that maintains a read-only list, or `''` when it isn't known. The
+ * API has no `source` on price lists; it only documents the Monitor import's
+ * identifiers. For labels: decide what can change by `readOnly`.
+ */
+export function getPriceListSource(
+  priceList: Pick<ProductPriceList, 'readOnly' | 'identifier'>,
+): string {
+  return priceList.readOnly && /^MONC?-/.test(priceList.identifier ?? '')
+    ? 'monitor'
+    : '';
+}
+
 export type CompanyPriceListSaveAction =
   | 'create'
   | 'update'

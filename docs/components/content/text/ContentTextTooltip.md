@@ -5,6 +5,7 @@ Wraps inline text with a `TooltipProvider` so that hovering reveals additional d
 ## Features
 
 - 100ms hover delay for snappy feel
+- `names` lists names, the first 10 and then a bold "+n more" (`tooltipNames`, `app/utils/tooltip.ts`), so a long list never fills the screen. There is no "show more" button: the tooltip closes when the mouse leaves it
 - Tooltip content max-width `24rem` to wrap long lists cleanly
 - `triggerClass` prop for custom trigger styling
 
@@ -21,7 +22,34 @@ Wraps inline text with a `TooltipProvider` so that hovering reveals additional d
 </template>
 ```
 
+### List of names
+
+```vue
+<template>
+  <ContentTextTooltip :names="companyNames">452 companies</ContentTextTooltip>
+</template>
+```
+
+Pass a list as `names`, never a joined string in the slot.
+
 ## Props
+
+### `names`
+
+```ts
+names?: string[]
+```
+
+- **Description:** Names to list instead of the `tooltip` slot.
+
+### `total`
+
+```ts
+total?: number
+```
+
+- **Default:** `names.length`
+- **Description:** The real number, when `names` holds only the first ones.
 
 ### `triggerClass`
 
@@ -41,7 +69,7 @@ The visible trigger content (e.g. a count label like "3 categories").
 
 ### `tooltip`
 
-The content shown inside the tooltip popover on hover.
+The content shown inside the tooltip popover on hover. Replaces `names`.
 
 ## Dependencies
 

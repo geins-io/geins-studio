@@ -3,9 +3,12 @@ withDefaults(
   defineProps<{
     rowData: T;
     disabled?: boolean;
+    /** The button's accessible name; "Remove" when left out. */
+    ariaLabel?: string;
   }>(),
   {
     disabled: false,
+    ariaLabel: undefined,
   },
 );
 
@@ -20,9 +23,10 @@ const _emit = defineEmits({
       size="xs"
       variant="outline"
       :disabled="disabled"
+      :aria-label="ariaLabel ?? $t('remove')"
       @click="$emit('delete', rowData)"
     >
-      <LucideX class="size-3.5" />
+      <LucideX class="size-3.5" aria-hidden="true" />
     </Button>
   </div>
 </template>

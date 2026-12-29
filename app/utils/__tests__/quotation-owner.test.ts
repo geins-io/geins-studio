@@ -1,10 +1,12 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import type { QuotationOwner } from '#shared/types';
+import type { QuotationOwner, SalesCoverageRep, SalesRep } from '#shared/types';
 import {
   quotationOwnerOptions,
   quotationOwnerRequest,
   quotationOwnerText,
+  quotationRepOwnerOptions,
+  salesRepOwnerId,
   savedQuotationOwnerRequest,
 } from '../quotation-owner';
 
@@ -184,5 +186,144 @@ describe('quotationOwnerRequest', () => {
       ownerId: 'johan@acme.se',
       ownerName: undefined,
     });
+  });
+});
+
+const salesRep = (
+  _id: string,
+  overrides: Partial<SalesRep> = {},
+): SalesRep => ({
+  _id,
+  _type: 'salesRep',
+  salesOrganizationId: '7',
+  salesOrganizationName: 'Nordic Agents AB',
+  displayName: '',
+  active: true,
+  apiUsername: '',
+  user: null,
+  districts: [],
+  accounts: [],
+  ...overrides,
+});
+
+const portalUser = (email: string) => ({
+  _id: email,
+  _type: 'user',
+  firstName: '',
+  lastName: '',
+  phone: '',
+});
+
+const covered = (
+  _id: string,
+  displayName: string,
+  salesOrganizationName = 'Nordic Agents AB',
+): SalesCoverageRep => ({
+  _id,
+  _type: 'salesRep',
+  displayName,
+  salesOrganizationId: '7',
+  salesOrganizationName,
+  access: 'district',
+  grantedTo: 'organization',
+});
+
+describe('salesRepOwnerId', () => {
+  it('is the API username first', () => {
+    expect(
+      salesRepOwnerId(
+        salesRep('1', {
+          apiUsername: 'anna.api',
+          user: portalUser('anna@acme.se'),
+        }),
+      ),
+    ).toBe('anna.api');
+  });
+
+  it("is the Sales Portal user's email without an API username", () => {
+    expect(
+      salesRepOwnerId(salesRep('1', { user: portalUser('anna@acme.se') })),
+    ).toBe('anna@acme.se');
+  });
+
+  it('is undefined with neither', () => {
+    expect(salesRepOwnerId(salesRep('1'))).toBeUndefined();
+  });
+});
+
+describe('quotationRepOwnerOptions', () => {
+  const reps = [
+    salesRep('12', { apiUsername: 'anna.api', displayName: 'Anna B' }),
+    salesRep('3', { user: portalUser('erik@partner.no') }),
+    salesRep('5', { active: false, apiUsername: 'old.rep' }),
+    salesRep('8'),
+  ];
+
+  it('offers covered reps under their owner id, with their organisation', () => {
+    expect(
+      quotationRepOwnerOptions(
+        [covered('12', 'Anna Berg'), covered('3', 'Erik Lund', 'Fjord AS')],
+        reps,
+      ),
+    ).toEqual([
+      {
+        _id: 'anna.api',
+        name: 'Anna Berg',
+        organizationName: 'Nordic Agents AB',
+      },
+      {
+        _id: 'erik@partner.no',
+        name: 'Erik Lund',
+        organizationName: 'Fjord AS',
+      },
+    ]);
+  });
+
+  it('leaves out reps that are inactive, unknown or without an owner id', () => {
+    expect(
+      quotationRepOwnerOptions(
+        [
+          covered('5', 'Old Rep'),
+          covered('99', 'Ghost'),
+          covered('8', 'No Login'),
+        ],
+        reps,
+      ),
+    ).toEqual([]);
+  });
+
+  it('only offers reps the company is covered by', () => {
+    expect(quotationRepOwnerOptions([], reps)).toEqual([]);
+  });
+
+  it("falls back to the rep's own name, then its owner id", () => {
+    expect(
+      quotationRepOwnerOptions([covered('12', ''), covered('3', '')], reps).map(
+        (option) => option.name,
+      ),
+    ).toEqual(['Anna B', 'erik@partner.no']);
+  });
+
+  it('maps a picked rep to its owner id', () => {
+    const options = quotationRepOwnerOptions([covered('3', 'Erik Lund')], reps);
+    expect(quotationOwnerRequest('Erik Lund', options)).toEqual({
+      ownerId: 'erik@partner.no',
+      ownerName: undefined,
+    });
+  });
+
+  it('keeps a saved rep owner who no longer reaches the company', () => {
+    const options = quotationRepOwnerOptions(
+      [covered('12', 'Anna Berg')],
+      reps,
+    );
+    const gone = owner('erik@partner.no', 'Erik Lund');
+    expect(quotationOwnerOptions(options, gone)).toEqual([
+      ...options,
+      { _id: 'erik@partner.no', name: 'Erik Lund' },
+    ]);
+    expect(quotationOwnerText(gone, quotationOwnerOptions(options, gone))).toBe(
+      'Erik Lund',
+    );
   });
 });

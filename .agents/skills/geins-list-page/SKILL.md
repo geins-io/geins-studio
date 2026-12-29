@@ -199,21 +199,23 @@ import { createTooltip } from '@/utils/tooltip';  // auto-imported
 
 const markets = createTooltip({
   items: channel.markets,        // the array to summarize
-  entityName: 'market',          // i18n key for "N markets" / "No markets"
+  entityKey: 'market',           // i18n key for "N markets" / "No markets"
   formatter: (m) => m.country.name,  // how to render each item in tooltip
   t,                             // translation function
 });
-// Result: { displayValue: "2 markets", contentValue: "Sweden, Norway", disabled: false }
+// Result: { displayValue: "2 markets", contentValue: ["Sweden", "Norway"], disabled: false }
 ```
 
 The `Tooltip` type (`shared/types/Global.ts`):
 ```ts
 interface Tooltip {
   displayValue: string;   // shown in the cell
-  contentValue: string;   // shown on hover
+  contentValue: string[]; // shown on hover: the first 10, then "+n more"
   disabled?: boolean;     // true when empty (no hover)
 }
 ```
+
+When the API gives the count and the names come from another read, pass `count` too: if the names failed to load (`items: undefined`) or don't add up to it, the cell shows the API's count without a hover rather than a wrong number or "No …". Load such names in the same `useAsyncData` as the rows, once per page (group them in the browser, never one call per row), and give the column a `sortingFn` on the numeric count — a `Tooltip` object doesn't sort. Ref: `app/pages/customers/sales-organisations/index.vue`.
 
 Set `columnTypes: { fieldName: 'tooltip' }` in column options to render `TableCellTooltip`.
 
@@ -236,7 +238,7 @@ addActionsColumn(columns, props, type, availableActions);
 ```
 
 - `type`: `'actions'` (dropdown menu), `'delete'` (single button), `'edit'` (single button)
-- `availableActions`: subset of `['edit', 'copy', 'delete']`
+- `availableActions`: subset of `['edit', 'copy', 'delete', 'remove']`
 - For edit-only: `addActionsColumn(columns, { onEdit: ... }, 'actions', ['edit'])`
 - For full CRUD: pass `onEdit`, `onCopy`, `onDelete` handlers
 - `disabledActions`: static array or `(item) => string[]` callback for per-row logic

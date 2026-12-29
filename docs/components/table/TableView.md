@@ -8,10 +8,10 @@
 - Client or server data source: sort, page and search in the browser, or let the backend do it (see [Server mode](#server-mode))
 - Built-in global search with 300ms debounce and field allowlist
 - Column visibility + order persisted per user/route via cookies
-- Sticky pinned columns (left + right) with shadow indicators
-- Row selection (single + multi) with `getRowId` keyed on `_id` by default
+- Sticky pinned columns (left + right) with shadow indicators; on a selected row they take the row's tint
+- Row selection (single + multi) with `getRowId` keyed on `_id` by default, and per-row locks (see [Locked rows](#locked-rows))
 - Expandable rows with auto-expand on search match
-- Skeleton rendering while `loading` is `true` (uses [`useSkeleton`](/composables/useSkeleton))
+- Skeleton rows on the first load (uses [`useSkeleton`](/composables/useSkeleton)); later loads keep the rows and dim them (see [`loading`](#loading))
 - Empty states for "no data", "no results matching filter", and "fetch error" with optional retry slot
 - Maximize toggle (advanced mode) for full-screen review
 
@@ -160,7 +160,7 @@ TanStack column definitions. Use [`useColumns`](/composables/useColumns) to comp
 data: TData[]
 ```
 
-Row data. While `loading` is `true`, skeleton rows replace this entirely. In server mode that only happens while `data` is empty.
+Row data. While `loading` is `true`, client mode ignores changes to it: the table shows skeleton rows or the rows from before the load (see [`loading`](#loading)).
 
 ### `entityKey`
 
@@ -191,6 +191,16 @@ pageSize?: number
 Page size in client mode. Later changes to the prop are applied too. Ignored in `Minimal` mode (no pagination). In server mode the size comes from the `pagination` model.
 
 - **Default:** `30`
+
+### `keepPage`
+
+```ts
+keepPage?: boolean
+```
+
+Client mode: stay on the current page when `data` changes, for a table whose rows can be removed. Without it every new `data` array goes back to page 1. More rows than before, a search or a new sort still start from page 1, and a last page that empties steps back one. Read once at setup.
+
+- **Default:** `false`
 
 ### `pageSizes`
 
@@ -236,7 +246,11 @@ Filters outside the table are active. Shows the "no results" empty state (with *
 loading?: boolean
 ```
 
-Renders skeleton rows when `true`. In server mode, only while `data` is empty; with rows on screen it marks them busy and dims them instead (see [Server mode](#server-mode)).
+Skeletons are for the first load; a later load keeps what's on screen, marks it `aria-busy` and dims it once it runs past 200 ms ([`useRefetchDim`](/composables/useRefetchDim)). Pass the raw flag, also when a filter's data is loading.
+
+In client mode the rows that stay are the ones from before `loading` turned on, even if `data` changes meanwhile, so a half-applied filter never shows. They can't be selected until the load is done. Skeletons come back only when there is nothing to keep: the list was empty or had failed. An empty result with `filtered` set stays and dims.
+
+In server mode, skeletons show while `data` is empty (see [Server mode](#server-mode)).
 
 - **Default:** `false`
 
@@ -295,6 +309,41 @@ selectedIds?: string[]
 ```
 
 Pre-select rows by id. Changing it from outside replaces the selection. In server mode it's also a model (`v-model:selected-ids`): the table emits `update:selectedIds` with every selected id, loaded or not.
+
+### `canSelectRow`
+
+```ts
+canSelectRow?: (row: TData) => boolean
+```
+
+Locks the rows it returns `false` for (TanStack's `enableRowSelection`). See [Locked rows](#locked-rows).
+
+#### Locked rows
+
+A locked row is one the user can see but not change, e.g. a grant that comes from somewhere else and is changed there.
+
+- Its checkbox shows its selection, disabled. Pass its id in `selectedIds` to show it ticked.
+- The header checkbox ignores it: it ticks when every free row on the page is selected, and select all or clear changes only the free rows.
+- Nothing in the table changes its selection, `clearSelection()` included (`keepLockedSelection`, `shared/utils/table-selection.ts`). Only `selectedIds` does.
+- `selection` still emits it while it's selected, so map the emit back onto the parent's own list rather than replacing it: `applyPickedIds(current, pickableIds, pickedIds)` (same file) changes only the pickable ids and keeps the list's order.
+- Keep `data` independent of the selection, or every row on one page (`pageSize`): a new `data` array sends a client-mode table back to page 1 (unless [`keepPage`](#keeppage) is set). The ticks belong in `selectedIds`.
+- The header checkbox is disabled when the page has no free row.
+- The footer's "X of Y selected" leaves it out of both numbers.
+- Server mode: the lock covers loaded rows only, and the footer counts every row.
+- Say why it's locked with [`columnLocks`](/composables/useColumns#columnlocks) (`useColumns`): a lock after the name, with the reason on hover. A remove button on a locked row is turned off with a per-row `disabled` in [`addActionsColumn`](/composables/useColumns#addactionscolumn).
+
+```vue
+<TableView
+  :columns="columns"
+  :data="rows"
+  :mode="TableMode.Simple"
+  :selected-ids="rows.filter((row) => row.checked).map((row) => row._id)"
+  :can-select-row="(row) => !row.fromOrganization"
+  @selection="onSelection"
+/>
+```
+
+Ref: [`SalesOrganizationRepDistricts`](/components/sales-organization/SalesOrganizationRepDistricts.md).
 
 ### `emptyText` / `emptyDescription`
 
@@ -459,7 +508,7 @@ Server mode only. Every selected id, in selection order, including rows that are
 clearSelection(): void
 ```
 
-Deselects every row, including rows on other pages in server mode. Emits `selection` and, in server mode, `update:selectedIds`.
+Deselects every row, including rows on other pages in server mode. [Locked rows](#locked-rows) keep their selection. Emits `selection` and, in server mode, `update:selectedIds`. In client mode it does nothing while a reload keeps the rows; clear through `selectedIds` then.
 
 ## Slots
 

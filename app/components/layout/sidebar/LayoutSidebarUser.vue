@@ -4,6 +4,7 @@ import { useSidebar } from '@/components/ui/sidebar';
 const { appVersion, gitSha } = useRuntimeConfig().public;
 
 const { geinsLogError } = useGeinsLog('components/../LayoutSidebarUser.vue');
+const { t } = useI18n();
 const { session, setAccount, logout } = useGeinsAuth();
 const userStore = useUserStore();
 const { showErrorToast } = usePageError();
@@ -25,14 +26,22 @@ const setColorMode = () => {
 const { isMobile } = useSidebar();
 
 const setNewAccount = async (accountKey: string) => {
-  // A 403: the token doesn't allow this account (no longer a member).
   const { ok, status } = await setAccount(accountKey);
-  if (!ok) {
-    showErrorToast();
-    geinsLogError(`switching account failed (${status})`);
+  if (ok) {
+    window.location.href = '/';
     return;
   }
-  window.location.href = '/';
+  geinsLogError(`switching account failed (${status})`);
+  if (status === 403) {
+    // No longer a member: reload the list without that account.
+    void userStore.init();
+    showErrorToast(
+      t('auth.account_not_allowed_title'),
+      t('auth.account_not_allowed_description'),
+    );
+    return;
+  }
+  showErrorToast();
 };
 </script>
 

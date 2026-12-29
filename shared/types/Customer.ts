@@ -29,25 +29,34 @@ export interface CustomerCompanyBase {
 export interface CustomerCompanyCreate extends CreateEntity<CustomerCompanyBase> {
   buyers: CompanyBuyerCreate[];
   addresses: AddressCreate[];
-  salesReps: string[];
+  /** @deprecated Grant reps through `salesRep.id(id).account`. */
+  salesReps?: string[];
   priceLists: string[];
+  /** The district to place the company in. Left out keeps it; `''` takes it out. */
+  salesDistrictId?: string;
 }
 
 export interface CustomerCompanyUpdate extends UpdateEntity<CustomerCompanyBase> {
   buyers?: CompanyBuyerUpdate[];
   addresses?: AddressUpdate[];
+  /** @deprecated Grant reps through `salesRep.id(id).account`. */
   salesReps?: string[];
   priceLists: string[];
+  /** The district to place the company in. Left out keeps it; `''` takes it out. */
+  salesDistrictId?: string;
 }
 
 export interface CustomerCompany extends ResponseEntity<CustomerCompanyBase> {
   buyers: CompanyBuyer[];
+  /** @deprecated Use `company.salesCoverage(id)`; lists API users with a direct grant only. */
   salesReps: CustomerSalesRep[];
   addresses: Address[];
   priceLists: CustomerPriceList[];
   creditLimit?: number | null;
   creditLimitCurrency?: string;
+  /** The district the company is placed in. Empty for none. */
   salesDistrictId?: string;
+  /** The sales organisation this company is (its `accountId`), not who sells to it. Empty for none. */
   salesOrganizationId?: string;
 }
 
@@ -69,6 +78,59 @@ export interface CustomerCompanyList
   salesReps: Tooltip;
   buyers: Tooltip;
   priceLists: Tooltip;
+  /** The district's name; '–' when none. */
+  salesDistrict: string;
+  /** The name of the sales organisation the company is; '–' when none. */
+  linkedSalesOrganization: string;
+}
+
+export interface CustomerCompanySummaryBase {
+  name: string;
+  /** Customer number. Empty when none. */
+  externalId: string;
+  active: boolean;
+  /** Empty when the company is in no district. */
+  salesDistrictId: string;
+  salesDistrictName: string;
+  /** Set when the company is a sales organisation itself. */
+  salesOrganizationId?: string;
+}
+/** A row of `POST /wholesale/account/query`. */
+export type CustomerCompanySummary = ResponseEntity<CustomerCompanySummaryBase>;
+
+/** A company in a picker that places or grants companies. */
+export interface CustomerCompanyOption extends CustomerCompanySummary {
+  /** The name of the sales organisation the company is, when it's known. */
+  salesOrganizationName?: string;
+}
+
+/** What a company picker narrows its load on: the API's own filters. */
+export type CustomerCompanyOptionsFilter = Pick<
+  CustomerCompanyQuery,
+  'search' | 'inNoSalesDistrict'
+>;
+
+/** Body of `POST /wholesale/account/query`. */
+export interface CustomerCompanyQuery {
+  /** Name or customer number. */
+  search?: string;
+  active?: boolean;
+  salesDistrictIds?: string[];
+  inNoSalesDistrict?: boolean;
+  page?: number;
+  pageSize?: number;
+}
+
+/** The companies list's filter-kit state. */
+export interface CustomerCompanyListFilters {
+  /** District ids, and/or `NO_DISTRICT` for companies in none. */
+  district?: string[];
+  /** One rep id: the companies it can act for. */
+  salesRep?: string[];
+  /** One organisation id: the companies its active reps can act for. */
+  salesOrganization?: string[];
+  /** `SELLS_FOR_US.yes` or `.no`: whether the company is a sales organisation itself. */
+  sellsForUs?: string[];
 }
 
 export interface CustomerSalesRepBase {
@@ -176,6 +238,8 @@ export interface CompanyPriceListRow {
   productCount: number;
   active: boolean;
   readOnly: boolean;
+  /** The name of the system that maintains a read-only list, when it's known. */
+  source: string;
   /** Not saved yet: "Save company" creates it. */
   draft: boolean;
 }

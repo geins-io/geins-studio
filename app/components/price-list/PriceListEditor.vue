@@ -246,6 +246,7 @@ const {
                 class="w-full sm:w-48"
                 size="md"
                 :loading="baseRuleLoading"
+                @keydown.enter.prevent="handleApplyBaseRule"
               >
                 <template #valueDescriptor>%</template>
               </Input>

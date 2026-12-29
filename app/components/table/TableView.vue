@@ -11,6 +11,7 @@ import {
 import { useDebounceFn } from '@vueuse/core';
 import { TableMode } from '#shared/types';
 import type { TableDataSource } from '#shared/types';
+import { keepLockedSelection } from '#shared/utils/table-selection';
 import type {
   ColumnDef,
   ColumnFiltersState,
@@ -45,6 +46,12 @@ const props = withDefaults(
     showSearch?: boolean;
     pinnedState?: ColumnPinningState | null;
     selectedIds?: string[];
+    /**
+     * Rows it refuses are locked: their checkbox shows their selection,
+     * disabled, and select all and clear leave them as they are. Only
+     * `selectedIds` changes them.
+     */
+    canSelectRow?: (row: TData) => boolean;
     emptyText?: string;
     emptyDescription?: string;
     emptyFilteredText?: string;
@@ -66,6 +73,11 @@ const props = withDefaults(
     /** External filters are active — shows the filtered empty state. */
     filtered?: boolean;
     pageSizes?: number[];
+    /**
+     * Client mode: stay on the page when `data` changes, e.g. after a row is
+     * removed. More rows, a search or a new sort still start from page 1.
+     */
+    keepPage?: boolean;
   }>(),
   {
     entityKey: 'row',
@@ -80,6 +92,7 @@ const props = withDefaults(
     dimInactiveRows: false,
     dataSource: 'client',
     filtered: false,
+    keepPage: false,
     pageSizes: () => [30, 60, 120, 240],
     pinnedState: () => ({
       left: ['select'],
@@ -178,12 +191,33 @@ if (import.meta.dev && serverMode) {
     geinsLogWarn('TableMode.Minimal is not supported with dataSource="server"');
 }
 
-// Server mode keeps the current rows on screen while the next page loads.
+// Client mode: what was on screen when `loading` last turned on. The parent may
+// have filtered `data` already, so a reload keeps these rows until it's done.
+interface SettledRows {
+  rows: TData[];
+  /** Rows, or a filter's empty result: a reload dims it instead of a skeleton. */
+  keep: boolean;
+}
+const settled = computed<SettledRows | undefined>((previous) =>
+  props.loading
+    ? previous
+    : {
+        rows: props.data,
+        keep: props.data.length > 0 || (props.filtered && !props.error),
+      },
+);
+
 const showSkeleton = computed(
-  () => props.loading && (!serverMode || props.data.length === 0),
+  () =>
+    props.loading &&
+    (serverMode ? props.data.length === 0 : !settled.value?.keep),
 );
 const refetching = computed(() => props.loading && !showSkeleton.value);
 const { dimmed } = useRefetchDim(refetching);
+const tableData = computed(() => {
+  if (showSkeleton.value) return skeletonData;
+  return serverMode ? props.data : (settled.value?.rows ?? props.data);
+});
 
 onUnmounted(() => {
   tableMaximized.value = false;
@@ -195,8 +229,10 @@ onUnmounted(() => {
 const rowsSelectable = computed(() =>
   props.columns.some((column) => column.id === 'select'),
 );
+const rowSelectionFrom = (ids?: string[] | null): RowSelectionState =>
+  Object.fromEntries((ids ?? []).map((id) => [id, true]));
 const rowSelection = ref<RowSelectionState>(
-  props.selectedIds?.reduce((acc, _id) => ({ ...acc, [_id]: true }), {}) || {},
+  rowSelectionFrom(props.selectedIds),
 );
 watch(
   () => props.selectedIds,
@@ -204,10 +240,7 @@ watch(
     if (!newSelectedIds) {
       return;
     }
-    rowSelection.value = newSelectedIds.reduce(
-      (acc, _id) => ({ ...acc, [_id]: true }),
-      {},
-    );
+    rowSelection.value = rowSelectionFrom(newSelectedIds);
     if (serverMode) {
       syncSelectedRows();
       emitServerSelection();
@@ -223,6 +256,13 @@ watch(
 const selectedRows = new Map<string, TData | undefined>();
 const rowIdOf = (row: TData) => String(row[props.idColumn as keyof TData]);
 const selectedCount = ref(0);
+
+// Loaded rows only: in server mode a locked row on another page isn't known.
+const lockedRowIds = () =>
+  table
+    .getCoreRowModel()
+    .flatRows.filter((row) => !row.getCanSelect())
+    .map((row) => row.id);
 
 const syncSelectedRows = () => {
   const ids = Object.keys(rowSelection.value).filter(
@@ -374,6 +414,13 @@ const getCellClasses = (
   return `relative ${noBorderLeftClass}`;
 };
 
+// Sticky cells need a solid fill, since other columns scroll under them, so they
+// hide the row's own. This is `TableRow`'s selected `bg-muted/50` over the card.
+const getPinnedFillClasses = (column: Column<TData>, selected: boolean) =>
+  column.getIsPinned()
+    ? `transition-colors ${selected ? 'bg-[color-mix(in_srgb,var(--muted)_50%,var(--card))]' : ''}`
+    : '';
+
 const pinnedStyles = computed(() => {
   return (column: Column<TData>) => {
     const isPinned = column.getIsPinned();
@@ -425,7 +472,7 @@ const columnPinningState = computed(() => {
 const table = useVueTable({
   getRowId: (row: TData) => String(row[props.idColumn as keyof TData]),
   get data() {
-    return showSkeleton.value ? skeletonData : props.data;
+    return tableData.value;
   },
   get columns() {
     return showSkeleton.value ? skeletonColumns : props.columns;
@@ -434,6 +481,7 @@ const table = useVueTable({
     return serverMode ? props.rowCount : undefined;
   },
   manualPagination: serverMode,
+  autoResetPageIndex: props.keepPage && !serverMode ? false : undefined,
   manualSorting: serverMode,
   manualFiltering: serverMode,
   // The backend sorts by a single field.
@@ -502,8 +550,21 @@ const table = useVueTable({
   },
   onColumnPinningChange: (updaterOrValue) =>
     valueUpdater(updaterOrValue, columnPinningState),
+  // Skeleton rows aren't `TData`, so the parent's check never sees them.
+  enableRowSelection: (row) =>
+    showSkeleton.value || (props.canSelectRow?.(row.original) ?? true),
   onRowSelectionChange: (updaterOrValue) => {
+    // The kept rows may be gone after the reload, and would stay selected unseen.
+    if (!serverMode && refetching.value) return;
+    const previous = rowSelection.value;
     valueUpdater(updaterOrValue, rowSelection);
+    if (props.canSelectRow) {
+      rowSelection.value = keepLockedSelection(
+        previous,
+        rowSelection.value,
+        lockedRowIds(),
+      );
+    }
 
     if (serverMode) {
       syncSelectedRows();
@@ -596,6 +657,24 @@ watch(
   },
 );
 
+if (props.keepPage && !serverMode) {
+  watch(
+    // The rows on screen: during a reload they lag behind `data`.
+    [() => tableData.value.length, globalFilter, sorting],
+    ([count, filter, sort], [oldCount, oldFilter, oldSort]) => {
+      if (count > oldCount || filter !== oldFilter || sort !== oldSort) {
+        table.setPageIndex(0);
+        return;
+      }
+      // The last page may have lost its only row.
+      const lastPage = Math.max(0, table.getPageCount() - 1);
+      if (table.getState().pagination.pageIndex > lastPage)
+        table.setPageIndex(lastPage);
+    },
+    { flush: 'post' },
+  );
+}
+
 // Auto-expand all rows when searching in expandable tables
 watch(
   [globalFilter, () => props.data],
@@ -622,7 +701,7 @@ watch(
   { immediate: false },
 );
 
-/** Deselects every row, including rows on other pages in server mode. */
+/** Deselects every row but locked ones; in server mode, other pages' too. */
 const clearSelection = () => table.setRowSelection({});
 defineExpose({ clearSelection });
 
@@ -761,6 +840,7 @@ const hasSearchableColumns = computed(() => {
               :class="
                 cn(
                   `${getCellClasses(cell.column, false, row.index === table.getRowModel().rows.length - 1)}`,
+                  getPinnedFillClasses(cell.column, row.getIsSelected()),
                   props.dimInactiveRows &&
                     (row.original as Record<string, unknown>).active ===
                       false &&

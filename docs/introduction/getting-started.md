@@ -24,19 +24,18 @@ cd geins-studio
 
 Create an `.env` file in the root of your project and add your variables. Below is a list of all available environment variables you can use in this project.
 
-| Variable            | Description                                                                                                                                                                                                                    | Default                 | Required                     |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------- | ---------------------------- |
-| `GEINS_API_URL`     | The URL to the Geins API                                                                                                                                                                                                       | -                       | Always                       |
-| `NUXT_APP_SECRET`   | Seals the session cookie that holds the Geins tokens; at least 32 characters (`openssl rand -base64 32`). `pnpm dev` generates one if unset, builds don't                                                                      | -                       | In production                |
-| `AUTH_SECRET`       | The old next-auth secret, kept only to migrate sessions signed in before the sealed session (cutover)                                                                                                                          | -                       | Until the cutover is removed |
-| `BASE_URL`          | The URL to the application                                                                                                                                                                                                     | `http://localhost:3000` | In production                |
-| `GEINS_DEBUG`       | Geins debug flag                                                                                                                                                                                                               | `false`                 | Optional                     |
-| `INCLUDE_DEV_PAGES` | Include the dev-only pages under `app/pages/dev/**` (e.g. `/dev/asset-picker`) in the build. Always on in `pnpm dev`; set to `true` on the QA and preview deploys, never on production — the harness copy is hardcoded English | unset                   | Optional                     |
+| Variable            | Description                                                                                                                                                                                                                    | Default                 | Required      |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------- | ------------- |
+| `GEINS_API_URL`     | The URL to the Geins API                                                                                                                                                                                                       | -                       | Always        |
+| `NUXT_APP_SECRET`   | Seals the session cookie that holds the Geins tokens; at least 32 characters (`openssl rand -base64 32`). `pnpm dev` generates one if unset, builds don't                                                                      | -                       | In production |
+| `BASE_URL`          | The URL to the application                                                                                                                                                                                                     | `http://localhost:3000` | In production |
+| `GEINS_DEBUG`       | Geins debug flag                                                                                                                                                                                                               | `false`                 | Optional      |
+| `INCLUDE_DEV_PAGES` | Include the dev-only pages under `app/pages/dev/**` (e.g. `/dev/asset-picker`) in the build. Always on in `pnpm dev`; set to `true` on the QA and preview deploys, never on production — the harness copy is hardcoded English | unset                   | Optional      |
 
 ## Theming
 
 Geins Studio is built with **[shadcn-vue](https://www.shadcn-vue.com/)** and is using it's theming functionality, which is based on **[Tailwind CSS](https://tailwindcss.com)**. You can easily customize the look and feel of your application by changing the theme located in `/app/assets/css/main.css`.
 
-### Design system
+### Design
 
-To make it easier for you to customize the look and feel of your application, shadcn-vue has created a Figma file that you can use as you wish. You can find the file [here](https://www.figma.com/community/file/1203061493325953101).
+Feature designs are the UX prototypes in the [`studio-prototypes`](https://github.com/geins-io/studio-prototypes) repo (`src/prototypes/workspace/{area}/{feature}/*.jsx`). The prototype decides content, flow, states and copy. Studio's shared components decide how each part looks and works, and win where the two differ; report those differences so the prototype can follow.

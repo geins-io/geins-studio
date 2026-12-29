@@ -4,7 +4,7 @@
 
 ## Features
 
-- Pre-localized title, description and confirm button via `dialog.delete_confirm_title` / `dialog.delete_confirm_description` / `continue`, each with an optional per-entity override (`title`, `description`, `confirmLabel`, `confirmVariant`)
+- Pre-localized title, description and confirm button via `dialog.delete_confirm_title` / `dialog.delete_confirm_description` / `delete`, each with an optional per-entity override (`title`, `description`, `confirmLabel`, `confirmVariant`)
 - Entity name interpolation through the `entityKey` i18n key
 - Loading state on the destructive confirm button
 - Two-way `open` binding via `v-model:open`
@@ -106,7 +106,7 @@ Replaces the default confirm line (`dialog.delete_confirm_description`). Use it 
 confirmLabel?: string;
 ```
 
-Replaces the confirm button's default label (`continue`). Pass an already-translated string.
+Replaces the confirm button's default label (`delete`, "Delete"). Set it when the action isn't a plain delete, e.g. move to trash or remove a link. Pass an already-translated string.
 
 - **Required:** no
 

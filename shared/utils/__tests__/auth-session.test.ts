@@ -3,7 +3,12 @@ import { describe, it, expect } from 'vitest';
 import type { TokenSession } from '#shared/types';
 import {
   AuthApiError,
+  SESSION_CAP_REAUTH_WINDOW_MS,
+  isAccountNotAllowed,
+  isPastSessionCap,
+  sessionEndsWithin,
   shouldForceRefresh,
+  toEpochSeconds,
   tokenAfterRefresh,
   tokenAfterRefreshError,
 } from '../auth-session';
@@ -112,12 +117,29 @@ describe('tokenAfterRefresh', () => {
     });
   });
 
+  // A DPoP-bound token isn't rotated: its refresh returns no refresh token.
   it('keeps the old refresh token when none is returned', () => {
     const next = tokenAfterRefresh(authenticatedToken, {
       accessToken: fakeJwt({ exp: 5000, iat: 4000 }),
     });
 
     expect(next.refreshToken).toBe('refresh-1');
+  });
+
+  it("takes the session's cap from the response, or keeps the one it had", () => {
+    const accessToken = fakeJwt({ exp: 5000, iat: 4000 });
+    expect(
+      tokenAfterRefresh(authenticatedToken, {
+        accessToken,
+        sessionExpiresAt: '2026-12-31T12:00:00+00:00',
+      }).sessionExpiresAt,
+    ).toBe(Date.parse('2026-12-31T12:00:00Z') / 1000);
+    expect(
+      tokenAfterRefresh(
+        { ...authenticatedToken, sessionExpiresAt: 9000 },
+        { accessToken },
+      ).sessionExpiresAt,
+    ).toBe(9000);
   });
 
   it('turns a malformed access token into a retryable failure', () => {
@@ -147,6 +169,113 @@ describe('tokenAfterRefresh', () => {
     expect(tokenAfterRefreshError(authenticatedToken, thrown).error).toBe(
       'RefreshFailed',
     );
+  });
+});
+
+describe('a refused DPoP proof', () => {
+  it('keeps the session: the proof is checked before the token', () => {
+    const next = tokenAfterRefreshError(
+      authenticatedToken,
+      new AuthApiError(400, 'Rejected', {
+        code: 'dpop_proof_invalid',
+        detail: 'The iat claim is missing or outside the accepted window.',
+      }),
+    );
+
+    expect(next).toEqual({ ...authenticatedToken, error: 'RefreshFailed' });
+  });
+
+  it('still ends the session on a dead token', () => {
+    const next = tokenAfterRefreshError(
+      authenticatedToken,
+      new AuthApiError(403, 'Rejected', { code: 'refresh_token_invalid' }),
+    );
+
+    expect(next.error).toBe('RefreshTokenInvalid');
+  });
+});
+
+describe('an account the user is not in', () => {
+  const notAllowed = new AuthApiError(403, 'Rejected', {
+    code: 'account_not_allowed',
+  });
+
+  it('keeps the tokens and drops the account, so the user picks again', () => {
+    expect(tokenAfterRefreshError(authenticatedToken, notAllowed)).toEqual({
+      ...authenticatedToken,
+      accountKey: undefined,
+      error: 'RefreshFailed',
+    });
+  });
+
+  it('is told apart from a dead token by its code, not its status', () => {
+    expect(isAccountNotAllowed(notAllowed)).toBe(true);
+    expect(
+      isAccountNotAllowed(
+        new AuthApiError(403, 'Rejected', { code: 'refresh_token_invalid' }),
+      ),
+    ).toBe(false);
+    expect(isAccountNotAllowed(new AuthApiError(403, 'Rejected'))).toBe(false);
+  });
+});
+
+describe('isPastSessionCap', () => {
+  it('is past the cap from sessionExpiresAt on', () => {
+    expect(isPastSessionCap({ sessionExpiresAt: 1000 }, 999_999)).toBe(false);
+    expect(isPastSessionCap({ sessionExpiresAt: 1000 }, 1_000_000)).toBe(true);
+  });
+
+  it('has no cap without sessionExpiresAt', () => {
+    expect(isPastSessionCap({}, Number.MAX_SAFE_INTEGER)).toBe(false);
+  });
+});
+
+describe('sessionEndsWithin', () => {
+  const capMs = 1_000_000_000;
+  const session = { sessionExpiresAt: capMs / 1000 };
+  const windowMs = SESSION_CAP_REAUTH_WINDOW_MS;
+
+  it('uses an 8 hour window by default', () => {
+    expect(windowMs).toBe(8 * 60 * 60 * 1000);
+  });
+
+  it('ends within the window when the cap is closer than that', () => {
+    expect(sessionEndsWithin(session, windowMs, capMs - windowMs + 1)).toBe(
+      true,
+    );
+    expect(sessionEndsWithin(session, windowMs, capMs - 60_000)).toBe(true);
+  });
+
+  it('ends within the window exactly at its edge', () => {
+    expect(sessionEndsWithin(session, windowMs, capMs - windowMs)).toBe(true);
+  });
+
+  it("doesn't end within the window when the cap is further away", () => {
+    expect(sessionEndsWithin(session, windowMs, capMs - windowMs - 1)).toBe(
+      false,
+    );
+  });
+
+  it('ends within any window once past the cap', () => {
+    expect(sessionEndsWithin(session, windowMs, capMs + 1)).toBe(true);
+  });
+
+  it('never ends without sessionExpiresAt', () => {
+    expect(sessionEndsWithin({}, windowMs, Number.MAX_SAFE_INTEGER)).toBe(
+      false,
+    );
+  });
+});
+
+describe('toEpochSeconds', () => {
+  it.each([
+    ['2026-12-31T12:00:00.000Z', Date.parse('2026-12-31T12:00:00Z') / 1000],
+    ['2026-12-31T13:00:00+01:00', Date.parse('2026-12-31T12:00:00Z') / 1000],
+    [undefined, undefined],
+    ['', undefined],
+    ['not a date', undefined],
+  ])('reads %s as %s', (iso, seconds) => {
+    expect(toEpochSeconds(iso)).toBe(seconds);
   });
 });
 

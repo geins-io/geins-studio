@@ -228,7 +228,7 @@ print_github_secrets() {
     echo "┌─────────────────────────┬───────────────────────────────────────────────┐"
     echo "│ Environment Secret      │ Value                                         │"
     echo "├─────────────────────────┼───────────────────────────────────────────────┤"
-    printf "│ %-23s │ %-45s │\n" "AUTH_SECRET" "<generated-nextauth-secret>"
+    printf "│ %-23s │ %-45s │\n" "NUXT_APP_SECRET" "<openssl rand -base64 32>"
     printf "│ %-23s │ %-45s │\n" "GEINS_API_URL" "<geins-management-api-url>"
     echo "└─────────────────────────┴───────────────────────────────────────────────┘"
     echo ""

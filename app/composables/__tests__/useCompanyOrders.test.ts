@@ -58,6 +58,26 @@ describe('useCompanyOrders().fetchOrders', () => {
     });
   });
 
+  it('lists the newest order first, whatever order the API answers in', async () => {
+    query.mockResolvedValue({
+      ...result,
+      items: [
+        { ...order, _id: 'middle', dateCreated: '2026-10-02T10:00:00Z' },
+        { ...order, _id: 'oldest', dateCreated: '2025-12-31T10:00:00Z' },
+        { ...order, _id: 'newest', dateCreated: '2026-10-02T10:00:00.5Z' },
+      ],
+    });
+    const { fetchOrders, ordersList } = useCompanyOrders();
+
+    await fetchOrders();
+
+    expect(ordersList.value.map((o) => o._id)).toEqual([
+      'newest',
+      'middle',
+      'oldest',
+    ]);
+  });
+
   it('flags the error and empties the list when the query fails', async () => {
     query.mockResolvedValueOnce(result);
     const { fetchOrders, ordersList, ordersError, ordersLoading } =

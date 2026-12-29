@@ -1,4 +1,5 @@
 import type {
+  ListFilterOption,
   Quotation,
   QuotationBuyerDecision,
   QuotationCustomer,
@@ -6,6 +7,7 @@ import type {
   QuotationOrderDetailsForm,
   QuotationOrderDetailsRequest,
   QuotationRevision,
+  QuotationSales,
   QuotationStatus,
   QuotationVersionRef,
 } from '#shared/types';
@@ -84,6 +86,39 @@ export function isQuotationDeletable(
 
 /** The most characters the API accepts for a free-text owner name */
 export const QUOTATION_OWNER_NAME_MAX_LENGTH = 200;
+
+/** The most characters the API accepts for our reference */
+export const QUOTATION_OUR_REFERENCE_MAX_LENGTH = 200;
+
+/**
+ * Statuses our reference can still change in after the draft. The API takes it
+ * in every status but finalized, canceled and requested (which it never
+ * updates). A replaced version (`revised`) is history. A draft isn't here: it
+ * has the field in its form.
+ */
+export const OUR_REFERENCE_CHANGEABLE_STATUSES: readonly QuotationStatus[] = [
+  'pending',
+  'expired',
+  'rejected',
+  'accepted',
+  'confirmed',
+];
+
+/**
+ * Whether the seller can change our reference on a sent quotation.
+ */
+export function canChangeOurReference(
+  quotation: Pick<
+    Quotation,
+    '_id' | 'status' | 'externalReference' | 'revisedBy' | 'revisions'
+  >,
+): boolean {
+  return (
+    OUR_REFERENCE_CHANGEABLE_STATUSES.includes(quotation.status) &&
+    !isQuotationExternal(quotation) &&
+    !isReplacedVersion(quotation)
+  );
+}
 
 /**
  * Whether a `revised` version is a buyer's request answered by an offer: it
@@ -356,4 +391,63 @@ export function revisionsByNumber(
     revisions[version.quotationNumber] = version.revision;
   }
   return revisions;
+}
+
+export type QuotationSalesField = 'organization' | 'rep' | 'district';
+
+/**
+ * One sales field as saved at the sale. `none` is an attributed quotation
+ * whose company was in no district; `notRecorded` is everything else without
+ * a value: no rep attributed (a buyer's own request saves only the district),
+ * or made before attribution was kept.
+ */
+export type QuotationSalesEntry =
+  | { state: 'recorded'; id: string; name: string }
+  | { state: 'none' }
+  | { state: 'notRecorded' };
+
+export function quotationSalesEntry(
+  sales: QuotationSales | null | undefined,
+  field: QuotationSalesField,
+): QuotationSalesEntry {
+  const id = sales?.[`${field}Id`];
+  if (id) return { state: 'recorded', id, name: sales[`${field}Name`] || id };
+  if (field === 'district' && sales) return { state: 'none' };
+  return { state: 'notRecorded' };
+}
+
+/** The filter value of a quotation with nothing recorded in a sales field. */
+export const SALES_NOT_RECORDED = '__not_recorded__';
+
+/**
+ * A quotation's value in a sales filter: the saved id, else
+ * `SALES_NOT_RECORDED`. A district recorded as none counts as not recorded.
+ */
+export function quotationSalesFilterValue(
+  sales: QuotationSales | null | undefined,
+  field: QuotationSalesField,
+): string {
+  const entry = quotationSalesEntry(sales, field);
+  return entry.state === 'recorded' ? entry.id : SALES_NOT_RECORDED;
+}
+
+/**
+ * A sales filter's options: each value found on the quotations, by id with
+ * the name first seen, sorted by name, then the not-recorded option.
+ */
+export function quotationSalesFilterOptions(
+  quotations: readonly Pick<Quotation, 'sales'>[],
+  field: QuotationSalesField,
+  notRecordedLabel: string,
+): ListFilterOption[] {
+  const names = new Map<string, string>();
+  for (const { sales } of quotations) {
+    const entry = quotationSalesEntry(sales, field);
+    if (entry.state === 'recorded' && !names.has(entry.id))
+      names.set(entry.id, entry.name);
+  }
+  const options = [...names]
+    .map(([value, label]) => ({ value, label }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+  return [...options, { value: SALES_NOT_RECORDED, label: notRecordedLabel }];
 }
