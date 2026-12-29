@@ -9,6 +9,10 @@ import type {
   ForgotPasswordFormValues,
   ResetPasswordFormValues,
 } from '#shared/types';
+import type { ComponentPublicInstance } from 'vue';
+
+/** The account step gets a search field above this many accounts. */
+const ACCOUNT_SEARCH_THRESHOLD = 5;
 
 const props = withDefaults(
   defineProps<{
@@ -66,6 +70,8 @@ const resetRequestError = ref(false);
 const resetSuccess = ref(false);
 const resetLoading = ref(false);
 const verificationCode = ref<string[]>([]);
+const pinInput = useTemplateRef<ComponentPublicInstance>('pinInput');
+const accountSearch = ref('');
 
 // Create a unified form schema that switches based on mode
 const formSchema = computed(() => {
@@ -111,6 +117,7 @@ watch(
     }
     form.resetForm();
     verificationCode.value = [];
+    accountSearch.value = '';
     resetRequestSuccess.value = false;
     resetSuccess.value = false;
     if (newMode === 'forgot-password') {
@@ -137,6 +144,22 @@ onMounted(async () => {
       emailField.focus();
     }
   }
+});
+
+const focusFirstCodeBox = () => {
+  pinInput.value?.$el.querySelector('input')?.focus();
+};
+
+watch(
+  verifyMode,
+  (isVerify) => {
+    if (isVerify) focusFirstCodeBox();
+  },
+  { flush: 'post' },
+);
+
+onMounted(() => {
+  if (verifyMode.value) focusFirstCodeBox();
 });
 
 // Feedback messages
@@ -249,6 +272,18 @@ const accounts = computed(() =>
     a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
   ),
 );
+
+const showAccountSearch = computed(
+  () => accountMode.value && accounts.value.length > ACCOUNT_SEARCH_THRESHOLD,
+);
+
+const visibleAccounts = computed(() => {
+  const query = accountSearch.value.trim().toLowerCase();
+  if (!showAccountSearch.value || !query) return accounts.value;
+  return accounts.value.filter((account) =>
+    account.name.toLowerCase().includes(query),
+  );
+});
 
 // Button text
 const buttonText = computed(() => {
@@ -504,6 +539,7 @@ const backToLogin = () => {
           <div class="flex justify-center">
             <PinInput
               id="pin-input"
+              ref="pinInput"
               v-model="verificationCode"
               placeholder="⚬"
               :otp="true"
@@ -526,14 +562,26 @@ const backToLogin = () => {
 
         <!-- Account Selection -->
         <div v-else-if="accountMode || logoutMode" class="grid gap-4">
+          <div v-if="showAccountSearch && !loading" class="px-2">
+            <InputGroup>
+              <InputGroupInput
+                v-model="accountSearch"
+                type="search"
+                autocomplete="off"
+                :placeholder="$t('search_entity', { entityKey: 'account' }, 2)"
+                :aria-label="$t('search_entity', { entityKey: 'account' }, 2)"
+              />
+              <InputGroupAddon>
+                <LucideSearch class="size-4" aria-hidden="true" />
+              </InputGroupAddon>
+            </InputGroup>
+          </div>
           <ul
             v-if="!loading"
             class="flex max-h-58 flex-col gap-2 overflow-auto px-2"
           >
             <li
-              v-for="account in [...(accounts ?? [])].sort((a, b) =>
-                a.name.localeCompare(b.name),
-              )"
+              v-for="account in visibleAccounts"
               :key="account.accountKey"
               class="w-full"
             >
@@ -551,7 +599,7 @@ const backToLogin = () => {
               </Button>
             </li>
             <li
-              v-if="accounts?.length === 0 && !loading"
+              v-if="visibleAccounts.length === 0"
               class="text-muted-foreground text-center text-xs"
             >
               {{ $t('no_entity_found', { entityKey: 'account' }, 2) }}

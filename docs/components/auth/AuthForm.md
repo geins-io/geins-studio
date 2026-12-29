@@ -7,8 +7,8 @@
 - Six modes via `AuthFormMode`: `login`, `verify`, `account`, `forgot-password`, `reset-password`, `logout`
 - Per-mode validation schemas (vee-validate + zod) — auto-resets when `mode` changes
 - Auto-focuses the email field on the login mode
-- Built-in PIN input for the 6-digit MFA code (auto-submits on complete)
-- Account picker list when the user belongs to multiple accounts
+- Built-in PIN input for the 6-digit MFA code (focuses the first box each time the step opens, auto-submits on complete)
+- Account picker list when the user belongs to multiple accounts, with a search by name above it for more than 5 accounts
 - Owns the password-reset request and reset flows internally — calls `userApi.password.beginRestore` and `userApi.password.restore` directly
 - Surfaces errors via [`Feedback`](/components/Feedback) with mode-specific titles and descriptions
 - "Back to login" button on every non-login mode
@@ -137,7 +137,7 @@ Method name (e.g. `'email'`) shown after the verify description.
 accounts?: AuthAccounts[]
 ```
 
-List shown in `account` and `logout` modes.
+List shown in `account` and `logout` modes. In `account` mode, more than 5 accounts adds a search field that filters the list by name, ignoring case; a search without matches shows "No accounts found".
 
 ### `token`
 
@@ -183,6 +183,6 @@ Emitted by internal links/buttons (forgot password, back to login, internal erro
 
 ## Dependencies
 
-- shadcn-vue `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `Button`, `Input`, `PinInput`, `PinInputGroup`, `PinInputSlot`, `Form` family
+- shadcn-vue `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `Button`, `Input`, `PinInput`, `PinInputGroup`, `PinInputSlot`, `InputGroup`, `InputGroupInput`, `InputGroupAddon`, `Form` family
 - [`Feedback`](/components/Feedback) — error/success banner
 - vee-validate + zod, [`useGeinsRepository`](/composables/useGeinsRepository) (`userApi.password`), [`useGeinsLog`](/composables/useGeinsLog)
