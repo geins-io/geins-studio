@@ -19,6 +19,7 @@ import {
   revisionSuffix,
   withoutLinkedRevisionDrafts,
 } from '#shared/utils/quotation';
+import { formatSalesSource } from '#shared/utils/sales-district';
 import { useToast } from '@/components/ui/toast/use-toast';
 import type { ColumnDef } from '@tanstack/vue-table';
 import { NuxtLink } from '#components';
@@ -188,6 +189,16 @@ onMounted(() => {
     },
     linkColumns: {
       name: { entityKey: entityKey, idField: '_id' },
+    },
+    // Only what another system owns: a sent quotation is read-only too, but its
+    // status says so.
+    columnLocks: {
+      name: ({ externalReference }) =>
+        externalReference
+          ? t('districts.read_only_tooltip', {
+              source: formatSalesSource(externalReference.system),
+            })
+          : undefined,
     },
     excludeColumns: [
       'suggestedShippingFee',

@@ -955,7 +955,6 @@
     "no_holders": "Ingen säljorganisation eller säljare har det här distriktet än.",
     "changelog_description": "Ändringar i distriktet, även företag som lagts till eller flyttats ut.",
     "read_only_title": "Skrivskyddat distrikt",
-    "read_only_description": "Hanteras i {source}, så det kan inte byta namn, tas bort eller få andra företag här.",
     "read_only_tooltip": "Hanteras i {source}",
     "delete_confirm": "{name} tas bort permanent.",
     "delete_confirm_holders": "{holders} förlorar det.",
@@ -965,6 +964,7 @@
   },
   "you": "Du",
   "managed_externally": "Hanteras externt, utanför Studio, till exempel från ditt affärssystem.",
+  "managed_externally_in": "Hanteras externt i {source}, utanför Studio.",
   "pricing": {
     "price_list_channel": "Kanal",
     "price_list_currency": "Valuta",

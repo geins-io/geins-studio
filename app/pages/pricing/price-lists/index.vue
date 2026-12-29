@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { ColumnOptions, TableRowAction } from '#shared/types';
 import { ENTITIES, entityNewUrl, entityEditUrl } from '#shared/utils/entities';
+import { getPriceListSource } from '#shared/utils/price-list';
+import { formatSalesSource } from '#shared/utils/sales-district';
 import { useToast } from '@/components/ui/toast/use-toast';
 import type { ColumnDef } from '@tanstack/vue-table';
 
@@ -42,6 +44,13 @@ const { data, error, refresh } = await useAsyncData<Entity[]>(
 
 const { getColumns, addActionsColumn } = useColumns<EntityList>();
 
+const lockReason = (priceList: EntityList) => {
+  const source = getPriceListSource(priceList);
+  return source
+    ? t('districts.read_only_tooltip', { source: formatSalesSource(source) })
+    : t('managed_externally');
+};
+
 onMounted(() => {
   watch(
     [data, error],
@@ -66,6 +75,9 @@ onMounted(() => {
       name: { entityKey: entityKey, idField: '_id' },
     },
     columnTitles: { active: t('status') },
+    columnLocks: {
+      name: (row) => (row.readOnly ? lockReason(row) : undefined),
+    },
     // Account lists never reach this list, so these are always false and "".
     excludeColumns: [
       'autoAddProducts',
@@ -82,7 +94,6 @@ onMounted(() => {
       'dateCreated',
       'active',
       'exVat',
-      'readOnly',
       'productCount',
     ],
   };
@@ -177,7 +188,7 @@ const confirmDelete = async () => {
       :entity-key="entityKey"
       :columns="columns"
       :data="dataList"
-      :columns-version="2"
+      :columns-version="3"
       :error="fetchError"
       :on-retry="refresh"
     >

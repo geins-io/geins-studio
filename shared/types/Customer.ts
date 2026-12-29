@@ -238,6 +238,8 @@ export interface CompanyPriceListRow {
   productCount: number;
   active: boolean;
   readOnly: boolean;
+  /** The name of the system that maintains a read-only list, when it's known. */
+  source: string;
   /** Not saved yet: "Save company" creates it. */
   draft: boolean;
 }

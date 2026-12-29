@@ -9,7 +9,7 @@ import type {
   StringKeyOf,
 } from '#shared/types';
 import { ENTITIES, entityEditUrl, entityNewUrl } from '#shared/utils/entities';
-import { toItems } from '#shared/utils/sales-district';
+import { formatSalesSource, toItems } from '#shared/utils/sales-district';
 import {
   companiesByDistrict,
   holderNamesByDistrict,
@@ -136,6 +136,14 @@ const buildColumns = (rows: EntityList[]): ColumnDef<EntityList>[] => {
       companies: t('company', 2),
       heldBy: t('districts.held_by'),
       externalId: t('customers.external_id'),
+    },
+    columnLocks: {
+      name: (row) =>
+        row.readOnly
+          ? t('districts.read_only_tooltip', {
+              source: formatSalesSource(row.source),
+            })
+          : undefined,
     },
   };
   const cols = getColumns(rows, columnOptions);

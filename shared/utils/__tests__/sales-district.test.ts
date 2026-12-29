@@ -245,6 +245,10 @@ describe('formatSalesSource', () => {
     expect(formatSalesSource('monitor')).toBe('Monitor');
     expect(formatSalesSource('')).toBe('');
   });
+
+  it("gives a quotation's system the same name", () => {
+    expect(formatSalesSource('monitor-erp')).toBe('Monitor');
+  });
 });
 
 describe('districtPlacementCall', () => {

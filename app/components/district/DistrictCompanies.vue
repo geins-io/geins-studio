@@ -7,7 +7,6 @@ import type {
 import { TableMode } from '#shared/types';
 import {
   districtCompanyMoves,
-  formatSalesSource,
   type DistrictCompanyDiff,
 } from '#shared/utils/sales-district';
 import type { ColumnDef } from '@tanstack/vue-table';
@@ -18,7 +17,7 @@ import { LucideBuilding2 } from '#components';
  * table with remove. The picked ids are the page's draft (`v-model`), saved
  * with the page. A company is in at most one district, so the ones that move
  * here and the ones left without a district are named before Save. Read-only
- * placements are locked; a read-only district locks it all.
+ * placements can't be removed; a read-only district locks it all.
  */
 const props = defineProps<{
   districtId: string;
@@ -44,8 +43,8 @@ interface CompanyRow extends Pick<EntityBase, '_id'> {
   name: string;
   externalId: string;
   active: boolean;
-  /** The system that maintains the placement, when it's read-only. */
-  lockedBy: string;
+  /** Another system maintains the placement, so it can't be removed here. */
+  readOnly: boolean;
 }
 
 const { t } = useI18n();
@@ -68,7 +67,7 @@ const rows = computed(() =>
       name: company?.name ?? placement?.name ?? id,
       externalId: company?.externalId ?? placement?.externalId ?? '',
       active: company?.active ?? placement?.active ?? true,
-      lockedBy: placement?.readOnly ? placement.source : '',
+      readOnly: !!placement?.readOnly,
     };
   }),
 );
@@ -95,14 +94,11 @@ function remove(id: string) {
   picked.value = picked.value.filter((pickedId) => pickedId !== id);
 }
 
-const maintainedIn = (source: string) =>
-  t('districts.read_only_tooltip', { source: formatSalesSource(source) });
-
 const columns = computed<ColumnDef<CompanyRow>[]>(() =>
   addActionsColumn(
     // Built from a fixed row, so the columns don't wait for the companies.
     getColumns(
-      [{ _id: '', name: '', externalId: '', active: true, lockedBy: '' }],
+      [{ _id: '', name: '', externalId: '', active: true, readOnly: false }],
       {
         sortable: false,
         includeColumns: ['name', 'externalId', 'active'],
@@ -113,14 +109,10 @@ const columns = computed<ColumnDef<CompanyRow>[]>(() =>
           externalId: t('customer_number'),
           active: t('status'),
         },
-        columnLocks: {
-          name: (row) =>
-            row.lockedBy ? maintainedIn(row.lockedBy) : undefined,
-        },
       },
     ),
     {
-      disabled: ({ original }) => !!props.readOnly || !!original.lockedBy,
+      disabled: ({ original }) => !!props.readOnly || original.readOnly,
       ariaLabel: ({ original }) =>
         t('sales_organisations.rep_remove_company', { name: original.name }),
       onDelete: (row: CompanyRow) => remove(row._id),

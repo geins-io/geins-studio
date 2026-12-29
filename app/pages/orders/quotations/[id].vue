@@ -68,7 +68,7 @@ import {
   revisionSuffix,
 } from '#shared/utils/quotation';
 import type { RevisionSendBlock } from '#shared/utils/quotation';
-import { toItems } from '#shared/utils/sales-district';
+import { formatSalesSource, toItems } from '#shared/utils/sales-district';
 import { ToastAction } from '@/components/ui/toast';
 import { useToast } from '@/components/ui/toast/use-toast';
 import type {
@@ -175,6 +175,7 @@ const entityBase: QuotationCreate = {
 const sentMode = ref(false);
 // Owned by an external system (e.g. Monitor): read-only in any status
 const externallyManaged = ref(false);
+const externalSystem = ref('');
 const canDelete = ref(false);
 const communications = ref<QuotationMessage[]>([]);
 // What the API holds; edits are sent as changes against it
@@ -801,6 +802,9 @@ const {
     previewTotal.value = null;
 
     externallyManaged.value = isQuotationExternal(quotation);
+    externalSystem.value = formatSalesSource(
+      quotation.externalReference?.system ?? '',
+    );
     sentMode.value = !isQuotationEditable(quotation);
     canDelete.value = isQuotationDeletable(quotation);
     communications.value = quotation.communication || [];
@@ -3498,7 +3502,9 @@ definePageMeta({
                     {{ $t('orders.quotation_read_only_title') }}
                   </ItemTitle>
                   <ItemDescription>
-                    {{ $t('managed_externally') }}
+                    {{
+                      $t('managed_externally_in', { source: externalSystem })
+                    }}
                   </ItemDescription>
                 </ItemContent>
               </Item>

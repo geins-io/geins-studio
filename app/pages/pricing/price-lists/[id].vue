@@ -8,6 +8,8 @@ import { toTypedSchema } from '@vee-validate/zod';
 import * as z from 'zod';
 import type { ProductPriceListApiOptions } from '#shared/types';
 import { ENTITIES, entityEditUrl } from '#shared/utils/entities';
+import { getPriceListSource } from '#shared/utils/price-list';
+import { formatSalesSource } from '#shared/utils/sales-district';
 import { useToast } from '@/components/ui/toast/use-toast';
 import type { AcceptableValue } from 'reka-ui';
 
@@ -104,6 +106,7 @@ const selectableCurrencies = ref(currentCurrencies.value.map((i) => i._id));
 
 // An ERP import maintains read-only lists: PATCH and DELETE answer 422.
 const readOnly = ref(false);
+const externalSource = ref('');
 
 // =====================================================================================
 // ENTITY EDIT COMPOSABLE
@@ -179,6 +182,7 @@ const {
   parseEntityData: (entity) => {
     entityLiveStatus.value = entity.active;
     readOnly.value = entity.readOnly;
+    externalSource.value = formatSalesSource(getPriceListSource(entity));
     breadcrumbsStore.setCurrentTitle(entityPageTitle.value);
     editor.seed(entity);
     form.setValues({
@@ -760,7 +764,13 @@ if (!createMode.value) {
                     {{ $t('pricing.price_list_read_only_title') }}
                   </ItemTitle>
                   <ItemDescription>
-                    {{ $t('managed_externally') }}
+                    {{
+                      externalSource
+                        ? $t('managed_externally_in', {
+                            source: externalSource,
+                          })
+                        : $t('managed_externally')
+                    }}
                   </ItemDescription>
                 </ItemContent>
               </Item>
