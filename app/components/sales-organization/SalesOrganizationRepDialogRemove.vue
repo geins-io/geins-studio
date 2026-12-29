@@ -19,28 +19,31 @@ const emit = defineEmits<{ confirm: [] }>();
         <AlertDialogTitle>
           {{ $t('sales_organisations.remove_rep_title', { name: props.name }) }}
         </AlertDialogTitle>
-        <AlertDialogDescription class="space-y-2">
-          <span class="block">
-            {{
-              $t('sales_organisations.remove_rep_description', {
-                name: props.name,
-              })
-            }}
-          </span>
-          <span v-if="props.storefront" class="block">
-            {{ $t('sales_organisations.remove_rep_login') }}
-          </span>
-          <span class="block">
-            {{ $t('sales_organisations.remove_rep_deactivate') }}
-          </span>
-          <span class="block">
-            {{ $t('sales_organisations.remove_rep_on_save') }}
-          </span>
+        <AlertDialogDescription as="div" class="space-y-3">
+          <p>{{ $t('sales_organisations.remove_rep_description') }}</p>
+          <div>
+            <p class="text-foreground font-medium">
+              {{ $t('sales_organisations.remove_rep_history_title') }}
+            </p>
+            <p>{{ $t('sales_organisations.remove_rep_history') }}</p>
+          </div>
+          <div v-if="props.storefront">
+            <p class="text-foreground font-medium">
+              {{ $t('sales_organisations.remove_rep_login_title') }}
+            </p>
+            <p>{{ $t('sales_organisations.remove_rep_login') }}</p>
+          </div>
+          <div>
+            <p class="text-foreground font-medium">
+              {{ $t('sales_organisations.remove_rep_deactivate_title') }}
+            </p>
+            <p>{{ $t('sales_organisations.remove_rep_deactivate') }}</p>
+          </div>
         </AlertDialogDescription>
       </AlertDialogHeader>
       <AlertDialogFooter>
         <AlertDialogCancel>{{ $t('cancel') }}</AlertDialogCancel>
-        <Button variant="destructive" @click.prevent.stop="emit('confirm')">
+        <Button @click.prevent.stop="emit('confirm')">
           {{ $t('remove') }}
         </Button>
       </AlertDialogFooter>
