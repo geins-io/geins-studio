@@ -180,10 +180,7 @@ const confirmAdd = () => {
       </AlertDialogHeader>
       <AlertDialogFooter>
         <AlertDialogCancel>{{ t('cancel') }}</AlertDialogCancel>
-        <AlertDialogAction
-          class="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-          @click="confirmRemove"
-        >
+        <AlertDialogAction @click="confirmRemove">
           {{ t('remove') }}
         </AlertDialogAction>
       </AlertDialogFooter>

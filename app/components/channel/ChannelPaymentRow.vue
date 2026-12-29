@@ -77,20 +77,22 @@ const customerTypesTooltip = computed(() =>
       <ItemTitle>{{ payment.name }}</ItemTitle>
       <ItemDescription>
         <span class="inline-flex items-center gap-1.5">
-          <ContentTextTooltip v-if="!marketsTooltip.disabled">
+          <ContentTextTooltip
+            v-if="!marketsTooltip.disabled"
+            :names="marketsTooltip.contentValue"
+          >
             {{ marketsTooltip.displayValue }}
-            <template #tooltip>{{ marketsTooltip.contentValue }}</template>
           </ContentTextTooltip>
           <template
             v-if="!marketsTooltip.disabled && !customerTypesTooltip.disabled"
           >
             <span class="text-muted-foreground/60">|</span>
           </template>
-          <ContentTextTooltip v-if="!customerTypesTooltip.disabled">
+          <ContentTextTooltip
+            v-if="!customerTypesTooltip.disabled"
+            :names="customerTypesTooltip.contentValue"
+          >
             {{ customerTypesTooltip.displayValue }}
-            <template #tooltip>
-              {{ customerTypesTooltip.contentValue }}
-            </template>
           </ContentTextTooltip>
         </span>
       </ItemDescription>

@@ -1,10 +1,18 @@
 import type { StringKeyOf } from './Global';
 import type { EntityKeyWithRoute } from '../utils/entities';
 import '@tanstack/vue-table';
-import type { RowData } from '@tanstack/vue-table';
+import type { Row, RowData } from '@tanstack/vue-table';
 import type { Component } from 'vue';
 
-export type TableRowAction = 'edit' | 'copy' | 'delete';
+export type TableRowAction = 'edit' | 'copy' | 'delete' | 'remove';
+
+/** Props and listeners for `addActionsColumn`, passed to each row's cell. */
+export interface ActionsColumnProps<T> {
+  disabled?: boolean | ((row: Row<T>) => boolean);
+  /** The button's accessible name, for the `delete` type. */
+  ariaLabel?: string | ((row: Row<T>) => string);
+  [prop: string]: unknown;
+}
 
 export const enum TableMode {
   Simple = 'simple',
@@ -91,9 +99,21 @@ export interface ColumnOptions<T> {
   sortableColumns?: Partial<Record<StringKeyOf<T>, boolean>>;
   excludeColumns?: StringKeyOf<T>[];
   includeColumns?: StringKeyOf<T>[];
+  /**
+   * The columns visible by default. Any other generated column (a field the
+   * API added before Studio built it) starts hidden but stays in Column
+   * options; one holding an object is left out. Omit to show every column.
+   */
+  defaultColumns?: StringKeyOf<T>[];
   columnCellProps?: Partial<Record<StringKeyOf<T>, Record<string, unknown>>>;
   linkColumns?: Partial<Record<StringKeyOf<T>, LinkColumnConfig<T>>>;
   iconColumns?: Partial<Record<StringKeyOf<T>, IconColumnConfig<T>>>;
+  /**
+   * A lock after the value on rows that can't be changed here. Return its
+   * hover text, or `undefined` for a row that isn't locked. For `default`
+   * (text) and `link` columns.
+   */
+  columnLocks?: Partial<Record<StringKeyOf<T>, (row: T) => string | undefined>>;
   /** Fixed widths in px (`size`, `minSize` and `maxSize`); overrides the type's size. */
   columnSizes?: Partial<Record<StringKeyOf<T>, number>>;
   maxTextLength?: number;
@@ -105,6 +125,8 @@ declare module '@tanstack/vue-table' {
     title?: string;
     type: ColumnType;
     skipInactiveDim?: boolean;
+    /** Left out of `ColumnOptions.defaultColumns`: `TableView` starts it hidden. */
+    defaultHidden?: boolean;
     /** Tints the column (header and cells) and bolds its text to draw the eye. */
     highlight?: boolean;
   }

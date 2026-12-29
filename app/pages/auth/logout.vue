@@ -6,11 +6,13 @@ definePageMeta({
 await nextTick();
 
 const { isAuthenticated } = useGeinsAuth();
+const route = useRoute();
 watch(
   isAuthenticated,
   async (value) => {
     if (!value) {
-      await navigateTo('/auth/login');
+      // `redirect` and `reason` from `logout()`, for the login page
+      await navigateTo({ path: '/auth/login', query: route.query });
     }
   },
   { immediate: true },

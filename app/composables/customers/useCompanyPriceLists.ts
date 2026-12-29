@@ -46,6 +46,8 @@ export interface UseCompanyPriceListsReturnType {
   /** The entries the table shows: all but those marked for deletion. */
   visibleEntries: ComputedRef<CompanyPriceListEntry[]>;
   hasChanges: ComputedRef<boolean>;
+  /** Whether the company's lists have been merged in at least once. */
+  loaded: Ref<boolean>;
 
   // Methods
   merge: (lists: CustomerPriceList[]) => string[];
@@ -101,12 +103,13 @@ export function useCompanyPriceLists({
   const hasChanges = computed(() =>
     entries.value.some(isCompanyPriceListEntryDirty),
   );
+  const loaded = ref(false);
 
   /**
    * Takes in the company's own lists after a load or reload. Entries keep their
    * unsaved switch change, content and deletion mark; drafts stay. Only a new
    * `useCompanyPriceLists` (a page load) starts clean. Returns the keys of entries
-   * whose list is gone (e.g. taken over by an ERP import), so their sub view
+   * whose list is gone (e.g. taken over by an ERP import), so their sub-page
    * can close.
    */
   const merge = (lists: CustomerPriceList[]): string[] => {
@@ -128,6 +131,7 @@ export function useCompanyPriceLists({
       return entry;
     });
     entries.value = [...saved, ...entries.value.filter((e) => !e.saved)];
+    loaded.value = true;
     return removed;
   };
 
@@ -276,6 +280,7 @@ export function useCompanyPriceLists({
     entries,
     visibleEntries,
     hasChanges,
+    loaded,
     merge,
     addDraft,
     loadSource,

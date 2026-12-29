@@ -54,8 +54,10 @@ const handleClick = (id: string) => {
       />
       <Popover :open="focused">
         <PopoverAnchor />
+        <!-- Beside a card title the field is narrow; its rows get more room. -->
         <PopoverContent
-          class="w-(--reka-popper-anchor-width) rounded-lg p-0"
+          align="end"
+          class="w-(--reka-popper-anchor-width) rounded-lg p-0 sm:min-w-128"
           @open-auto-focus.prevent
         >
           <CommandList
@@ -71,10 +73,10 @@ const handleClick = (id: string) => {
                 v-for="entity in entities"
                 :key="entity._id"
                 :value="entity._id + ' ' + entity.name"
-                class="data-highlighted:bg-card border-0 py-0.5"
+                class="data-highlighted:bg-card border-0 px-1 py-0.5"
               >
                 <Button
-                  class="flex h-auto w-full items-center gap-3 border-0 p-1 px-1.5 text-xs duration-75"
+                  class="flex h-auto w-full items-center gap-2 border-0 p-1 px-2 text-xs duration-75 sm:px-2"
                   variant="ghost"
                   @click="handleClick(entity._id)"
                 >
@@ -87,13 +89,23 @@ const handleClick = (id: string) => {
                   />
                   <strong v-if="showId">{{ entity._id }}</strong>
                   <span class="truncate">{{ entity.name }}</span>
+                  <!-- Searchable too: the filter matches the item's text. -->
+                  <span
+                    v-if="$slots.meta"
+                    class="text-muted-foreground ml-auto min-w-0 truncate"
+                  >
+                    <slot name="meta" :entity="entity" />
+                  </span>
                   <span
                     v-if="isSelected(entity._id)"
-                    class="ml-auto shrink-0 p-1"
+                    :class="cn('shrink-0 py-1 pl-1', !$slots.meta && 'ml-auto')"
                   >
                     <LucideCircleCheck class="text-positive size-4" />
                   </span>
-                  <span v-else class="ml-auto shrink-0 p-1">
+                  <span
+                    v-else
+                    :class="cn('shrink-0 py-1 pl-1', !$slots.meta && 'ml-auto')"
+                  >
                     <LucideCirclePlus class="size-4" />
                   </span>
                 </Button>

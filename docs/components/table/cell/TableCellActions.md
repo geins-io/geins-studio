@@ -1,42 +1,43 @@
 # `TableCellActions`
 
-`TableCellActions` is the standard row-actions cell — a `MoreHorizontal` trigger that opens a dropdown with edit / copy / delete entries. Generic over the row type. Used in the `actions` column of [`TableView`](/components/table/TableView).
+`TableCellActions` is the standard row-actions cell — a `MoreHorizontal` trigger that opens a dropdown with edit / copy / delete / remove entries. Generic over the row type. Used in the `actions` column of [`TableView`](/components/table/TableView).
 
 ## Features
 
-- Three built-in actions: `edit`, `copy`, `delete` — toggle which appear via `availableActions`
+- Four built-in actions: `edit`, `copy`, `delete`, `remove` — toggle which appear via `availableActions`
+- Labels are translated (`edit`, `copy`, `delete` and `remove` in the locale files)
 - Per-row disable via `disabledActions` (array or function of the row)
-- Emits typed events (`edit`, `copy`, `delete`) carrying the row data
-- Compact icon-only trigger that scales between mobile and desktop
+- Emits typed events (`edit`, `copy`, `delete`, `remove`) carrying the row data
+- Compact icon-only trigger, named "Actions" for screen readers, that scales between mobile and desktop
 
 ## Usage
 
 ### Basic Usage
 
-```ts
-import { h } from 'vue';
+[`addActionsColumn`](/composables/useColumns#addactionscolumn) adds the cell. The actions to show are its last argument.
 
-const columns: ColumnDef<Quotation>[] = [
-  // …other columns…
+```ts
+addActionsColumn(
+  columns,
   {
-    id: 'actions',
-    cell: ({ row }) =>
-      h(TableCellActions, {
-        rowData: row.original,
-        availableActions: ['edit', 'delete'],
-        onEdit: (data) => goToEdit(data._id),
-        onDelete: (data) => deleteQuotation(data._id),
-      }),
+    onEdit: (row) => goToEdit(row._id),
+    onDelete: (row) => deleteQuotation(row._id),
   },
-];
+  'actions',
+  ['edit', 'delete'],
+);
 ```
+
+### Delete or remove
+
+Use `delete` when the row's record is deleted, and `remove` when the row leaves this list, or goes first when the page is saved (a sales organisation's sales reps).
 
 ### Conditionally disable actions per row
 
 ```ts
-h(TableCellActions, {
-  rowData: row.original,
+addActionsColumn(columns, {
   disabledActions: (row) => (row.status === 'sent' ? ['delete'] : []),
+  onDelete: (row) => deleteQuotation(row._id),
 });
 ```
 
@@ -94,10 +95,18 @@ Emitted when the user clicks Copy.
 
 Emitted when the user clicks Delete.
 
+### `remove`
+
+```ts
+(rowData: T): T
+```
+
+Emitted when the user clicks Remove.
+
 ## Type Definitions
 
 ```ts
-type TableRowAction = 'edit' | 'copy' | 'delete';
+type TableRowAction = 'edit' | 'copy' | 'delete' | 'remove';
 ```
 
 ## Dependencies

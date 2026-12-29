@@ -26,6 +26,17 @@ export interface BatchQueryResult<T> {
   items: T[];
 }
 
+/** The wholesale API's paged envelope (`…/query` on sales organisations, districts, reps). */
+export interface PagedResult<T> {
+  items: T[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+}
+
 export interface ApiOptions<TFields> {
   fields?: TFields[];
   pageSize?: string;

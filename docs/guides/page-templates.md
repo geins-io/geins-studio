@@ -9,8 +9,8 @@ File: `app/pages/{domain}/{entity}/index.vue`
 ```vue
 <script setup lang="ts">
 // === 1. IMPORTS & TYPE ALIASES ===
-import type { ColumnOptions, StringKeyOf } from '#shared/types';
-import type { ColumnDef, VisibilityState } from '@tanstack/vue-table';
+import type { ColumnOptions } from '#shared/types';
+import type { ColumnDef } from '@tanstack/vue-table';
 // Import your domain entity types
 import type { {Entity} } from '#shared/types';
 
@@ -38,7 +38,6 @@ const entityIdentifier = '{id}';
 const entityUrl = '{entity}';
 const loading = ref(true);
 const columns = ref<ColumnDef<EntityList>[]>([]);
-const visibilityState = ref<VisibilityState>({});
 
 // === 5. ERROR HANDLING ===
 const { handleFetchResult, showErrorToast } = usePageError({
@@ -86,12 +85,10 @@ onMounted(() => {
   loading.value = false;
 });
 
-// === 10. COLUMN VISIBILITY ===
-const { getVisibilityState } = useTable<EntityList>();
-const hiddenColumns: StringKeyOf<EntityList>[] = [/* columns hidden by default */];
-visibilityState.value = getVisibilityState(hiddenColumns);
+// Column visibility: list the visible-by-default columns in `defaultColumns`
+// (ColumnOptions); everything else starts hidden. See useColumns → defaultColumns.
 
-// === 11. DELETE LOGIC ===
+// === 10. DELETE LOGIC ===
 const deleteDialogOpen = ref(false);
 const deleting = ref(false);
 const deleteId = ref<number | null>(null);
@@ -137,7 +134,6 @@ async function confirmDelete() {
       :entity-key="entityKey"
       :columns="columns"
       :data="dataList"
-      :init-visibility-state="visibilityState"
     >
       <template #empty-actions>
         <ButtonIcon icon="new" variant="secondary" :href="newEntityUrl" />

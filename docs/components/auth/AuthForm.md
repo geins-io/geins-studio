@@ -7,8 +7,8 @@
 - Six modes via `AuthFormMode`: `login`, `verify`, `account`, `forgot-password`, `reset-password`, `logout`
 - Per-mode validation schemas (vee-validate + zod) — auto-resets when `mode` changes
 - Auto-focuses the email field on the login mode
-- Built-in PIN input for the 6-digit MFA code (auto-submits on complete)
-- Account picker list when the user belongs to multiple accounts
+- Built-in PIN input for the 6-digit MFA code (focuses the first box each time the step opens, auto-submits on complete)
+- Account picker list when the user belongs to multiple accounts, with a search by name above it for more than 5 accounts, focused when the step opens
 - Owns the password-reset request and reset flows internally — calls `userApi.password.beginRestore` and `userApi.password.restore` directly
 - Surfaces errors via [`Feedback`](/components/Feedback) with mode-specific titles and descriptions
 - "Back to login" button on every non-login mode
@@ -91,6 +91,36 @@ With `showInvalid`, the banner says to wait instead: the auth service answered `
 
 - **Default:** `false`
 
+### `unavailable`
+
+```ts
+unavailable?: boolean
+```
+
+With `showInvalid`, the banner says something went wrong instead of blaming the credentials or the code: the auth route answered `5xx` or didn't answer. That includes a DPoP proof Geins refused, which Studio's auth route answers with `502` (see [DPoP-bound refresh tokens](/concepts/authentication#dpop-bound-refresh-tokens)).
+
+- **Default:** `false`
+
+### `sessionEnded`
+
+```ts
+sessionEnded?: boolean
+```
+
+In login mode, an info banner says the session has ended and asks the user to log in again, unless `showInvalid` shows an error. The login page sets it from `reason=session-ended`, which Studio passes when it signs the user out close to the session cap (see [DPoP-bound refresh tokens](/concepts/authentication#dpop-bound-refresh-tokens)).
+
+- **Default:** `false`
+
+### `accountNotAllowed`
+
+```ts
+accountNotAllowed?: boolean
+```
+
+With `showInvalid`, in the account step, the banner says the user has no access to the account they picked: `POST /api/auth/account` answered `403`, since they are no longer in it. The login page reloads the account list alongside.
+
+- **Default:** `false`
+
 ### `mfaMethod`
 
 ```ts
@@ -107,7 +137,7 @@ Method name (e.g. `'email'`) shown after the verify description.
 accounts?: AuthAccounts[]
 ```
 
-List shown in `account` and `logout` modes.
+List shown in `account` and `logout` modes. In `account` mode, more than 5 accounts adds a search field that filters the list by name, ignoring case; a search without matches shows "No accounts found".
 
 ### `token`
 
@@ -153,6 +183,6 @@ Emitted by internal links/buttons (forgot password, back to login, internal erro
 
 ## Dependencies
 
-- shadcn-vue `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `Button`, `Input`, `PinInput`, `PinInputGroup`, `PinInputSlot`, `Form` family
+- shadcn-vue `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `Button`, `Input`, `PinInput`, `PinInputGroup`, `PinInputSlot`, `InputGroup`, `InputGroupInput`, `InputGroupAddon`, `Form` family
 - [`Feedback`](/components/Feedback) — error/success banner
 - vee-validate + zod, [`useGeinsRepository`](/composables/useGeinsRepository) (`userApi.password`), [`useGeinsLog`](/composables/useGeinsLog)

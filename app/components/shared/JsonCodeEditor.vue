@@ -197,6 +197,7 @@ watch(
     <div ref="containerRef" class="h-full overflow-hidden rounded-lg border" />
     <button
       v-if="props.expandable"
+      type="button"
       class="text-muted-foreground hover:text-foreground absolute top-1 right-1 z-10 flex h-5 w-5 items-center justify-center rounded transition-colors"
       title="Expand"
       @click="openModal"
@@ -222,6 +223,7 @@ watch(
               </span>
               <div class="flex items-center gap-1">
                 <button
+                  type="button"
                   class="text-muted-foreground hover:text-foreground flex h-6 w-6 items-center justify-center rounded transition-colors"
                   :title="copied ? 'Copied!' : 'Copy to clipboard'"
                   @click="copyToClipboard"
@@ -233,6 +235,7 @@ watch(
                   <LucideCopy v-else class="h-3.5 w-3.5" />
                 </button>
                 <button
+                  type="button"
                   class="text-muted-foreground hover:text-foreground flex h-6 w-6 items-center justify-center rounded transition-colors"
                   @click="closeModal"
                 >

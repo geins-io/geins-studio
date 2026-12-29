@@ -4,17 +4,24 @@ import type {
   QuotationList,
   QuotationBatchQueryResult,
   ColumnOptions,
+  ListFilterDefinition,
   StringKeyOf,
 } from '#shared/types';
 import { ENTITIES, entityNewUrl, entityEditUrl } from '#shared/utils/entities';
+import { matchesListFilters } from '#shared/utils/list-filter';
+import type { ListFilterAccessors } from '#shared/utils/list-filter';
+import type { QuotationSalesField } from '#shared/utils/quotation';
 import {
   isQuotationDeletable,
   openRevisionDraft,
+  quotationSalesFilterOptions,
+  quotationSalesFilterValue,
   revisionSuffix,
   withoutLinkedRevisionDrafts,
 } from '#shared/utils/quotation';
+import { formatSalesSource } from '#shared/utils/sales-district';
 import { useToast } from '@/components/ui/toast/use-toast';
-import type { ColumnDef, VisibilityState } from '@tanstack/vue-table';
+import type { ColumnDef } from '@tanstack/vue-table';
 import { NuxtLink } from '#components';
 
 type Entity = Quotation;
@@ -36,9 +43,67 @@ const entityKey = ENTITIES.quotation.key;
 const newEntityUrl = entityNewUrl(entityKey);
 const loading = ref(true);
 const columns = ref<ColumnDef<EntityList>[]>([]);
-const visibilityState = ref<VisibilityState>({});
 
 const fetchError = ref(false);
+
+// SALES FILTERS — on the sales saved on each quotation, in the browser like
+// the rest of the list. Options are the values found on the rows.
+interface SalesFilters {
+  salesOrganizations?: string[];
+  salesReps?: string[];
+  salesDistricts?: string[];
+}
+const salesFilters = ref<SalesFilters>({});
+const salesFilterDefinitions = computed<ListFilterDefinition<SalesFilters>[]>(
+  () => {
+    const options = (field: QuotationSalesField) =>
+      quotationSalesFilterOptions(dataList.value, field, t('not_recorded'));
+    return [
+      {
+        name: 'salesOrganizations',
+        label: 'sales_organisation',
+        kind: 'multiselect',
+        options: options('organization'),
+      },
+      {
+        name: 'salesReps',
+        label: 'sales_rep',
+        kind: 'multiselect',
+        options: options('rep'),
+      },
+      {
+        name: 'salesDistricts',
+        label: 'district',
+        kind: 'multiselect',
+        options: options('district'),
+      },
+    ];
+  },
+);
+const salesFilterAccessors: ListFilterAccessors<EntityList, SalesFilters> = {
+  salesOrganizations: (row) =>
+    quotationSalesFilterValue(row.sales, 'organization'),
+  salesReps: (row) => quotationSalesFilterValue(row.sales, 'rep'),
+  salesDistricts: (row) => quotationSalesFilterValue(row.sales, 'district'),
+};
+const listFilters = useListFilters<SalesFilters>({
+  definitions: salesFilterDefinitions,
+  filters: salesFilters,
+});
+const filterSheetOpen = ref(false);
+const hasSalesFilters = computed(() => listFilters.totalActive.value > 0);
+const filteredList = computed(() =>
+  hasSalesFilters.value
+    ? dataList.value.filter((row) =>
+        matchesListFilters(
+          row,
+          salesFilterDefinitions.value,
+          salesFilters.value,
+          salesFilterAccessors,
+        ),
+      )
+    : dataList.value,
+);
 
 // The revision number as the quotation number's suffix: "v 00", "v 03"
 const versionTag = (revision?: number) =>
@@ -49,7 +114,7 @@ const versionTag = (revision?: number) =>
 // Transform raw API quotation data to list view format
 const mapToListData = (list: Entity[]): EntityList[] => {
   return list.map((item) => {
-    const { items, ...rest } = item;
+    const { items, ourReference, ...rest } = item;
     return {
       ...rest,
       version: versionTag(item.revision),
@@ -73,6 +138,7 @@ const mapToListData = (list: Entity[]): EntityList[] => {
       expirationDate: item.validTo || '',
       dateCreated: item.createdAt || '',
       channel: getChannelNameById(item.channelId) || '',
+      ourReference: quotationOurReferenceText(ourReference),
     };
   });
 };
@@ -115,6 +181,7 @@ onMounted(() => {
       quotationNumber: t('ref_number'),
       sum: t('orders.total') + ` (${t('ex_vat')})`,
       version: t('version'),
+      ourReference: t('our_reference'),
     },
     columnTypes: {
       name: 'link',
@@ -122,6 +189,16 @@ onMounted(() => {
     },
     linkColumns: {
       name: { entityKey: entityKey, idField: '_id' },
+    },
+    // Only what another system owns: a sent quotation is read-only too, but its
+    // status says so.
+    columnLocks: {
+      name: ({ externalReference }) =>
+        externalReference
+          ? t('districts.read_only_tooltip', {
+              source: formatSalesSource(externalReference.system),
+            })
+          : undefined,
     },
     excludeColumns: [
       'suggestedShippingFee',
@@ -146,6 +223,22 @@ onMounted(() => {
       'revisedBy',
       'revisions',
       'revisionDraft',
+      'sales',
+    ],
+    defaultColumns: [
+      'name',
+      'quotationNumber',
+      'status',
+      'company',
+      'owner',
+      'buyer',
+      'products',
+      'sum',
+      'version',
+      'dateModified',
+      'dateSent',
+      'expirationDate',
+      'dateCreated',
     ],
   };
   // GET AND SET COLUMNS
@@ -153,13 +246,19 @@ onMounted(() => {
   // getColumns puts Status last, so moving it to 10 pushes Version to 11
   columns.value = setColumnOrder(columns.value, 'version', 10);
   columns.value = setColumnOrder(columns.value, 'status', 10);
-  // Ref number after Name. Moved last, so Status and Version keep their
-  // neighbours; setColumnOrder removes the column first, so count without it.
-  const afterName =
-    columns.value
-      .filter((col) => col.id !== 'quotationNumber')
-      .findIndex((col) => col.id === 'name') + 1;
-  columns.value = setColumnOrder(columns.value, 'quotationNumber', afterName);
+  // Moved last, so Status and Version keep their neighbours; setColumnOrder
+  // removes the column first, so count without it.
+  const placeAfter = (
+    key: StringKeyOf<EntityList>,
+    previous: StringKeyOf<EntityList>,
+  ) => {
+    const index = columns.value
+      .filter((col) => col.id !== key)
+      .findIndex((col) => col.id === previous);
+    columns.value = setColumnOrder(columns.value, key, index + 1);
+  };
+  placeAfter('quotationNumber', 'name');
+  placeAfter('ourReference', 'owner');
 
   const versionColumn = columns.value.find((col) => col.id === 'version');
   if (versionColumn) {
@@ -211,18 +310,6 @@ onMounted(() => {
   );
   loading.value = false;
 });
-
-// SET COLUMN VISIBILITY STATE
-const { getVisibilityState } = useTable<EntityList>();
-const hiddenColumns: StringKeyOf<EntityList>[] = [
-  '_id',
-  'currency',
-  'channel',
-  'orderId',
-  'terms',
-  'requireConfirmation',
-];
-visibilityState.value = getVisibilityState(hiddenColumns);
 
 const { toast } = useToast();
 const deleteQuotation = async (
@@ -293,13 +380,20 @@ const searchableFields: Array<keyof EntityList> = [
       :loading="loading"
       :entity-key="entityKey"
       :columns="columns"
-      :data="dataList"
-      :init-visibility-state="visibilityState"
-      :columns-version="2"
+      :data="filteredList"
+      :columns-version="3"
       :searchable-fields="searchableFields"
+      :filtered="hasSalesFilters"
       :error="fetchError"
       :on-retry="refresh"
+      @clear-filters="listFilters.clearAll()"
     >
+      <template #toolbar>
+        <ListFilterBar
+          :list-filters="listFilters"
+          @open-all="filterSheetOpen = true"
+        />
+      </template>
       <template #empty-actions>
         <ButtonIcon
           icon="new"
@@ -311,4 +405,5 @@ const searchableFields: Array<keyof EntityList> = [
       </template>
     </TableView>
   </NuxtErrorBoundary>
+  <ListFilterSheet v-model:open="filterSheetOpen" :list-filters="listFilters" />
 </template>

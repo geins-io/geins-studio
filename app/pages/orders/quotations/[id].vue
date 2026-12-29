@@ -38,6 +38,7 @@ import type {
   EntityBaseWithName,
   QuotationOwner,
   GeinsApiError,
+  SalesCoverageRep,
 } from '#shared/types';
 import {
   ENTITIES,
@@ -45,6 +46,7 @@ import {
   NEW_ENTITY_URL_SEGMENT,
 } from '#shared/utils/entities';
 import {
+  canChangeOurReference,
   canEditOrderDetails,
   canReviseQuotation,
   isAnsweredRequest,
@@ -57,16 +59,22 @@ import {
   ORDER_DETAILS_FIELDS,
   orderDetailsFormValues,
   orderDetailsRequest,
+  QUOTATION_OUR_REFERENCE_MAX_LENGTH,
   QUOTATION_OWNER_NAME_MAX_LENGTH,
+  quotationSalesEntry,
   replacingVersion,
   revisionSendBlock,
   revisionsByNumber,
   revisionSuffix,
 } from '#shared/utils/quotation';
 import type { RevisionSendBlock } from '#shared/utils/quotation';
+import { formatSalesSource, toItems } from '#shared/utils/sales-district';
 import { ToastAction } from '@/components/ui/toast';
 import { useToast } from '@/components/ui/toast/use-toast';
-import type { QuotationOwnerRequest } from '@/utils/quotation-owner';
+import type {
+  QuotationOwnerOption,
+  QuotationOwnerRequest,
+} from '@/utils/quotation-owner';
 import type { ColumnDef, Row } from '@tanstack/vue-table';
 
 // =====================================================================================
@@ -125,6 +133,14 @@ const formSchema = toTypedSchema(
           (value) => !!value || sentMode.value || !savedOwner.value?.name,
           t('orders.order_details_cannot_clear'),
         ),
+      ourReference: z
+        .string()
+        .trim()
+        .max(
+          QUOTATION_OUR_REFERENCE_MAX_LENGTH,
+          t('form.max_characters', { max: QUOTATION_OUR_REFERENCE_MAX_LENGTH }),
+        )
+        .optional(),
       buyerId: z.string().optional(),
       channelId: z
         .string()
@@ -159,6 +175,7 @@ const entityBase: QuotationCreate = {
 const sentMode = ref(false);
 // Owned by an external system (e.g. Monitor): read-only in any status
 const externallyManaged = ref(false);
+const externalSystem = ref('');
 const canDelete = ref(false);
 const communications = ref<QuotationMessage[]>([]);
 // What the API holds; edits are sent as changes against it
@@ -168,6 +185,7 @@ const savedOwner = ref<QuotationOwner | null>(null);
 // A picked suggestion beats matching its name: reps can share a name, and a
 // free-text owner can be named like a rep
 const pickedOwner = ref<EntityBaseWithName | null>(null);
+const savedOurReference = ref<QuotationOwner | null>(null);
 
 // Discount & shipping (standalone refs, not form fields)
 const discountType = ref<'percent' | 'fixedAmount'>('percent');
@@ -511,24 +529,39 @@ const selectedSkuColumns = computed<ColumnDef<QuotationProductRow>[]>(() => {
   ]);
 });
 
-// Sales reps from selected company
-const availableSalesReps = computed(() => {
-  if (!selectedCompany.value?.salesReps) return [];
-  return selectedCompany.value.salesReps;
-});
+// The sales reps who reach the selected company, as owner suggestions
+const salesRepOptions = ref<QuotationOwnerOption[]>([]);
+let salesRepOptionsRequest = 0;
+const loadSalesRepOptions = async (companyId?: string) => {
+  const request = ++salesRepOptionsRequest;
+  salesRepOptions.value = [];
+  if (!companyId) return;
+  try {
+    const coverage = await customerApi.company.salesCoverage(companyId);
+    const coveredReps = toItems<SalesCoverageRep>(coverage?.salesReps);
+    const salesOrganizationIds = [
+      ...new Set(coveredReps.map((rep) => rep.salesOrganizationId)),
+    ];
+    const reps = salesOrganizationIds.length
+      ? await customerApi.salesRep.queryAll({
+          active: true,
+          salesOrganizationIds,
+        })
+      : [];
+    if (request !== salesRepOptionsRequest) return;
+    salesRepOptions.value = quotationRepOwnerOptions(coveredReps, reps);
+  } catch (error) {
+    // Free text and the saved owner still work without suggestions
+    geinsLogError('Failed to load sales reps:', error);
+  }
+};
 
 const availableBuyers = computed(() => {
   return selectedCompany.value?.buyers?.filter((b) => b.active) || [];
 });
 
-const ownerOptions = computed<EntityBaseWithName[]>(() =>
-  quotationOwnerOptions(
-    availableSalesReps.value.map((rep) => ({
-      _id: rep._id,
-      name: fullName(rep),
-    })),
-    savedOwner.value,
-  ),
+const ownerOptions = computed<QuotationOwnerOption[]>(() =>
+  quotationOwnerOptions(salesRepOptions.value, savedOwner.value),
 );
 
 const ownerRequest = (text: string | null | undefined): QuotationOwnerRequest =>
@@ -557,6 +590,16 @@ const currentOwnerName = computed(() => {
   const text = form.values.details?.owner?.trim() || '';
   return findEntityByName(text, ownerOptions.value)?.name ?? text;
 });
+
+const ourReferenceRequest = (text: string | null | undefined) =>
+  quotationOurReferenceRequest(text, savedOurReference.value);
+
+const currentOurReference = computed(() =>
+  // Sent mode unmounts this field too
+  sentMode.value
+    ? quotationOurReferenceText(savedOurReference.value)
+    : form.values.details?.ourReference?.trim() || '',
+);
 
 const currentBuyerName = computed(() => {
   const buyerId = form.values.details?.buyerId;
@@ -691,6 +734,7 @@ const {
     'shippingAddress',
     'company',
     'owner',
+    'ourReference',
     'customer',
     'communication',
     'changelog',
@@ -708,6 +752,8 @@ const {
     ...entityData,
     // Normalize update-relevant fields to match onFormValuesChange shape
     ...savedQuotationOwnerRequest(entityData.owner),
+    // Set only once the seller changes it, so a fresh load has none
+    ourReferenceName: undefined,
     customerId: entityData.customer?._id || undefined,
     companyId: entityData.company?._id || undefined,
     billingAddressId: entityData.billingAddress?._id || undefined,
@@ -738,6 +784,7 @@ const {
       name: '',
       accountId: '',
       owner: '',
+      ourReference: '',
       buyerId: '',
       channelId: '',
       marketId: '',
@@ -755,6 +802,9 @@ const {
     previewTotal.value = null;
 
     externallyManaged.value = isQuotationExternal(quotation);
+    externalSystem.value = formatSalesSource(
+      quotation.externalReference?.system ?? '',
+    );
     sentMode.value = !isQuotationEditable(quotation);
     canDelete.value = isQuotationDeletable(quotation);
     communications.value = quotation.communication || [];
@@ -781,6 +831,7 @@ const {
     savedOwner.value = quotation.owner ?? null;
     pickedOwner.value = null;
     const owner = quotationOwnerText(quotation.owner, ownerOptions.value);
+    savedOurReference.value = quotation.ourReference ?? null;
     const buyerId = quotation.customer?._id || '';
 
     // Set address data from API response
@@ -801,6 +852,7 @@ const {
         name: quotation.name || '',
         accountId: companyId,
         owner,
+        ourReference: quotationOurReferenceText(quotation.ourReference),
         buyerId,
         channelId: quotation.channelId || '',
         marketId: quotation.marketId || '',
@@ -821,6 +873,7 @@ const {
       name: formData.details.name,
       companyId: formData.details.accountId || undefined,
       ...ownerRequest(formData.details.owner),
+      ...ourReferenceRequest(formData.details.ourReference),
       customerId: formData.details.buyerId || undefined,
       terms: formData.details.paymentTerms || undefined,
       items: quotationItems.value.length > 0 ? quotationItems.value : undefined,
@@ -836,6 +889,7 @@ const {
     name: formData.details.name,
     validTo: formData.details.expirationDate || null,
     ...ownerRequest(formData.details.owner),
+    ...ourReferenceRequest(formData.details.ourReference),
     customerId: formData.details.buyerId || undefined,
     companyId: formData.details.accountId || undefined,
     billingAddressId: selectedBillingAddressId.value || undefined,
@@ -861,6 +915,7 @@ const {
         name: values.details.name,
         companyId: values.details.accountId || undefined,
         ...ownerRequest(values.details.owner),
+        ...ourReferenceRequest(values.details.ourReference),
         customerId: values.details.buyerId || undefined,
         items:
           quotationItems.value.length > 0 ? quotationItems.value : undefined,
@@ -877,6 +932,7 @@ const {
         name: values.details.name,
         validTo: values.details.expirationDate || null,
         ...ownerRequest(values.details.owner),
+        ...ourReferenceRequest(values.details.ourReference),
         customerId: values.details.buyerId || undefined,
         companyId: values.details.accountId || undefined,
         billingAddressId: selectedBillingAddressId.value || undefined,
@@ -921,7 +977,7 @@ const { deleteDialogOpen, deleting, openDeleteDialog, confirmDelete } =
 // Fetch companies
 const fetchCompanies = async () => {
   companies.value = await customerApi.company.list({
-    fields: ['buyers', 'salesreps'],
+    fields: ['buyers'],
   });
 };
 
@@ -983,9 +1039,11 @@ watch(
       selectedCompany.value = company;
       selectedAccountName.value = company?.name || '';
 
-      // Clear sales rep and buyer when company changes
+      // Clear owner, our reference and buyer when company changes
       form.setFieldValue('details.owner', '', false);
       pickedOwner.value = null;
+      form.setFieldValue('details.ourReference', '', false);
+      loadSalesRepOptions(newCompanyId);
       form.setFieldValue('details.buyerId', '', false);
 
       // Auto-pick the only channel when company has exactly one;
@@ -1006,6 +1064,7 @@ watch(
     } else {
       selectedCompany.value = undefined;
       selectedAccountName.value = '';
+      loadSalesRepOptions();
       buyers.value = [];
       productsWithSkus.value = [];
       form.setFieldValue('details.channelId', '', false);
@@ -1120,7 +1179,7 @@ const handleCustomerPanelSave = (data: {
 // =====================================================================================
 // DRAFT SNAPSHOT SYNC
 // =====================================================================================
-// In draft mode, compare snapshot data (addresses, owner, buyer, company) against
+// In draft mode, compare snapshot data (addresses, buyer, company) against
 // live company data. If content has changed since the snapshot was taken, update
 // local refs so the UI shows current data. Returns true if any snapshot was stale,
 // so the caller can auto-save to persist the updated snapshots.
@@ -1183,15 +1242,6 @@ function syncCompanySnapshots(): boolean {
       shippingAddress.value = liveShipping;
       changed = true;
     }
-  }
-
-  // --- Owner (sales rep) ---
-  const ownerSnapshot = entityData.value?.owner;
-  const liveOwner = company.salesReps?.find(
-    (sr) => sr._id === ownerSnapshot?._id,
-  );
-  if (hasFieldsChanged(ownerSnapshot, liveOwner, [...personFields])) {
-    changed = true;
   }
 
   // --- Buyer (customer) ---
@@ -1257,12 +1307,19 @@ if (!createMode.value) {
     // A request the buyer hasn't sent is never shown, even from an old link
     if (quotation.status === 'requestDraft') throwPageError(404);
 
-    // Fetch only the selected company (instead of all companies)
+    // Fetch only the selected company (instead of all companies). Owner
+    // suggestions load before parsing: the saved owner's text resolves
+    // against them, and without them a rep owner would read as free text.
     const companyId = quotation.company?._id || '';
     if (companyId) {
-      const company = await customerApi.company.get(companyId, {
-        fields: ['buyers', 'salesreps', 'addresses', 'pricelists'],
-      });
+      const [company] = await Promise.all([
+        customerApi.company.get(companyId, {
+          fields: ['buyers', 'addresses', 'pricelists'],
+        }),
+        isQuotationEditable(quotation)
+          ? loadSalesRepOptions(companyId)
+          : undefined,
+      ]);
       selectedCompany.value = company;
     }
 
@@ -1290,7 +1347,7 @@ if (!createMode.value) {
     await nextTick();
     setOriginalSavedData();
 
-    // Sync stale snapshots (addresses, owner, buyer, company) and stale pricelist
+    // Sync stale snapshots (addresses, buyer, company) and stale pricelist
     // prices. If either is outdated, auto-save once so the backend re-snapshots
     // the current content and persists current prices.
     const snapshotsDrifted = syncCompanySnapshots();
@@ -1348,11 +1405,12 @@ const orderDetailsValid = async () => {
 // reactive side effects (quotationItems watcher, debounced onFormValuesChange)
 // have settled — matching the pattern used during initial data loading.
 const handleSave = async () => {
-  const [owner, orderDetailsOk] = await Promise.all([
+  const [owner, ourReference, orderDetailsOk] = await Promise.all([
     form.validateField('details.owner'),
+    form.validateField('details.ourReference'),
     orderDetailsValid(),
   ]);
-  if (!owner.valid || !orderDetailsOk) return;
+  if (!owner.valid || !ourReference.valid || !orderDetailsOk) return;
   // The PATCH answers with the default fields unless asked; `revisions` (the
   // send block, Discard draft) isn't one of them
   const result = await updateEntity(undefined, { fields: ['all'] }, false);
@@ -1895,6 +1953,52 @@ const handleDeleteMessage = async (messageId: string) => {
   }
 };
 
+// =====================================================================================
+// CHANGE OUR REFERENCE (sent mode)
+// =====================================================================================
+const ourReferencePanelOpen = ref(false);
+const ourReferenceText = ref('');
+const savingOurReference = ref(false);
+
+const ourReferenceChangeable = computed(
+  () => !!entityData.value && canChangeOurReference(entityData.value),
+);
+const ourReferenceChanged = computed(
+  () =>
+    ourReferenceRequest(ourReferenceText.value).ourReferenceName !== undefined,
+);
+
+const openOurReferencePanel = () => {
+  ourReferenceText.value = currentOurReference.value;
+  ourReferencePanelOpen.value = true;
+  // Only a draft loads the suggestions with the page
+  if (!salesRepOptions.value.length) {
+    loadSalesRepOptions(selectedCompanyId.value);
+  }
+};
+
+// Only this field goes out: a full update of a sent quotation would reset the
+// buyer's checkout choices
+const saveOurReference = async () => {
+  savingOurReference.value = true;
+  try {
+    await orderApi.quotation.update(
+      entityId.value,
+      ourReferenceRequest(ourReferenceText.value),
+    );
+    await refreshEntityData.value?.();
+    ourReferencePanelOpen.value = false;
+    toast({
+      title: t('entity_updated', { entityKey: 'our_reference' }),
+      variant: 'positive',
+    });
+  } catch (error) {
+    geinsLogError('Failed to update our reference:', error);
+  } finally {
+    savingOurReference.value = false;
+  }
+};
+
 // Read-only columns for sent mode items table
 const sentModeSkuColumns = computed<ColumnDef<QuotationProductRow>[]>(() => {
   if (quotationProductRows.value.length === 0) return [];
@@ -1973,6 +2077,12 @@ const companySummary = computed<DataItem[]>(() => {
       value: currentOwnerName.value,
     });
   }
+  if (createMode.value && currentOurReference.value) {
+    dataList.push({
+      label: t('our_reference'),
+      value: currentOurReference.value,
+    });
+  }
 
   if (currentBuyerName.value) {
     dataList.push({
@@ -2039,6 +2149,12 @@ const summary = computed<DataItem[]>(() => {
     if (currentOwnerName.value) {
       dataList.push({ label: t('owner'), value: currentOwnerName.value });
     }
+    if (currentOurReference.value) {
+      dataList.push({
+        label: t('our_reference'),
+        value: currentOurReference.value,
+      });
+    }
   }
   if (availableChannels.value.length > 1 && displayChannel.value) {
     dataList.push({
@@ -2100,12 +2216,30 @@ const productsSummary = computed<DataItem[]>(() => {
   dataList.push({
     label: t('orders.price_lists_applied'),
     value: priceLists.map((pl) => pl._id),
-    displayValue: priceLists.map((pl) => pl.name).join(', '),
+    names: priceLists.map((pl) => pl.name),
     entityKey: 'price_list',
     displayType: DataItemDisplayType.Array,
   });
 
   return dataList;
+});
+
+// Who sold it, as saved at the sale: names aren't looked up again
+const salesSummary = computed<DataItem[]>(() => {
+  const sales = entityData.value?.sales;
+  const fields = [
+    ['organization', 'sales_organisation'],
+    ['rep', 'sales_rep'],
+    ['district', 'district'],
+  ] as const;
+  return fields.map(([field, label]) => {
+    const entry = quotationSalesEntry(sales, field);
+    const value =
+      entry.state === 'recorded'
+        ? entry.name
+        : t(entry.state === 'none' ? 'orders.no_district' : 'not_recorded');
+    return { label: t(label), value };
+  });
 });
 
 const settingsSummary = ref<DataItem[]>([]);
@@ -2203,6 +2337,48 @@ definePageMeta({
         handleStatusTransition(transitionAction!.action, msg, msgType, validTo)
     "
   />
+  <PanelEdit
+    v-model:open="ourReferencePanelOpen"
+    width="narrow"
+    :title="$t('change_entity', { entityKey: 'our_reference' })"
+    :description="$t('orders.change_our_reference_description')"
+    entity-key="our_reference"
+    :dirty="ourReferenceChanged"
+    :loading="savingOurReference"
+    :save-disabled="!ourReferenceChanged"
+    :save-label="$t('update_entity', { entityKey: 'our_reference' })"
+    @save="saveOurReference"
+  >
+    <div class="space-y-2">
+      <Label for="quotation-our-reference">{{ $t('our_reference') }}</Label>
+      <FormInputCombobox
+        id="quotation-our-reference"
+        v-model="ourReferenceText"
+        aria-describedby="quotation-our-reference-description"
+        :data-set="salesRepOptions"
+        entity-key="our_reference"
+        :heading="$t('orders.existing_sales_reps')"
+        :placeholder="$t('our_reference')"
+        :maxlength="QUOTATION_OUR_REFERENCE_MAX_LENGTH"
+      >
+        <template #item="{ item }">
+          <span class="truncate">{{ item.name }}</span>
+          <span
+            v-if="item.organizationName"
+            class="text-muted-foreground truncate text-xs"
+          >
+            {{ item.organizationName }}
+          </span>
+        </template>
+      </FormInputCombobox>
+      <p
+        id="quotation-our-reference-description"
+        class="text-muted-foreground pl-1.5 text-xs"
+      >
+        {{ $t('orders.quotation_owner_description') }}
+      </p>
+    </div>
+  </PanelEdit>
   <ContentEditWrap
     :entity-key="entityKey"
     :entity-id="entityId"
@@ -2528,7 +2704,17 @@ definePageMeta({
                             :maxlength="QUOTATION_OWNER_NAME_MAX_LENGTH"
                             :disabled="!selectedCompanyId"
                             @select="selectOwner"
-                          />
+                          >
+                            <template #item="{ item }">
+                              <span class="truncate">{{ item.name }}</span>
+                              <span
+                                v-if="item.organizationName"
+                                class="text-muted-foreground truncate text-xs"
+                              >
+                                {{ item.organizationName }}
+                              </span>
+                            </template>
+                          </FormInputCombobox>
                         </FormControl>
                         <FormDescription>
                           {{ $t('orders.quotation_owner_description') }}
@@ -2568,6 +2754,41 @@ definePageMeta({
                             </SelectContent>
                           </Select>
                         </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    </FormField>
+                  </FormGrid>
+                  <FormGrid design="1+1">
+                    <FormField
+                      v-slot="{ componentField }"
+                      name="details.ourReference"
+                    >
+                      <FormItem>
+                        <FormLabel>{{ $t('our_reference') }}</FormLabel>
+                        <FormControl>
+                          <FormInputCombobox
+                            v-bind="componentField"
+                            :data-set="salesRepOptions"
+                            entity-key="our_reference"
+                            :heading="$t('orders.existing_sales_reps')"
+                            :placeholder="$t('our_reference')"
+                            :maxlength="QUOTATION_OUR_REFERENCE_MAX_LENGTH"
+                            :disabled="!selectedCompanyId"
+                          >
+                            <template #item="{ item }">
+                              <span class="truncate">{{ item.name }}</span>
+                              <span
+                                v-if="item.organizationName"
+                                class="text-muted-foreground truncate text-xs"
+                              >
+                                {{ item.organizationName }}
+                              </span>
+                            </template>
+                          </FormInputCombobox>
+                        </FormControl>
+                        <FormDescription>
+                          {{ $t('orders.quotation_owner_description') }}
+                        </FormDescription>
                         <FormMessage />
                       </FormItem>
                     </FormField>
@@ -2642,6 +2863,7 @@ definePageMeta({
                   </NuxtLink>
                 </Button>
                 <Button
+                  type="submit"
                   :loading="loading"
                   :disabled="!formValid || loading"
                   @click="createEntity"
@@ -2728,6 +2950,30 @@ definePageMeta({
                           {{ entityData?.terms || '-' }}
                         </template>
                       </p>
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-2 gap-4 border-t pt-4">
+                    <div>
+                      <p class="text-muted-foreground mb-1 text-xs font-medium">
+                        {{ $t('our_reference') }}
+                      </p>
+                      <div class="flex items-center gap-2 text-sm">
+                        <Skeleton v-if="fetchingData" class="h-5 w-32" />
+                        <template v-else>
+                          <span class="min-w-0 break-words">
+                            {{ currentOurReference || '-' }}
+                          </span>
+                          <Button
+                            v-if="ourReferenceChangeable"
+                            variant="link"
+                            size="sm"
+                            class="h-auto"
+                            @click="openOurReferencePanel"
+                          >
+                            {{ $t('change') }}
+                          </Button>
+                        </template>
+                      </div>
                     </div>
                   </div>
                   <div class="grid grid-cols-2 gap-4 border-t pt-4">
@@ -2952,7 +3198,17 @@ definePageMeta({
                             :placeholder="$t('orders.quotation_owner')"
                             :maxlength="QUOTATION_OWNER_NAME_MAX_LENGTH"
                             @select="selectOwner"
-                          />
+                          >
+                            <template #item="{ item }">
+                              <span class="truncate">{{ item.name }}</span>
+                              <span
+                                v-if="item.organizationName"
+                                class="text-muted-foreground truncate text-xs"
+                              >
+                                {{ item.organizationName }}
+                              </span>
+                            </template>
+                          </FormInputCombobox>
                         </FormControl>
                         <FormDescription>
                           {{ $t('orders.quotation_owner_description') }}
@@ -2984,6 +3240,40 @@ definePageMeta({
                             </SelectContent>
                           </Select>
                         </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    </FormField>
+                  </FormGrid>
+                  <FormGrid design="1+1">
+                    <FormField
+                      v-slot="{ componentField }"
+                      name="details.ourReference"
+                    >
+                      <FormItem>
+                        <FormLabel>{{ $t('our_reference') }}</FormLabel>
+                        <FormControl>
+                          <FormInputCombobox
+                            v-bind="componentField"
+                            :data-set="salesRepOptions"
+                            entity-key="our_reference"
+                            :heading="$t('orders.existing_sales_reps')"
+                            :placeholder="$t('our_reference')"
+                            :maxlength="QUOTATION_OUR_REFERENCE_MAX_LENGTH"
+                          >
+                            <template #item="{ item }">
+                              <span class="truncate">{{ item.name }}</span>
+                              <span
+                                v-if="item.organizationName"
+                                class="text-muted-foreground truncate text-xs"
+                              >
+                                {{ item.organizationName }}
+                              </span>
+                            </template>
+                          </FormInputCombobox>
+                        </FormControl>
+                        <FormDescription>
+                          {{ $t('orders.quotation_owner_description') }}
+                        </FormDescription>
                         <FormMessage />
                       </FormItem>
                     </FormField>
@@ -3189,8 +3479,9 @@ definePageMeta({
               :create-mode="false"
               :title="$t('changelog.tab_title')"
             >
-              <QuotationChangelog
+              <ContentChangelog
                 :entries="changelogEntries"
+                :exclude-areas="['message']"
                 :loading="changelogLoading"
                 :error="changelogError"
                 @retry="fetchChangelog"
@@ -3211,7 +3502,9 @@ definePageMeta({
                     {{ $t('orders.quotation_read_only_title') }}
                   </ItemTitle>
                   <ItemDescription>
-                    {{ $t('managed_externally') }}
+                    {{
+                      $t('managed_externally_in', { source: externalSystem })
+                    }}
                   </ItemDescription>
                 </ItemContent>
               </Item>
@@ -3221,6 +3514,11 @@ definePageMeta({
                 v-if="!createMode && companySummary.length"
                 :data-list="companySummary"
                 :label="$t('customer')"
+              />
+              <ContentDataList
+                v-if="!createMode && entityData"
+                :data-list="salesSummary"
+                :label="$t('sales')"
               />
               <ContentDataList
                 v-if="!createMode && productsSummary.length"

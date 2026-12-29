@@ -7,6 +7,7 @@ import type {
   AuthSessionError,
   ForceRefreshRequest,
   LoginCredentials,
+  LogoutOptions,
   Session,
   SignInResponse,
 } from '#shared/types';
@@ -40,7 +41,7 @@ interface UseGeinsAuthReturnType {
   login: (credentials: LoginCredentials) => Promise<SignInResponse>;
   verify: (mfaCode: string) => Promise<SignInResponse>;
   setAccount: (accountKey: string) => Promise<SignInResponse>;
-  logout: () => Promise<void>;
+  logout: (options?: LogoutOptions) => Promise<void>;
   refresh: () => Promise<Session>;
   forceRefresh: (rejectedTokenExpires: number | undefined) => Promise<Session>;
   syncSession: () => Promise<Session>;
@@ -71,8 +72,8 @@ const statusOf = (error: unknown): number => {
  * @property {function} broadcastAuthSignal - Posts an auth signal to the other tabs
  * @property {function} login - Password step
  * @property {function} verify - MFA step; the login token stays on the server
- * @property {function} setAccount - Picks the account; the server checks the token allows it. Under the same lock as `refresh`
- * @property {function} logout - Drops the session and lands on /auth/logout
+ * @property {function} setAccount - Picks the account through a refresh for it, which Geins refuses (403) for an account the user isn't in. Under the same lock as `refresh`
+ * @property {function} logout - Drops the session and lands on /auth/logout, then the login page with the given `redirect` and `reason`
  * @property {function} refresh - Re-reads the session (the server refreshes the token if due); single-flight per tab, locked across tabs. Signals the other tabs when the token changed
  * @property {function} forceRefresh - Refreshes the token now, even if it hasn't expired, after the API rejected the one with `rejectedTokenExpires`; single-flight per tab, under the same lock as `refresh`. Signals the other tabs when the token changed
  * @property {function} syncSession - Re-reads the session like `refresh`, without signalling (for signal receivers)
@@ -192,23 +193,35 @@ export const useGeinsAuth = (): UseGeinsAuthReturnType => {
       await fetchSession();
     });
 
-  // Under the refresh lock: the route rewrites the cookie it read, so a token
-  // rotated by a refresh in between would be overwritten with the spent one.
+  // Under the refresh lock: the route refreshes the tokens for the account.
+  // Its 401 means the refresh token was dead and the session is over: read
+  // that back, so this tab logs out as after any failed refresh.
   const setAccount = (key: string) =>
     authStep(async () => {
       const write = () =>
         post<Session>('/api/auth/account', { accountKey: key });
-      session.value = await (navigator.locks
-        ? navigator.locks.request(REFRESH_LOCK_NAME, write)
-        : write());
+      try {
+        session.value = await (navigator.locks
+          ? navigator.locks.request(REFRESH_LOCK_NAME, write)
+          : write());
+      } catch (error) {
+        if (statusOf(error) === 401) {
+          await syncSession().catch(() => undefined);
+        }
+        throw error;
+      }
     });
 
   // A full load of /auth/logout drops every store; the auth middleware there
-  // signals the other tabs once the cookie is gone.
-  const logout = async () => {
+  // signals the other tabs once the cookie is gone. The logout page passes
+  // `redirect` and `reason` on to the login page.
+  const logout = async ({ redirect, reason }: LogoutOptions = {}) => {
     await post('/api/auth/logout');
     session.value = { isAuthenticated: false };
-    await navigateTo('/auth/logout', { external: true });
+    await navigateTo(
+      { path: '/auth/logout', query: { redirect, reason } },
+      { external: true },
+    );
   };
 
   const isExpired = () => {

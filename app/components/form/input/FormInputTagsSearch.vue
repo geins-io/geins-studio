@@ -5,6 +5,7 @@ import {
   type ListboxItemSelectEvent,
   ComboboxPortal,
 } from 'reka-ui';
+import { keepLockedTags } from '#shared/utils/locked-tags';
 
 const { t } = useI18n();
 
@@ -20,6 +21,8 @@ const props = withDefaults(
     singleSelect?: boolean;
     /** Optional per-chip class by id (e.g. mark a partial bulk selection). */
     itemClass?: (id: string) => string | undefined;
+    /** Tags the user can't remove (e.g. maintained by an import): shown with a lock, no delete. */
+    lockedIds?: string[];
   }>(),
   {
     allowCustomTags: false,
@@ -30,6 +33,12 @@ const props = withDefaults(
 const dataSet = toRef(props, 'dataSet');
 const model = defineModel<string[]>({
   default: () => [],
+});
+const tags = computed({
+  get: () => model.value,
+  set: (next: string[]) => {
+    model.value = keepLockedTags(model.value, next, props.lockedIds);
+  },
 });
 const open = ref(false);
 const searchTerm = ref('');
@@ -112,17 +121,19 @@ const getName = (id: AcceptableValue): string => {
 const getItemFromDataSet = (id: string): T | undefined => {
   return dataSet.value?.find((item) => item._id === id);
 };
+
+const isLocked = (id: string) => !!props.lockedIds?.includes(id);
 </script>
 <template>
   <Combobox
-    v-model="model"
+    v-model="tags"
     v-model:open="open"
     :ignore-filter="true"
     class="relative"
   >
     <ComboboxAnchor as-child>
       <TagsInput
-        v-model="model"
+        v-model="tags"
         :max="singleSelect ? 1 : undefined"
         :class="
           cn('w-full gap-2 px-2', {
@@ -132,6 +143,7 @@ const getItemFromDataSet = (id: string): T | undefined => {
         :display-value="getName"
       >
         <div class="flex flex-wrap items-center gap-2">
+          <!-- No `disabled` for locked chips: it skews reka's removal index (see keepLockedTags). -->
           <TagsInputItem
             v-for="id in model"
             :key="id"
@@ -141,7 +153,11 @@ const getItemFromDataSet = (id: string): T | undefined => {
             <slot name="tag" :item="getItemFromDataSet(id)">
               <TagsInputItemText />
             </slot>
-            <TagsInputItemDelete />
+            <LucideLock
+              v-if="isLocked(id)"
+              class="text-muted-foreground mr-1.5 size-3.5"
+            />
+            <TagsInputItemDelete v-else />
           </TagsInputItem>
         </div>
 

@@ -91,67 +91,71 @@ async function confirm() {
     <AlertDialogContent>
       <AlertDialogHeader>
         <AlertDialogTitle class="wrap-break-word">{{ title }}</AlertDialogTitle>
-      </AlertDialogHeader>
-      <!-- Everything under the title is the description, so screen readers
-           get the value and the consequences, not only the question. -->
-      <AlertDialogDescription as="div" class="flex flex-col gap-4">
-        <p v-if="lead">{{ lead }}</p>
-        <div
-          v-if="tags?.length"
-          class="text-foreground flex flex-wrap items-center gap-1.5"
-          data-test="bulk-confirm-tags"
-        >
-          <Tag v-for="tag in tags.slice(0, MAX_TAGS)" :key="tag" :label="tag" />
-          <span v-if="hiddenTags" class="text-muted-foreground text-xs">
-            {{ $t('more_count', { count: hiddenTags }) }}
-          </span>
-        </div>
-        <div
-          v-else-if="path?.path.length"
-          class="text-foreground flex flex-wrap items-center gap-x-1.5 gap-y-1"
-          data-test="bulk-confirm-path"
-        >
-          <component
-            :is="resolveIcon(path.icon)"
-            v-if="path.icon"
-            class="text-muted-foreground size-4 shrink-0"
-            aria-hidden="true"
-          />
-          <template v-for="(segment, index) in path.path" :key="index">
-            <LucideChevronRight
-              v-if="index"
-              class="text-muted-foreground size-3.5 shrink-0"
+        <!-- Everything under the title is the description, so screen readers
+             get the value and the consequences, not only the question. -->
+        <AlertDialogDescription as="div" class="flex flex-col gap-4 text-left">
+          <p v-if="lead">{{ lead }}</p>
+          <div
+            v-if="tags?.length"
+            class="text-foreground flex flex-wrap items-center gap-1.5"
+            data-test="bulk-confirm-tags"
+          >
+            <Tag
+              v-for="tag in tags.slice(0, MAX_TAGS)"
+              :key="tag"
+              :label="tag"
+            />
+            <span v-if="hiddenTags" class="text-muted-foreground text-xs">
+              {{ $t('more_count', { count: hiddenTags }) }}
+            </span>
+          </div>
+          <div
+            v-else-if="path?.path.length"
+            class="text-foreground flex flex-wrap items-center gap-x-1.5 gap-y-1"
+            data-test="bulk-confirm-path"
+          >
+            <component
+              :is="resolveIcon(path.icon)"
+              v-if="path.icon"
+              class="text-muted-foreground size-4 shrink-0"
               aria-hidden="true"
             />
-            <span
-              :class="
-                index === path.path.length - 1
-                  ? 'font-medium'
-                  : 'text-muted-foreground'
-              "
-              class="wrap-break-word"
-            >
-              {{ segment }}
-            </span>
-          </template>
-        </div>
-        <ul
-          v-else-if="list?.length"
-          class="text-foreground list-disc space-y-1 pl-5"
-          data-test="bulk-confirm-list"
-        >
-          <li v-for="item in list" :key="item">{{ item }}</li>
-        </ul>
-        <Feedback
-          v-if="warning"
-          type="warning"
-          data-test="bulk-confirm-warning"
-        >
-          <template #title>{{ warning.title }}</template>
-          <template #description>{{ warning.description }}</template>
-        </Feedback>
-        <p v-if="note" data-test="bulk-confirm-note">{{ note }}</p>
-      </AlertDialogDescription>
+            <template v-for="(segment, index) in path.path" :key="index">
+              <LucideChevronRight
+                v-if="index"
+                class="text-muted-foreground size-3.5 shrink-0"
+                aria-hidden="true"
+              />
+              <span
+                :class="
+                  index === path.path.length - 1
+                    ? 'font-medium'
+                    : 'text-muted-foreground'
+                "
+                class="wrap-break-word"
+              >
+                {{ segment }}
+              </span>
+            </template>
+          </div>
+          <ul
+            v-else-if="list?.length"
+            class="text-foreground list-disc space-y-1 pl-5"
+            data-test="bulk-confirm-list"
+          >
+            <li v-for="item in list" :key="item">{{ item }}</li>
+          </ul>
+          <Feedback
+            v-if="warning"
+            type="warning"
+            data-test="bulk-confirm-warning"
+          >
+            <template #title>{{ warning.title }}</template>
+            <template #description>{{ warning.description }}</template>
+          </Feedback>
+          <p v-if="note" data-test="bulk-confirm-note">{{ note }}</p>
+        </AlertDialogDescription>
+      </AlertDialogHeader>
       <AlertDialogFooter>
         <AlertDialogCancel :disabled="running">
           {{ $t('back') }}

@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import type { ColumnOptions, StringKeyOf, TableRowAction } from '#shared/types';
+import type { ColumnOptions, TableRowAction } from '#shared/types';
 import { ENTITIES, entityNewUrl, entityEditUrl } from '#shared/utils/entities';
+import { getPriceListSource } from '#shared/utils/price-list';
+import { formatSalesSource } from '#shared/utils/sales-district';
 import { useToast } from '@/components/ui/toast/use-toast';
-import type { ColumnDef, VisibilityState } from '@tanstack/vue-table';
+import type { ColumnDef } from '@tanstack/vue-table';
 
 type Entity = ProductPriceList;
 type EntityList = ProductPriceList;
@@ -22,7 +24,6 @@ const entityKey = ENTITIES.price_list.key;
 const newEntityUrl = entityNewUrl(entityKey);
 const loading = ref(true);
 const columns = ref<ColumnDef<EntityList>[]>([]);
-const visibilityState = ref<VisibilityState>({});
 
 const fetchError = ref(false);
 
@@ -42,6 +43,13 @@ const { data, error, refresh } = await useAsyncData<Entity[]>(
 );
 
 const { getColumns, addActionsColumn } = useColumns<EntityList>();
+
+const lockReason = (priceList: EntityList) => {
+  const source = getPriceListSource(priceList);
+  return source
+    ? t('districts.read_only_tooltip', { source: formatSalesSource(source) })
+    : t('managed_externally');
+};
 
 onMounted(() => {
   watch(
@@ -67,6 +75,9 @@ onMounted(() => {
       name: { entityKey: entityKey, idField: '_id' },
     },
     columnTitles: { active: t('status') },
+    columnLocks: {
+      name: (row) => (row.readOnly ? lockReason(row) : undefined),
+    },
     // Account lists never reach this list, so these are always false and "".
     excludeColumns: [
       'autoAddProducts',
@@ -74,6 +85,16 @@ onMounted(() => {
       'identifier',
       'accountSpecific',
       'wholesaleAccountId',
+    ],
+    defaultColumns: [
+      '_id',
+      'name',
+      'channel',
+      'currency',
+      'dateCreated',
+      'active',
+      'exVat',
+      'productCount',
     ],
   };
   // GET AND SET COLUMNS
@@ -106,11 +127,6 @@ onMounted(() => {
   );
   loading.value = false;
 });
-
-// SET COLUMN VISIBILITY STATE
-const { getVisibilityState } = useTable<EntityList>();
-const hiddenColumns: StringKeyOf<EntityList>[] = [];
-visibilityState.value = getVisibilityState(hiddenColumns);
 
 const { toast } = useToast();
 const deletePriceList = async (
@@ -172,7 +188,7 @@ const confirmDelete = async () => {
       :entity-key="entityKey"
       :columns="columns"
       :data="dataList"
-      :init-visibility-state="visibilityState"
+      :columns-version="3"
       :error="fetchError"
       :on-retry="refresh"
     >

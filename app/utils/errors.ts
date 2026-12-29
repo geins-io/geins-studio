@@ -162,3 +162,14 @@ export function getErrorType(status: number): GeinsErrorType {
   if (status >= 500) return 'SERVER_ERROR';
   return 'API_ERROR';
 }
+
+/** A failure from `$geinsApi`, which rethrows every error as a `GeinsApiError`. */
+export function isGeinsApiError(error: unknown): error is GeinsApiError {
+  return (
+    !!error &&
+    typeof error === 'object' &&
+    'status' in error &&
+    'type' in error &&
+    'url' in error
+  );
+}

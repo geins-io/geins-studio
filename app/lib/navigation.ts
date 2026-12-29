@@ -49,6 +49,16 @@ export const getNavigation = (t: (key: string) => string): NavigationItem[] => {
           href: entityListUrl('company'),
           childPattern: entityChildPattern('company'),
         },
+        {
+          label: t('navigation.sales_organisations'),
+          href: entityListUrl('sales_organisation'),
+          childPattern: entityChildPattern('sales_organisation'),
+        },
+        {
+          label: t('navigation.districts'),
+          href: entityListUrl('district'),
+          childPattern: entityChildPattern('district'),
+        },
       ],
     },
     {

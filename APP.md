@@ -208,6 +208,7 @@ Components in `app/components/` are classified as **domain** or **infrastructure
 - `ContentAddressDisplay` — Address display (expects `AddressUpdate` type, compatible with `Address`)
 - `InputGroup` / `InputGroupAddon` / `InputGroupButton` / `InputGroupInput` / `InputGroupTextarea` — Composable input groups with `align` prop (`inline-start`, `inline-end`, `block-start`, `block-end`)
 - `ButtonGroup` / `ButtonGroupSeparator` / `ButtonGroupText` — Groups buttons with shared border radius. Supports `orientation` and nesting.
+- `ContentEditSubPage` + `useSubPage` — A page inside a tab, opened from a list and held in the URL (`?tab=1&rep=<id>`).
 - `ContentEditTabs` — Tab navigation. Accepts `string[]` or `(string | { label: string; badge?: number })[]`.
 - `ContentPriceSummary` — Price summary rows. Props: `total` (`QuotationTotal`), `currency`, `editMode?`. Uses `defineModel` for two-way binding and emits `blur`.
 
@@ -232,11 +233,12 @@ Components in `app/components/` are classified as **domain** or **infrastructure
 - **TablePagination**: At `app/components/table/TablePagination.vue`. `advanced` prop controls rows-per-page selector; `pageSizes` sets its options.
 - **Server mode** (`data-source="server"`, orthogonal to `mode`): `data` is one backend-prepared page — no client sort/page/filter. Bind `v-model:pagination` / `v-model:sorting` / `v-model:search` to `useListQuery`'s `pagination` / `sorting` / `searchInput`, plus `:row-count="total"`, `:filtered="hasActiveQuery"`, `@clear-filters="resetFilters"`. Single-column sort; mark columns the endpoint can't sort via `sortableColumns: { x: false }`. Pass `:loading="pending"` as-is — server mode only skeletons while `data` is empty, then dims + `aria-busy`. Not with `Minimal` or expanding rows. Selection survives paging/sort/search/filters: `selection` emits every selected row across pages, `v-model:selected-ids` carries ids incl. unloaded rows, header checkbox = current page only, `clearSelection()` via template ref. Harness: `/dev/server-table`. Pick server mode when the set is too big to fetch whole or the endpoint pages anyway; see [TableView](docs/components/table/TableView.md#server-mode).
 - **Filter kit**: definitions (`ListFilterDefinition`) → `useListFilters` over `useListQuery().filters` (URL via `listFilterRouteParams`) or a local ref (client mode, `matchesListFilters`). Render `ListFilterBar` in `TableView`'s `#toolbar` slot plus `ListFilterSheet`; wire `@clear-filters="listFilters.clearAll"`. Pinned popovers apply live, the sheet stages until "Apply filters". Map the list's filter shape to the adapter in the fetcher (`resolveListDateRange` at send time). See [Adding filters to a list](docs/concepts/list-queries.md#adding-filters-to-a-list).
-- **Column type inference**: `useColumns.getColumns()` infers from field names (date → formatter, price → currency, image → thumbnail, product → product cell). Override via `columnTypes`.
+- **Column type inference**: `useColumns.getColumns()` infers from field names (date → formatter, price → currency, image → thumbnail, `active`/`status` → status badge, plus `channels` and `tags`). Override via `columnTypes`; the product cell always needs `'product'` there.
 - **Editable columns**: Use `columnTypes` with `'editable-number'`, `'editable-string'`, `'editable-currency'`, `'editable-percentage'`.
-- **Custom columns**: Use `useColumns` (`getColumns` + `orderAndFilterColumns` + `extendColumns`), not manual column defs. Use `excludeColumns` + `extendColumns` for custom cell rendering.
-- **`TableCellActions`**: Default `availableActions`: `['edit', 'copy', 'delete']`. `disabledActions` accepts static array or per-row callback.
-- **useSkeleton**: Use `:loading="loading && rows.length === 0"` to avoid duplicate key warnings when re-fetching.
+- **Custom columns**: Use `useColumns` (`getColumns` + `orderAndFilterColumns` + `extendColumns`), not manual column defs. Use `excludeColumns` + `extendColumns` for custom cell rendering. List pages that spread API objects into rows set `defaultColumns` so fields the API ships before Studio builds them start hidden.
+- **Locked rows**: `columnLocks` puts a lock with a reason after the name (`default` and `link`); `addActionsColumn`'s `disabled` / `ariaLabel` take a function of the row; `TableView`'s `canSelectRow` locks the checkbox, and the footer's row count leaves the row out.
+- **`TableCellActions`**: Default `availableActions`: `['edit', 'copy', 'delete']`; `'remove'` is opt-in. `disabledActions` accepts static array or per-row callback.
+- **TableView loading**: pass the raw flag. Skeletons show on the first load only; a later load keeps the rows from before it and dims them.
 
 ---
 

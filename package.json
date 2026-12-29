@@ -1,6 +1,6 @@
 {
   "name": "geins-studio",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "author": "Geins",
   "private": true,
   "license": "MIT",
@@ -68,7 +68,7 @@
     "iron-webcrypto": "^2.0.0",
     "jose": "^6.2.16",
     "jwt-decode": "^4.0.0",
-    "nuxt": "^4.6.3",
+    "nuxt": "^4.7.0",
     "nuxt-lucide-icons": "2.0.0",
     "nuxt-svgo": "^4.0.1",
     "nuxt-viewport": "2.3.1",
@@ -80,8 +80,8 @@
     "tw-animate-css": "^1.3.5",
     "undici": "^8.12.3",
     "vee-validate": "^4.15.1",
-    "vue": "^3.5.44",
-    "vue-router": "^5.4.0",
+    "vue": "^3.5.46",
+    "vue-router": "^5.5.2",
     "vuedraggable": "^4.1.0",
     "zod": "^4.0.5"
   },
@@ -107,7 +107,7 @@
   },
   "packageManager": "pnpm@10.29.3",
   "engines": {
-    "node": ">=24.15.0"
+    "node": "^24.15.0"
   },
   "lint-staged": {
     "*.{js,mjs,cjs,ts,vue}": [

@@ -28,6 +28,10 @@ const props = withDefaults(
 const emit = defineEmits<{
   select: [item: T];
 }>();
+defineSlots<{
+  /** A suggestion row's content; defaults to its name. */
+  item?: (props: { item: T }) => unknown;
+}>();
 // A form seeded from the API can pass null.
 const model = defineModel<string | null>({ default: '' });
 const text = computed({
@@ -113,8 +117,23 @@ const showAll = () => {
   open.value = true;
 };
 
+// A dialog or panel focuses its first field as it opens. Nobody asked for the
+// list then, so leave it closed; reka moves focus in the same tick as the event.
+let hostAutoFocusing = false;
+useEventListener(
+  document,
+  'focusScope.autoFocusOnMount',
+  () => {
+    hostAutoFocusing = true;
+    queueMicrotask(() => {
+      hostAutoFocusing = false;
+    });
+  },
+  { capture: true },
+);
+
 const handleFocus = () => {
-  if (!open.value) showAll();
+  if (!open.value && !hostAutoFocusing) showAll();
 };
 
 const handleSelect = (item: T) => {
@@ -186,7 +205,7 @@ const close = () => {
             @mousedown.prevent
             @select.prevent="handleSelect(item)"
           >
-            {{ item.name }}
+            <slot name="item" :item="item">{{ item.name }}</slot>
             <ComboboxItemIndicator>
               <LucideCheck class="size-4" />
             </ComboboxItemIndicator>

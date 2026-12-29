@@ -86,11 +86,9 @@ jobs:
             containerImage=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ needs.build.outputs.image-tag }}
             ghcrUsername=${{ github.actor }}
             ghcrToken=${{ secrets.GHCR_PAT }}
-            authSecret=${{ secrets.AUTH_SECRET }}
             appSecret=${{ secrets.NUXT_APP_SECRET }}
             geinsApiUrl=${{ secrets.GEINS_API_URL }}
             baseUrl=${{ vars.BASE_URL }}
-            authPath=${{ vars.AUTH_PATH }}
             geinsDebug=${{ vars.GEINS_DEBUG || 'false' }}
             salesPortalWebhookSecret=${{ secrets.SALES_PORTAL_WEBHOOK_SECRET }}
             logLevel=${{ vars.LOG_LEVEL || 'warn' }}
