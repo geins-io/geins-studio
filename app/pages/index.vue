@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { TableMode, type CustomerCompany } from '#shared/types';
+import { greetingPeriod } from '@/lib/dashboard';
 import { LucidePackage } from '#components';
 
 definePageMeta({
@@ -48,18 +49,21 @@ if (allCompanies.value.length === 0) {
   await loadOrders();
 }
 
-const { brandName } = useBrand();
 const { t } = useI18n();
+const { user } = storeToRefs(useUserStore());
 
-const accountStore = useAccountStore();
-const { account } = storeToRefs(accountStore);
+// A minute tick, so the greeting follows the day while the page stays open
+const { now } = useLiveClock(true, 60_000);
 
-const welcomeTitle = computed(() =>
-  t('welcome_title', {
-    brand: brandName.value,
-    account: account.value?.name ?? '',
-  }).trim(),
-);
+const greeting = computed(() => {
+  const period = t(
+    `dashboards.greeting.${greetingPeriod(new Date(now.value))}`,
+  );
+  const name = user.value?.firstName;
+  return name
+    ? t('dashboards.greeting_named', { greeting: period, name })
+    : period;
+});
 
 const breadcrumbsStore = useBreadcrumbsStore();
 breadcrumbsStore.setShowBreadcrumbs(false);
@@ -67,7 +71,7 @@ breadcrumbsStore.setShowBreadcrumbs(false);
 
 <template>
   <div class="max-w-full sm:p-4">
-    <ContentHeader :title="welcomeTitle" />
+    <ContentHeader :title="greeting" />
 
     <!-- Main content area -->
     <div class="space-y-8">

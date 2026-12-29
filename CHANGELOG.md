@@ -8,6 +8,7 @@
 - Quotations — add our reference, also after the quotation is sent ([#609](https://github.com/geins-io/geins-studio/pull/609))
 - Quotations and price lists — a lock in the lists shows which ones another system maintains. Saved column options on the price lists list reset once ([#620](https://github.com/geins-io/geins-studio/pull/620))
 - Assets library — link assets to orders, one at a time or in bulk ([#540](https://github.com/geins-io/geins-studio/pull/540))
+- Start page — greets you by name and time of day ([#622](https://github.com/geins-io/geins-studio/pull/622))
 - Login — users with many accounts can open all of them, and search for the right one ([#578](https://github.com/geins-io/geins-studio/pull/578), [#615](https://github.com/geins-io/geins-studio/pull/615))
 - Login — Studio asks you to sign in again before a session reaches its 30-day limit, instead of in the middle of work ([#579](https://github.com/geins-io/geins-studio/pull/579))
 
