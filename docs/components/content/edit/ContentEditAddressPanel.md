@@ -7,6 +7,7 @@
 - Sheet wrapping a full address form (vee-validate + zod, all required fields enforced)
 - Validation triggered on demand on first save attempt; debounced revalidation after that
 - Shipping addresses get a destructive delete block when they have content (`addressLine1` + `zip`)
+- A `readOnly` address (synced from an ERP) says so, locks its company and address fields, skips their required rules and has no delete block
 - Adapts the entity name (`billing_address` / `shipping_address`) for headings and toasts
 
 ## Usage
@@ -36,7 +37,7 @@ const onDelete = (id: string) => removeAddress(id);
 address: AddressUpdate;
 ```
 
-The address to edit. `addressType` drives whether the delete block is shown.
+The address to edit. `addressType` drives whether the delete block is shown, and `readOnly` what is locked.
 
 ## Events
 

@@ -4,13 +4,18 @@ const props = withDefaults(
     addressType?: AddressType;
     formInputPrefix?: string;
     disableTeleport?: boolean;
+    /** Locks what another system maintains: everything but the contact person. */
+    locked?: boolean;
   }>(),
   {
     addressType: undefined,
     formInputPrefix: undefined,
     disableTeleport: false,
+    locked: false,
   },
 );
+
+const { getCountryNameById } = useAccountStore();
 
 const formPrefix = computed(
   () =>
@@ -25,7 +30,9 @@ const formPrefix = computed(
         <FormItem>
           <FormLabel>{{ $t('address.company_name') }}</FormLabel>
           <FormControl>
+            <FormInputLocked v-if="locked" v-bind="componentField" />
             <Input
+              v-else
               v-bind="componentField"
               type="text"
               :autocomplete="`${addressType} organization`"
@@ -43,7 +50,9 @@ const formPrefix = computed(
         <FormItem>
           <FormLabel>{{ $t('address.addressLine1') }}</FormLabel>
           <FormControl>
+            <FormInputLocked v-if="locked" v-bind="componentField" />
             <Input
+              v-else
               v-bind="componentField"
               type="text"
               :autocomplete="`${addressType} address-line1`"
@@ -56,7 +65,9 @@ const formPrefix = computed(
         <FormItem>
           <FormLabel>{{ $t('address.zip') }}</FormLabel>
           <FormControl>
+            <FormInputLocked v-if="locked" v-bind="componentField" />
             <Input
+              v-else
               v-bind="componentField"
               type="text"
               :autocomplete="`${addressType} postal-code`"
@@ -69,7 +80,9 @@ const formPrefix = computed(
         <FormItem>
           <FormLabel>{{ $t('address.city') }}</FormLabel>
           <FormControl>
+            <FormInputLocked v-if="locked" v-bind="componentField" />
             <Input
+              v-else
               v-bind="componentField"
               type="text"
               :autocomplete="`${addressType} address-level2`"
@@ -89,7 +102,9 @@ const formPrefix = computed(
             {{ $t('address.addressLine2') }}
           </FormLabel>
           <FormControl>
+            <FormInputLocked v-if="locked" v-bind="componentField" />
             <Input
+              v-else
               v-bind="componentField"
               type="text"
               :autocomplete="`${addressType} address-line2`"
@@ -102,7 +117,16 @@ const formPrefix = computed(
         <FormItem>
           <FormLabel>{{ $t('address.country') }}</FormLabel>
           <FormControl>
+            <FormInputLocked
+              v-if="locked"
+              :model-value="
+                componentField.modelValue
+                  ? getCountryNameById(componentField.modelValue)
+                  : ''
+              "
+            />
             <FormInputCountrySelect
+              v-else
               :model-value="componentField.modelValue"
               :disable-teleport="disableTeleport"
               @update:model-value="componentField['onUpdate:modelValue']"
@@ -117,7 +141,9 @@ const formPrefix = computed(
         <FormItem>
           <FormLabel :optional="true">{{ $t('address.region') }}</FormLabel>
           <FormControl>
+            <FormInputLocked v-if="locked" v-bind="componentField" />
             <Input
+              v-else
               v-bind="componentField"
               type="text"
               :autocomplete="`${addressType} address-level1`"

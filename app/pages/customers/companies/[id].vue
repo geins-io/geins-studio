@@ -177,8 +177,7 @@ const shippingAddress = ref<AddressUpdate>({
 });
 const addShippingAddress = ref(false);
 
-// The page shows one billing and one shipping address, but a company can hold
-// more. `PATCH` replaces the whole list, so edits keep every address and its type.
+// `PATCH` replaces the whole list, so edits keep every address and its type.
 let savedAddresses: string | undefined;
 
 const showAddresses = (addresses: AddressUpdate[] = []) => {
@@ -1095,24 +1094,28 @@ const confirmAddressDelete = async () => {
   deleteAddressDialogOpen.value = false;
 };
 
-const hasShippingAddress = computed(() => {
-  return entityData.value.addresses?.some(
-    (address: AddressUpdate) => address.addressType === 'shipping',
+// Without a saved billing address, the empty one is listed so it can be filled in.
+const billingAddresses = computed<AddressUpdate[]>(() => {
+  const billing = (entityDataUpdate.value.addresses ?? []).filter((address) =>
+    address.addressType?.includes('billing'),
   );
+  return billing.length ? billing : [billingAddress.value];
 });
+const shippingAddresses = computed<AddressUpdate[]>(() =>
+  (entityDataUpdate.value.addresses ?? []).filter(
+    (address) => address.addressType === 'shipping',
+  ),
+);
+
+const [DefineAddressRow, ReuseAddressRow] = createReusableTemplate<{
+  address: AddressUpdate;
+}>();
 
 const saveAddress = (address: AddressUpdate) => {
   entityDataUpdate.value.addresses = upsertCompanyAddress(
     entityDataUpdate.value.addresses ?? [],
     address,
   );
-
-  if (address.addressType?.includes('billing')) {
-    billingAddress.value = address;
-  } else {
-    shippingAddress.value = address;
-    addShippingAddress.value = true;
-  }
 };
 
 // =====================================================================================
@@ -1752,6 +1755,33 @@ if (!createMode.value) {
               :title="$t('customers.billing_shipping_addresses')"
               @previous="previousStep"
             >
+              <DefineAddressRow v-slot="{ address }">
+                <div
+                  class="mt-4 flex items-center justify-between gap-4 border-t pt-4"
+                >
+                  <ContentAddressDisplay :address="address" />
+                  <div class="flex items-center gap-3">
+                    <ContentTextTooltip v-if="address.readOnly">
+                      <LucideLock class="text-muted-foreground size-4" />
+                      <span class="sr-only">
+                        {{ $t('managed_externally') }}
+                      </span>
+                      <template #tooltip>
+                        {{ $t('managed_externally') }}
+                      </template>
+                    </ContentTextTooltip>
+                    <ContentEditAddressPanel
+                      :address="address"
+                      @save="saveAddress"
+                      @delete="openAddressDeleteDialog"
+                    >
+                      <Button variant="outline" size="sm">
+                        {{ $t('edit') }}
+                      </Button>
+                    </ContentEditAddressPanel>
+                  </div>
+                </div>
+              </DefineAddressRow>
               <Tabs default-value="billing">
                 <TabsList>
                   <TabsTrigger value="billing">
@@ -1762,23 +1792,15 @@ if (!createMode.value) {
                   </TabsTrigger>
                 </TabsList>
                 <TabsContent value="billing">
-                  <div
-                    class="mt-4 flex items-center justify-between border-t pt-4"
-                  >
-                    <ContentAddressDisplay :address="billingAddress" />
-                    <ContentEditAddressPanel
-                      :address="billingAddress"
-                      @save="saveAddress"
-                    >
-                      <Button variant="outline" size="sm">
-                        {{ $t('edit') }}
-                      </Button>
-                    </ContentEditAddressPanel>
-                  </div>
+                  <ReuseAddressRow
+                    v-for="address in billingAddresses"
+                    :key="address._id"
+                    :address="address"
+                  />
                 </TabsContent>
                 <TabsContent value="shipping">
                   <div
-                    v-if="!hasShippingAddress"
+                    v-if="!shippingAddresses.length"
                     v-auto-animate
                     class="mt-4 border-t pt-4"
                   >
@@ -1789,7 +1811,7 @@ if (!createMode.value) {
                       @update:checked="addShippingAddress = !$event"
                     />
                     <ContentEditAddressPanel
-                      v-if="!hasShippingAddress && addShippingAddress"
+                      v-if="addShippingAddress"
                       :address="shippingAddress"
                       @save="saveAddress"
                       @delete="openAddressDeleteDialog"
@@ -1801,21 +1823,11 @@ if (!createMode.value) {
                       </Button>
                     </ContentEditAddressPanel>
                   </div>
-                  <div
-                    v-else
-                    class="mt-4 flex items-center justify-between border-t pt-4"
-                  >
-                    <ContentAddressDisplay :address="shippingAddress" />
-                    <ContentEditAddressPanel
-                      :address="shippingAddress"
-                      @save="saveAddress"
-                      @delete="openAddressDeleteDialog"
-                    >
-                      <Button variant="outline" size="sm">
-                        {{ $t('edit') }}
-                      </Button>
-                    </ContentEditAddressPanel>
-                  </div>
+                  <ReuseAddressRow
+                    v-for="address in shippingAddresses"
+                    :key="address._id"
+                    :address="address"
+                  />
                 </TabsContent>
               </Tabs>
 

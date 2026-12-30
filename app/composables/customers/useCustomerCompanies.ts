@@ -25,6 +25,21 @@ const buildAddressSchema = (t: (key: string) => string) =>
     country: z.string().min(1, { message: t('form.field_required') }),
   });
 
+/**
+ * For an address another system maintains (`readOnly`). Its locked fields are
+ * left out: the user can't fill in one that system left empty.
+ */
+const buildLockedAddressSchema = (t: (key: string) => string) =>
+  buildAddressSchema(t).omit({
+    company: true,
+    addressLine1: true,
+    addressLine2: true,
+    zip: true,
+    city: true,
+    region: true,
+    country: true,
+  });
+
 interface UseCustomerCompaniesReturnType {
   deleteCompany: (id?: string, entityKey?: string) => Promise<boolean>;
   extractCompanyGroupsFromTags: (tags: string[]) => string[];
@@ -41,6 +56,7 @@ interface UseCustomerCompaniesReturnType {
     shipping?: AddressUpdate,
   ) => AddressUpdate[];
   addressSchema: ReturnType<typeof buildAddressSchema>;
+  lockedAddressSchema: ReturnType<typeof buildLockedAddressSchema>;
 }
 
 /**
@@ -61,6 +77,8 @@ interface UseCustomerCompaniesReturnType {
  * @property {Ref<DataItem[]>} vatValidationSummary - Summary of VAT validation data
  * @property {function} validateVatNumber - Validates a VAT number against VEIS
  * @property {function} getAddresses - Builds a new company's addresses (create only: an update would drop the company's other addresses)
+ * @property {ZodObject} addressSchema - Validation for an address the user can edit
+ * @property {ZodObject} lockedAddressSchema - Validation for a `readOnly` address: only the fields that stay editable
  */
 export const useCustomerCompanies = (): UseCustomerCompaniesReturnType => {
   const { toast } = useToast();
@@ -214,5 +232,6 @@ export const useCustomerCompanies = (): UseCustomerCompaniesReturnType => {
     // Address helpers
     getAddresses,
     addressSchema: buildAddressSchema(t),
+    lockedAddressSchema: buildLockedAddressSchema(t),
   };
 };

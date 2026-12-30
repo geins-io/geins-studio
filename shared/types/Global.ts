@@ -226,6 +226,10 @@ export interface AddressBase {
   city?: string;
   region?: string;
   country?: string;
+  /** Another system maintains the address, so the API refuses changes to its locked fields. */
+  readOnly?: boolean;
+  /** The system it comes from. Open-ended: decide what to lock on `readOnly`, never on this. */
+  source?: string;
 }
 
 export type AddressCreate = CreateEntity<AddressBase>;
