@@ -54,6 +54,7 @@ import {
   isQuotationEditable,
   isQuotationExternal,
   isReplacedVersion,
+  isRevisionBuyerLocked,
   isRevisionDraft,
   openRevisionDraft,
   ORDER_DETAILS_FIELDS,
@@ -1776,6 +1777,10 @@ const isRevision = computed(
   () => !!entityData.value && isRevisionDraft(entityData.value),
 );
 
+const buyerLocked = computed(
+  () => !!entityData.value && isRevisionBuyerLocked(entityData.value),
+);
+
 // Create offer on a request (the main button), Revise in the ⋯ menu on an
 // offer. While the chain has a draft, both open it instead.
 const reviseAction = computed(() => {
@@ -3325,7 +3330,9 @@ definePageMeta({
                     :company="selectedCompany"
                     :available-buyers="availableBuyers"
                     :buyer-disabled-reason="
-                      isRevision ? $t('orders.revision_keeps_buyer') : undefined
+                      buyerLocked
+                        ? $t('orders.revision_keeps_buyer')
+                        : undefined
                     "
                     :current-buyer-id="form.values.details?.buyerId || ''"
                     :current-billing-address-id="selectedBillingAddressId"
