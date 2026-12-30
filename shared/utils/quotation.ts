@@ -160,6 +160,17 @@ export function isRevisionDraft(
 }
 
 /**
+ * Whether the revision draft's buyer is locked. The API refuses to change a
+ * stored buyer, but a request sent without one leaves the seller to name it.
+ * Pass the stored quotation, not the form: an unsaved pick can still change.
+ */
+export function isRevisionBuyerLocked(
+  quotation: Pick<Quotation, 'status' | 'revisionOf' | 'customer'>,
+): boolean {
+  return isRevisionDraft(quotation) && !!quotation.customer?._id;
+}
+
+/**
  * The chain's open revision draft, when it isn't the quotation itself
  */
 export function openRevisionDraft(

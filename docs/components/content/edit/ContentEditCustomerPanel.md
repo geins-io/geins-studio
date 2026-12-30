@@ -71,7 +71,7 @@ Pre-selected values populated when the sheet opens.
 buyerDisabledReason?: string
 ```
 
-Locks the buyer select and shows this text under it, already translated. The addresses stay editable. The quotation page passes it on a revision draft, since a revision keeps its buyer (the API answers `422` to a change).
+Locks the buyer select and shows this text under it, already translated. The addresses stay editable. The quotation page passes it on a revision draft that has a saved buyer, since the API answers `422` to a change. A revision without a buyer leaves the select open.
 
 ## Events
 

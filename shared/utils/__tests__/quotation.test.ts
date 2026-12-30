@@ -16,6 +16,7 @@ import {
   isQuotationEditable,
   isQuotationExternal,
   isReplacedVersion,
+  isRevisionBuyerLocked,
   isRevisionDraft,
   liveRevision,
   openRevisionDraft,
@@ -143,6 +144,42 @@ describe('revision drafts', () => {
     expect(isRevisionDraft({ status: 'draft' })).toBe(false);
     expect(isRevisionDraft({ status: 'draft', revisionOf: null })).toBe(false);
     expect(isRevisionDraft({ status: 'pending', revisionOf })).toBe(false);
+  });
+
+  const buyer = (_id: string) => ({
+    _id,
+    _type: 'customer',
+    firstName: '',
+    lastName: '',
+    phone: '',
+  });
+
+  it('locks the buyer once the revision has one', () => {
+    expect(
+      isRevisionBuyerLocked({
+        status: 'draft',
+        revisionOf,
+        customer: buyer('buyer@acme.test'),
+      }),
+    ).toBe(true);
+  });
+
+  it.each([undefined, buyer('')])(
+    'leaves the buyer open on a revision without one (%o)',
+    (customer) => {
+      expect(
+        isRevisionBuyerLocked({ status: 'draft', revisionOf, customer }),
+      ).toBe(false);
+    },
+  );
+
+  it('never locks the buyer on an ordinary draft', () => {
+    expect(
+      isRevisionBuyerLocked({
+        status: 'draft',
+        customer: buyer('buyer@acme.test'),
+      }),
+    ).toBe(false);
   });
 
   const version = (
