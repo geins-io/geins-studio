@@ -772,6 +772,8 @@
     "use_billing_as_shipping": "Använd fakturaadress som leveransadress",
     "add_different_shipping": "Lägg till annan leveransadress",
     "activate_different_shipping": "Aktivera för att lägga till en annan leveransadress",
+    "address_locked_title": "Den här adressen kommer från ditt affärssystem",
+    "address_locked_description": "Adressen kan bara ändras där. Kontaktpersonen kan du fortfarande ändra här.",
     "no_buyers_connected": "Inga köpare är kopplade till detta företag",
     "vat": "Moms",
     "vat_charged": "Moms debiteras",

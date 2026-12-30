@@ -179,6 +179,10 @@ Builds the `addresses` of a new company from the create form's billing and shipp
 - **Logic**: The billing address is `billingandshipping` without a shipping address, `billing` with one
 - **Create only**: Never use it on an existing company. A company can hold more addresses than these two, and `PATCH` replaces the whole list, so it would delete the others and retype a `billingandshipping` address. See [Customers → Company addresses](../domains/customers.md#api-shape-quirks).
 
+#### `addressSchema` and `lockedAddressSchema`
+
+Zod schemas for the address form. `lockedAddressSchema` is for a `readOnly` address: it only holds the fields that stay editable, so a required field the ERP left empty doesn't block the save.
+
 ## Type Definitions
 
 ```ts
@@ -199,6 +203,8 @@ interface UseCustomerCompaniesReturnType {
     billing: AddressUpdate,
     shipping?: AddressUpdate,
   ) => AddressUpdate[];
+  addressSchema: ZodObject;
+  lockedAddressSchema: ZodObject;
 }
 
 interface CustomerVatValidation {

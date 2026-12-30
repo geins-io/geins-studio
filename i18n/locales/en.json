@@ -772,6 +772,8 @@
     "use_billing_as_shipping": "Use the billing address as your shipping address",
     "add_different_shipping": "Add different shipping address",
     "activate_different_shipping": "Activate to add a different shipping address",
+    "address_locked_title": "This address comes from your ERP",
+    "address_locked_description": "The address can only be changed there. You can still change the contact person here.",
     "no_buyers_connected": "No buyers are connected to this company",
     "vat": "VAT",
     "vat_charged": "VAT charged",

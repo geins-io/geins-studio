@@ -22,22 +22,26 @@ onMounted(() => {
   addressHasValues.value = !!(props.address.addressLine1 && props.address.zip);
 });
 
+// The API can answer `null` for an empty field, which the schema refuses.
+const getFormValues = () =>
+  Object.fromEntries(
+    Object.entries(props.address).filter(([, value]) => value !== null),
+  );
+
 watch(open, (value) => {
   if (value) {
-    form.setValues({
-      ...props.address,
-    });
+    form.setValues(getFormValues());
   }
 });
 
-const { addressSchema } = useCustomerCompanies();
-const formSchema = toTypedSchema(addressSchema);
+const { addressSchema, lockedAddressSchema } = useCustomerCompanies();
+const formSchema = computed(() =>
+  toTypedSchema(props.address.readOnly ? lockedAddressSchema : addressSchema),
+);
 
 const form = useForm({
   validationSchema: formSchema,
-  initialValues: {
-    ...props.address,
-  },
+  initialValues: getFormValues(),
 });
 
 watch(
@@ -102,11 +106,24 @@ const handleCancel = () => {
         </VisuallyHidden>
       </SheetHeader>
       <SheetBody class="h-full">
+        <Feedback v-if="address.readOnly" type="info" class="mb-6">
+          <template #title>{{ $t('customers.address_locked_title') }}</template>
+          <template #description>
+            {{ $t('customers.address_locked_description') }}
+          </template>
+        </Feedback>
         <form @submit.prevent>
-          <ContentAddressForm :disable-teleport="true" />
+          <ContentAddressForm
+            :disable-teleport="true"
+            :locked="address.readOnly"
+          />
         </form>
         <div
-          v-if="autocompleteGroup === 'shipping' && addressHasValues"
+          v-if="
+            autocompleteGroup === 'shipping' &&
+            addressHasValues &&
+            !address.readOnly
+          "
           class="mt-8 flex items-center justify-between border-t pt-8"
         >
           <ContentCardHeader
