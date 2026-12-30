@@ -133,13 +133,20 @@ export const useCustomerCompanies = (): UseCustomerCompaniesReturnType => {
   const vatValidation = ref<CustomerVatValidation>();
   const vatValidationSummary = ref<DataItem[]>([]);
 
+  // Set when a check starts, so a number still being checked isn't sent twice
+  // and a slow answer for an earlier number is dropped.
+  let latestVatNumber = '';
+
   const validateVatNumber = async (vatNumber: string) => {
-    if (vatNumber === vatNumberValidated.value) {
+    if (vatNumber === latestVatNumber) {
       return;
     }
+    latestVatNumber = vatNumber;
     vatValidating.value = true;
     try {
-      vatValidation.value = await customerApi.validateVatNumber(vatNumber);
+      const validation = await customerApi.validateVatNumber(vatNumber);
+      if (vatNumber !== latestVatNumber) return;
+      vatValidation.value = validation;
       if (vatValidation.value) {
         vatValidationSummary.value = Object.keys(vatValidation.value)
           .filter((key) => {
@@ -158,9 +165,11 @@ export const useCustomerCompanies = (): UseCustomerCompaniesReturnType => {
         getErrorMessage(error),
       );
     } finally {
-      hasValidatedVat.value = true;
-      vatValidating.value = false;
-      vatNumberValidated.value = vatNumber;
+      if (vatNumber === latestVatNumber) {
+        hasValidatedVat.value = true;
+        vatValidating.value = false;
+        vatNumberValidated.value = vatNumber;
+      }
     }
   };
 

@@ -158,7 +158,7 @@ validateVatNumber(vatNumber: string): Promise<void>
 Validates a VAT number using the VEIS system.
 
 - **Parameters**: VAT number to validate
-- **Features**: Caching, error handling, summary generation
+- **Features**: Caching (a number already checked, or being checked, isn't sent again), a late answer for an earlier number is dropped, error handling, summary generation
 - **Side effects**: Updates all VAT-related reactive state
 
 ### Address Utilities

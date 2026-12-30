@@ -141,6 +141,7 @@ Processes the entity data after it is fetched and reshaped from the API.
 - **Signature**: `(entity: TResponse) => Promise<void> | void`
 - **When called**: By `parseAndSaveData` after `reshapeEntityData` completes
 - **Purpose**: Performs additional custom processing, side effects, or updates to related data
+- **Fill the form first**: call `form.setValues()` before anything slow, and don't await other requests here. The fields stay empty and the unsaved-changes baseline isn't taken until this returns, so one slow request leaves an empty, editable form. Load related data in the background and disable the fields that need it until it's in (`loadSales` in `app/pages/customers/companies/[id].vue`)
 
 ### `getInitialFormValues`
 

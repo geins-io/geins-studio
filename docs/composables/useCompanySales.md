@@ -23,9 +23,12 @@ const {
   saveSalesReps,
 } = useCompanySales(() => entityId.value);
 
-// parseEntityData — before the snapshot, so the reps' grants are the baseline
-await Promise.all([load(), loadSalesOrganization(company.salesOrganizationId)]);
-form.setValues({ details: { salesReps: companySalesReps.value.direct } });
+// parseEntityData — fill the form first, and don't await these: a slow read
+// would leave every field empty. The reps field is disabled until load() is done.
+void loadSalesOrganization(company.salesOrganizationId);
+void load().then(() =>
+  form.setFieldValue('details.salesReps', companySalesReps.value.direct),
+);
 
 // Save — grants first, then the company (its reload calls load() again)
 const saved = await saveSalesReps(
