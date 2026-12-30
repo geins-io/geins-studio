@@ -179,8 +179,9 @@ export interface CompanyBuyerList
 }
 
 export interface CustomerVatValidation {
-  vatNumber: string;
-  countryCode: string;
+  /** `null` when VIES is down; `valid` is then `false` without an answer. */
+  vatNumber: string | null;
+  countryCode: string | null;
   valid: boolean;
   name: string;
   address: string;

@@ -66,6 +66,7 @@ const { customerApi } = useGeinsRepository();
 const {
   hasValidatedVat,
   vatValid,
+  vatInvalid,
   vatValidating,
   vatNumberValidated,
   vatValidationSummary,
@@ -1209,6 +1210,17 @@ const { deleteDialogOpen, deleting, openDeleteDialog, confirmDelete } =
   useDeleteDialog(deleteEntity, entityListUrl);
 
 // =====================================================================================
+// VAT WARNING
+// =====================================================================================
+// Intent: A hint, never a block: an export customer's number is never in VIES.
+const showViesWarning = computed(
+  () =>
+    !!entityDataUpdate.value.exVat &&
+    vatInvalid.value &&
+    entityDataUpdate.value.vatNumber === vatNumberValidated.value,
+);
+
+// =====================================================================================
 // SUMMARY DATA
 // =====================================================================================
 // Intent: Computed data items displayed in the sidebar summary panel (ContentEditSummary).
@@ -2110,6 +2122,11 @@ if (!createMode.value) {
                   :description="$t('customers.charge_vat_description')"
                   @update:checked="entityDataUpdate.exVat = !$event"
                 />
+                <Feedback v-if="showViesWarning" type="warning">
+                  <template #description>
+                    {{ $t('customers.vat_not_charged_vies_invalid') }}
+                  </template>
+                </Feedback>
               </div>
             </ContentEditCard>
           </ContentEditMainContent>

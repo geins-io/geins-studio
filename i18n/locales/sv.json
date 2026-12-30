@@ -803,6 +803,7 @@
     "vat_settings_description": "Ange om detta företags köpare ska debiteras moms på priser och ordrar",
     "charge_vat": "Debitera moms",
     "charge_vat_description": "Stäng av för EU-företag med giltigt momsnummer i ett annat land (omvänd betalningsskyldighet) och för kunder utanför EU (export). Köparna ser då priser och lägger ordrar utan moms från nästa inloggning.",
+    "vat_not_charged_vies_invalid": "Detta momsnummer kunde inte valideras i VIES. Omvänd betalningsskyldighet inom EU kräver ett giltigt EU-momsnummer.",
     "no_price_lists_connected": "Inga prislistor är kopplade till detta företag",
     "district_description": "Säljare med det här distriktet ser företaget.",
     "district_read_only": "Satt i {source}, så det kan bara ändras där.",
