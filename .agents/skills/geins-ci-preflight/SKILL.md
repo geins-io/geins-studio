@@ -22,7 +22,7 @@ Do not commit with known failures.
 pnpm test:changed
 ```
 
-Runs only the tests affected by the branch's changes. This preflight is the only local gate (there is no pre-push hook), so run it once, before committing. The full suite, `pnpm build` and `pnpm docs:build` run in CI (`.github/workflows/ci-quality-gate.yml`), which `next` requires before merging. Run `pnpm build` locally too when i18n messages or template syntax changed, and `pnpm docs:build` when anything under `docs/` changed (VitePress fails on dead links).
+Runs only the tests affected by the branch's changes. This preflight is the only local gate (there is no pre-push hook), so run it once, before committing. The full suite, `pnpm build` and `pnpm docs:build` run in CI (`.github/workflows/ci-quality-gate.yml`), which `next` requires before merging. The gate runs on every PR into `next` or `main`, except the release PR (`next` → `main`), which relies on the push run on `next`. It runs again on `next` after each merge, to catch PRs that pass alone but break together, but not on `main`. Run `pnpm build` locally too when i18n messages or template syntax changed, and `pnpm docs:build` when anything under `docs/` changed (VitePress fails on dead links).
 
 ## Dependencies changed
 
