@@ -132,8 +132,8 @@ export default defineConfig({
               { text: 'usePollWhile', link: '/composables/usePollWhile.md' },
               { text: 'usePrice', link: '/composables/usePrice.md' },
               {
-                text: 'useUserRouteCookie',
-                link: '/composables/useUserRouteCookie.md',
+                text: 'useUserRouteStorage',
+                link: '/composables/useUserRouteStorage.md',
               },
               { text: 'usePanelStack', link: '/composables/usePanelStack.md' },
               { text: 'usePanelDirty', link: '/composables/usePanelDirty.md' },

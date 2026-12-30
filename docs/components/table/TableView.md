@@ -7,7 +7,7 @@
 - Three layout modes (`Advanced`, `Simple`, `Minimal`) via the `TableMode` enum
 - Client or server data source: sort, page and search in the browser, or let the backend do it (see [Server mode](#server-mode))
 - Built-in global search with 300ms debounce and field allowlist
-- Column visibility + order persisted per user/route via cookies
+- Column visibility + order persisted per user/route in `localStorage` ([`useUserRouteStorage`](/composables/useUserRouteStorage))
 - Sticky pinned columns (left + right) with shadow indicators; on a selected row they take the row's tint
 - Row selection (single + multi) with `getRowId` keyed on `_id` by default, and per-row locks (see [Locked rows](#locked-rows))
 - Expandable rows with auto-expand on search match
@@ -405,11 +405,11 @@ When provided alongside `error: true`, shows a Retry button in the error empty s
 initVisibilityState?: VisibilityState
 ```
 
-Initial column visibility map. In `Advanced` mode the per-user cookie replaces it once saved — and it is saved on the first visit, so changing a default here only reaches users who haven't opened the list yet. Bump [`columnsVersion`](#columnsversion) along with it.
+Initial column visibility map. In `Advanced` mode the user's saved choice in `localStorage` replaces it once saved — and it is saved on the first visit, so changing a default here only reaches users who haven't opened the list yet. Bump [`columnsVersion`](#columnsversion) along with it.
 
 #### Default-hidden columns
 
-A column with `meta.defaultHidden` (one left out of `getColumns`' [`defaultColumns`](/composables/useColumns#defaultcolumns)) starts hidden when the visibility state has no entry for it. That covers a saved cookie from before the field existed, where TanStack would otherwise show the missing column. A saved choice wins: a user who turned the column on keeps it.
+A column with `meta.defaultHidden` (one left out of `getColumns`' [`defaultColumns`](/composables/useColumns#defaultcolumns)) starts hidden when the visibility state has no entry for it. That covers a saved state from before the field existed, where TanStack would otherwise show the missing column. A saved choice wins: a user who turned the column on keeps it.
 
 ### `columnsVersion`
 
@@ -417,7 +417,7 @@ A column with `meta.defaultHidden` (one left out of `getColumns`' [`defaultColum
 columnsVersion?: number
 ```
 
-Versions the column cookies (`geins-cols-v{n}` and `geins-order-v{n}` instead of `geins-cols` and `geins-order`). Bump it when a list's default columns or their order change, so every user's saved column options reset once to the new defaults — their own show/hide and order choices on that list are dropped. Both cookies go together: a saved order holds only the columns visible when it was saved, and TanStack puts any other column last. Ignored outside `Advanced` mode.
+Versions the saved column settings in `localStorage` (`geins-cols-v{n}` and `geins-order-v{n}` instead of `geins-cols` and `geins-order`). Bump it when a list's default columns or their order change, so every user's saved column options reset once to the new defaults — their own show/hide and order choices on that list are dropped. Both go together: a saved order holds only the columns visible when it was saved, and TanStack puts any other column last. Ignored outside `Advanced` mode.
 
 ```vue
 <!-- Ref number became a default column after Name -->

@@ -8,7 +8,7 @@ export default defineNuxtPlugin(async (_nuxtApp) => {
   if (import.meta.server) return;
 
   // If user is authenticated, initialize the stores. The user is awaited:
-  // pages read it synchronously (e.g. per-user cookies).
+  // pages read it synchronously (e.g. for per-user storage keys).
   if (isAuthenticated.value) {
     accountStore.init();
     await userStore.init();

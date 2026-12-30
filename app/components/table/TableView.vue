@@ -308,31 +308,31 @@ if (serverMode) {
   );
 }
 
-// Both column cookies are written on the first visit and the saved order holds
+// Both column settings are saved on the first visit and the saved order holds
 // only the columns visible then, so new defaults reach saved users only under
-// new cookie names.
-const columnsCookieName = (prefix: string) =>
+// new keys.
+const columnsStorageKey = (prefix: string) =>
   props.columnsVersion ? `${prefix}-v${props.columnsVersion}` : prefix;
 
 /**
  * Setup column visibility
  **/
-const columnVisibilityCookie = advancedMode.value
-  ? useUserRouteCookie<VisibilityState>(columnsCookieName('geins-cols'), {
+const savedColumnVisibility = advancedMode.value
+  ? useUserRouteStorage<VisibilityState>(columnsStorageKey('geins-cols'), {
       default: () => props.initVisibilityState || {},
     })
   : ref(props.initVisibilityState || {});
 const columnVisibility = ref(
-  advancedMode.value && Object.keys(columnVisibilityCookie.value).length
-    ? columnVisibilityCookie.value
+  advancedMode.value && Object.keys(savedColumnVisibility.value).length
+    ? savedColumnVisibility.value
     : props.initVisibilityState || {},
 );
-const updateVisibilityCookie = () => {
+const saveColumnVisibility = () => {
   if (advancedMode.value) {
-    columnVisibilityCookie.value = columnVisibility.value;
+    savedColumnVisibility.value = columnVisibility.value;
   }
 };
-watch(columnVisibility, updateVisibilityCookie, { deep: true });
+watch(columnVisibility, saveColumnVisibility, { deep: true });
 
 // TanStack shows a column missing from the visibility state, so a saved
 // state from before a field existed would show it. A saved choice still wins.
@@ -357,18 +357,18 @@ watch(
 /**
  * Setup column order
  **/
-const columnOrderCookie = advancedMode.value
-  ? useUserRouteCookie<ColumnOrderState>(columnsCookieName('geins-order'), {
+const savedColumnOrder = advancedMode.value
+  ? useUserRouteStorage<ColumnOrderState>(columnsStorageKey('geins-order'), {
       default: () => [],
     })
   : ref([]);
-const columnOrder = ref(advancedMode.value ? columnOrderCookie.value : []);
-const updateSortingCookie = () => {
+const columnOrder = ref(advancedMode.value ? savedColumnOrder.value : []);
+const saveColumnOrder = () => {
   if (advancedMode.value) {
-    columnOrderCookie.value = columnOrder.value;
+    savedColumnOrder.value = columnOrder.value;
   }
 };
-watch(columnOrder, updateSortingCookie, { deep: true });
+watch(columnOrder, saveColumnOrder, { deep: true });
 
 /**
  * Handle pinned columns

@@ -24,7 +24,6 @@ const mocks = vi.hoisted(() => {
   return {
     routeShape,
     route: routeShape(),
-    cookies: new Map<string, { value: unknown }>(),
     replace: vi.fn(),
   };
 });
@@ -35,14 +34,6 @@ mockNuxtImport<typeof useRouter>('useRouter', (original) => () => ({
   replace: mocks.replace,
 }));
 mockNuxtImport('useUserStore', () => () => ({ user: { _id: 'u1' } }));
-mockNuxtImport(
-  'useCookie',
-  () => (name: string, opts?: { default?: () => unknown }) => {
-    if (!mocks.cookies.has(name))
-      mocks.cookies.set(name, ref(opts?.default?.()));
-    return mocks.cookies.get(name);
-  },
-);
 
 import { mountWithContext } from '../../../../../test/helpers';
 import { ListFilterBar, TableView } from '#components';
@@ -72,7 +63,7 @@ const stubs = { PopoverContent: { template: '<div><slot /></div>' } };
 let scope: EffectScope | undefined;
 
 beforeEach(() => {
-  mocks.cookies.clear();
+  localStorage.clear();
   mocks.route = reactive(mocks.routeShape());
   // `mountSuspended` navigates through the router too, without a query.
   mocks.replace = vi.fn(({ query }: { query?: Record<string, string> }) => {

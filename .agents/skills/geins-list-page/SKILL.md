@@ -260,7 +260,7 @@ Wrap `TableView` in `<NuxtErrorBoundary>` as a runtime safety net for unexpected
 
 ## Changing an existing list's default columns
 
-`TableView` saves column visibility and order in per-user cookies on the **first visit**, so editing `defaultColumns` (or the default order) on a list people have opened only reaches new users. Bump the list's `:columns-version` in the same change — everyone's saved column options on that list reset once to the new defaults. Ref: `app/pages/orders/quotations/index.vue`.
+`TableView` saves column visibility and order in per-user `localStorage` keys on the **first visit**, so editing `defaultColumns` (or the default order) on a list people have opened only reaches new users. Bump the list's `:columns-version` in the same change — everyone's saved column options on that list reset once to the new defaults. Ref: `app/pages/orders/quotations/index.vue`.
 
 ## Checklist for new list pages
 
