@@ -160,8 +160,18 @@ const handleCancel = () => {
 };
 const handleSave = () => {
   rulesValid.value = true;
-  const newRules: (PriceListProduct | undefined)[] = editableRules.value.map(
-    (rule) => {
+  const optOuts = productRules.value.filter((rule) => rule.optedOutId);
+  // An untouched opt-out shows the regular price: saving it would fix that price.
+  const isKeptOptOut = (rule: PriceListRule) =>
+    !rule.lastFieldChanged &&
+    optOuts.some(
+      (optOut) =>
+        optOut.optedOutId === rule.optedOutId &&
+        optOut.quantity === rule.quantity,
+    );
+  const newRules: (PriceListProduct | undefined)[] = editableRules.value
+    .filter((rule) => !isKeptOptOut(rule))
+    .map((rule) => {
       const valueType = rule.lastFieldChanged || 'price';
       const value = Number(rule[valueType]);
 
@@ -176,8 +186,7 @@ const handleSave = () => {
         rule.quantity,
       );
       return product;
-    },
-  );
+    });
 
   if (newRules.includes(undefined)) {
     rulesValid.value = false;
@@ -187,10 +196,23 @@ const handleSave = () => {
   const filteredNewRules: PriceListProduct[] = newRules.filter(
     (rule) => rule !== undefined,
   );
-  priceListProducts.value = getNewPriceListProducts(
-    filteredNewRules,
-    priceListProducts.value,
-    props.productId,
+  const removedOptOuts = optOuts
+    .filter(
+      (optOut) =>
+        !editableRules.value.some((rule) => rule.quantity === optOut.quantity),
+    )
+    .map((optOut) => ({
+      _id: optOut.optedOutId,
+      productId: props.productId,
+      staggeredCount: optOut.quantity ?? 1,
+    }));
+  priceListProducts.value = optInPriceListProducts(
+    getNewPriceListProducts(
+      filteredNewRules,
+      priceListProducts.value,
+      props.productId,
+    ),
+    removedOptOuts,
   );
 
   emit('save', priceListProducts.value);

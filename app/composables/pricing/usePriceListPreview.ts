@@ -161,7 +161,9 @@ export function usePriceListPreview({
             (p) =>
               p.priceMode !== 'rule' &&
               p.priceMode !== 'auto' &&
-              p.priceMode !== 'autoRule',
+              p.priceMode !== 'autoRule' &&
+              // Sent back without a price, an opted-out row opts in again.
+              p.priceMode !== 'autoForced',
           )
           .map((p) => {
             const priceMode = convertPriceModeToRuleField(p.priceMode);

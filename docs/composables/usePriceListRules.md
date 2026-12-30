@@ -29,6 +29,7 @@ const {
 } = usePriceListRules({
   entityDataUpdate,
   editedProducts,
+  priceListProducts,
   previewPriceList,
 });
 
@@ -51,12 +52,14 @@ await applyRule({
 interface UsePriceListRulesOptions {
   entityDataUpdate: Ref<ProductPriceListUpdate>;
   editedProducts: Ref<PriceListProduct[]>;
+  priceListProducts: Ref<PriceListProduct[]>;
   previewPriceList: (message?: string) => Promise<void>;
 }
 ```
 
 - **`entityDataUpdate`**: Reactive reference to the price list entity being updated
 - **`editedProducts`**: The editor's manual rows, which [`usePriceListEditor`](usePriceListEditor.md) syncs into `entityDataUpdate.products`. Overwrites reset rows here, so the next price edit keeps the reset.
+- **`priceListProducts`**: The last preview's rows, from [`usePriceListPreview`](usePriceListPreview.md). Overwrites read the opted-out (`autoForced`) products from it.
 - **`previewPriceList`**: Function to refresh the price list preview with optional feedback message
 
 ## Properties and Methods
@@ -226,14 +229,15 @@ Helper method that cleans rules for entity data storage.
 ### `overwriteProducts`
 
 ```ts
-overwriteProducts(staggeredCount: number): Promise<void>
+overwriteProducts(staggeredCount: number, previousQuantity?: number): Promise<void>
 ```
 
 Removes product-specific pricing for a given price break.
 
 - **Parameters**:
   - `staggeredCount`: The price break to clear pricing for
-- **Behavior**: Replaces the `editedProducts` rows at that price break with bare `{ productId, staggeredCount }` rows, which reset them to the rule. It writes `editedProducts`, not `entityDataUpdate.products`: the editor syncs its rows into the draft, so a draft-only reset would be undone by the next price edit.
+  - `previousQuantity`: The quantity the rule moves from, if it moves
+- **Behavior**: Replaces the `editedProducts` rows at that price break with bare `{ productId, staggeredCount }` rows, which reset them to the rule. It writes `editedProducts`, not `entityDataUpdate.products`: the editor syncs its rows into the draft, so a draft-only reset would be undone by the next price edit. Products opted out of the rule, at either quantity, are opted back in (`optInPriceListProducts`).
 
 ### `overwriteBaseRulePromptVisible`
 

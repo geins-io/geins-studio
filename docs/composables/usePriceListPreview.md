@@ -125,5 +125,5 @@ A call made while a preview runs (a second row edit, say) changed the draft afte
 - **Endpoint**: `productApi.priceList.id(entityId).preview(...)` (`POST /product/pricelist/{id}/preview`) for a saved list, `productApi.priceList.preview(...)` (`POST /product/pricelist/preview`) when `entityId` is `null`. Both send `{ priceList: entityDataUpdate, batchQuery }`.
 - **Parameters**:
   - `feedbackMessage`: Custom message to show on successful update (default: "Price list preview updated")
-  - `updateProducts`: Whether to update the entity's product list (default: false). Rows the preview made up carry `new_`-prefixed ids; those are dropped (`isPreviewId` from `#shared/utils/price-list-preview`), because create and update fail on them
+  - `updateProducts`: Whether to update the entity's product list (default: false). Rows the preview made up carry `new_`-prefixed ids; those are dropped (`isPreviewId` from `#shared/utils/price-list-preview`), because create and update fail on them. Rows the API prices itself (`rule`, `auto`, `autoRule`, `autoForced`) are left out: an `autoForced` row sent back without a price would opt the product in to its rule again
   - `showFeedback`: Whether to show toast notifications (default: true)

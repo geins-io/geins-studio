@@ -11,6 +11,7 @@ import type {
   ProductPriceListCreate,
   ProductPriceListUpdate,
 } from '#shared/types';
+import { isPreviewId } from './price-list-preview';
 
 type PriceListOwnership = Pick<
   ProductPriceList,
@@ -218,11 +219,19 @@ function priceListRuleBody(
 /**
  * A manual row targeted by `productId` + `staggeredCount`. A GET row carries
  * all three price fields, so its `priceMode` picks the one to send; a row
- * without a price is a reset to auto.
+ * without a price is a reset to auto. A delete keeps its `_id`, which still finds
+ * an opted-out row when the same save moves its rule.
  */
 function priceListProductBody(row: PriceListProduct): PriceListProduct {
   const { productId, staggeredCount } = row;
-  if (row.delete) return { productId, staggeredCount, delete: true };
+  if (row.delete) {
+    return {
+      ...(row._id && { _id: row._id }),
+      productId,
+      staggeredCount,
+      delete: true,
+    };
+  }
   const field = row.priceMode
     ? PRICE_FIELD_BY_MODE[row.priceMode]
     : PRICE_FIELDS.find((f) => row[f] != null);
@@ -416,6 +425,38 @@ export const PRICE_LIST_PRICE_FIELDS: PriceListRuleField[] = [
   'discountPercent',
   'margin',
 ];
+
+/**
+ * `editedProducts` with the `optedOut` rows (`autoForced`) handed back to their
+ * rule. A volume break is deleted by `_id`: a bare row at its quantity stays
+ * opted out when the same save moves the rule. At quantity 1 a delete would
+ * remove the product, so that row is reset, as is an opt-out not saved yet.
+ */
+export function optInPriceListProducts(
+  editedProducts: PriceListProduct[],
+  optedOut: Pick<PriceListProduct, '_id' | 'productId' | 'staggeredCount'>[],
+): PriceListProduct[] {
+  const rows = [...editedProducts];
+  optedOut.forEach(({ _id, productId, staggeredCount }) => {
+    const bare = { productId, staggeredCount };
+    const index = rows.findIndex(
+      (row) =>
+        row.productId === productId && row.staggeredCount === staggeredCount,
+    );
+    if (index >= 0) {
+      rows[index] = bare;
+    } else if (staggeredCount === 1) {
+      rows.push(bare);
+    } else {
+      rows.push({
+        ...(_id && !isPreviewId(_id) && { _id }),
+        ...bare,
+        delete: true,
+      });
+    }
+  });
+  return rows;
+}
 
 /** The fields a preview works out again after `changed` is edited: the other two. */
 export function getRecalculatedPriceListFields(
