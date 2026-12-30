@@ -11,6 +11,7 @@
 - Slot for custom tag rendering (e.g. flag, color swatch) and for custom item rendering in the dropdown
 - Portaled dropdown with `disableTeleport` escape hatch
 - Locked tags (`lockedIds`) — shown with a lock instead of the delete button; a Backspace removal is undone
+- `disabled` — no adding or removing, e.g. while the field's data is still loading
 - Closes dropdown on Tab to allow keyboard navigation onward
 - `string[]` model bound via `defineModel<string[]>()`
 
@@ -133,6 +134,14 @@ singleSelect?: boolean
 Restrict to a single selection: caps at one tag (`TagsInput :max="1"`), hides the search input and its `Add …` placeholder once a tag is selected, and renders the placeholder in singular form (`Add group…` rather than `Add groups…`). The model is still `string[]` — it just never holds more than one item.
 
 - **Default:** `false`
+
+### `disabled`
+
+```ts
+disabled?: boolean   // default: false
+```
+
+Dims the field and blocks adding and removing tags. The page keeps the value.
 
 ### `lockedIds`
 

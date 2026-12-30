@@ -23,11 +23,13 @@ const props = withDefaults(
     itemClass?: (id: string) => string | undefined;
     /** Tags the user can't remove (e.g. maintained by an import): shown with a lock, no delete. */
     lockedIds?: string[];
+    disabled?: boolean;
   }>(),
   {
     allowCustomTags: false,
     disableTeleport: false,
     singleSelect: false,
+    disabled: false,
   },
 );
 const dataSet = toRef(props, 'dataSet');
@@ -100,7 +102,7 @@ const handleAddNewOption = () => {
 // Workaround for reka-ui v2.8.0 bug #2428 with open-on-focus
 // Use click to open instead, which doesn't have the infinite loop issue
 const handleInputClick = () => {
-  if (!open.value) {
+  if (!open.value && !props.disabled) {
     open.value = true;
   }
 };
@@ -129,15 +131,18 @@ const isLocked = (id: string) => !!props.lockedIds?.includes(id);
     v-model="tags"
     v-model:open="open"
     :ignore-filter="true"
+    :disabled="disabled"
     class="relative"
   >
     <ComboboxAnchor as-child>
       <TagsInput
         v-model="tags"
         :max="singleSelect ? 1 : undefined"
+        :disabled="disabled"
         :class="
           cn('w-full gap-2 px-2', {
             'border-primary border': open,
+            'cursor-not-allowed opacity-50': disabled,
           })
         "
         :display-value="getName"

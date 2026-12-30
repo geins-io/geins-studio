@@ -239,6 +239,9 @@ const {
 });
 // Set by a watch in the sales section, once the entity edit refs exist.
 const salesRepsHaveChanges = ref(false);
+// Reps and district can't be edited until their data is in: the reps are read
+// from it, and it says whether an import has locked the district.
+const salesLoading = ref(false);
 // A company can be linked to one organisation only, so one that already is an
 // organisation can't start another. Off until the company has loaded.
 const canStartSalesOrganization = ref(false);
@@ -294,7 +297,9 @@ const {
   // load-time snapshot: a save can grant reps and still fail on the company.
   excludeSaveFields: ['salesReps'],
   externalChanges: computed(
-    () => companyPriceListHasChanges.value || salesRepsHaveChanges.value,
+    () =>
+      companyPriceListHasChanges.value ||
+      (!salesLoading.value && salesRepsHaveChanges.value),
   ),
   getInitialFormValues: (entityData) => ({
     details: {
@@ -311,7 +316,7 @@ const {
       shipping: shippingAddress.value,
     },
   }),
-  parseEntityData: async (company: CustomerCompany) => {
+  parseEntityData: (company: CustomerCompany) => {
     breadcrumbsStore.setCurrentTitle(entityPageTitle.value);
     buyers.value = company.buyers || [];
     buyersList.value = company.buyers.map((buyer) => {
@@ -343,14 +348,9 @@ const {
 
     savedDistrictId.value = company.salesDistrictId || '';
     canStartSalesOrganization.value = !company.salesOrganizationId;
-    // Before the snapshot, so the reps read from their grants are the baseline.
-    await Promise.all([
-      validateVatNumber(company.vatNumber),
-      loadCompanySales(),
-      loadSalesOrganization(company.salesOrganizationId),
-    ]);
-    const directSalesRepIds = companySalesReps.value.direct;
-    entityDataUpdate.value.salesReps = directSalesRepIds;
+    // The field keeps its reps until loadSales has read them again.
+    const currentSalesRepIds: string[] = form.values.details?.salesReps ?? [];
+    entityDataUpdate.value.salesReps = [...currentSalesRepIds];
 
     form.setValues({
       details: {
@@ -359,7 +359,7 @@ const {
         externalId: company.externalId || '',
         channels: company.channels || [],
         salesDistrictId: savedDistrictId.value,
-        salesReps: [...directSalesRepIds],
+        salesReps: [...currentSalesRepIds],
         tags: companyGroups.value,
       },
       addresses: {
@@ -367,6 +367,12 @@ const {
         shipping: shippingAddress.value,
       },
     });
+
+    // Not awaited: a slow one would leave the form empty, and edits made
+    // meanwhile would end up in the unsaved-changes baseline.
+    void validateVatNumber(company.vatNumber);
+    void loadSalesOrganization(company.salesOrganizationId);
+    void loadSales();
   },
   prepareCreateData: (formData) => {
     const addresses = getAddresses(
@@ -406,7 +412,7 @@ const {
   reshapeEntityData: (entityData) => {
     return {
       ...entityData,
-      // The last loaded grants, until parseEntityData reloads them.
+      // The last loaded grants, until loadSales reads them again.
       salesReps: [...companySalesReps.value.direct],
       salesDistrictId: entityData.salesDistrictId || '',
       // The account update keeps the company's own lists when `priceLists`
@@ -465,7 +471,7 @@ const { handleFetchResult } = usePageError({
 // SALES: DISTRICT & SALES REPS
 // =====================================================================================
 // Intent: The company's district (an account field) and the reps granted it directly
-// (saved on each rep, before the company — see handleUpdateCompany). Loaded in
+// (saved on each rep, before the company — see handleUpdateCompany). Started in
 // parseEntityData, so every reload refetches them with the coverage.
 const {
   districts,
@@ -487,6 +493,18 @@ watch(
   },
   { deep: true },
 );
+
+let latestSalesLoad = 0;
+async function loadSales(): Promise<void> {
+  const current = ++latestSalesLoad;
+  salesLoading.value = true;
+  await loadCompanySales();
+  if (current !== latestSalesLoad) return;
+  const { direct } = companySalesReps.value;
+  entityDataUpdate.value.salesReps = [...direct];
+  form.setFieldValue('details.salesReps', [...direct], false);
+  salesLoading.value = false;
+}
 
 const NO_DISTRICT = 'none';
 const savedDistrictId = ref('');
@@ -1156,12 +1174,15 @@ const handleUpdateCompany = async () => {
   // here, so the company stays unsaved.
   loading.value = true;
   const listsSaved = await saveCompanyPriceLists();
+  // While reps load, `direct` can be ahead of the disabled field, and the diff
+  // would take the company from every rep the field doesn't show yet.
   const repsSaved =
     listsSaved &&
-    (await saveSalesReps(
-      companySalesReps.value.direct,
-      form.values.details?.salesReps ?? [],
-    ));
+    (salesLoading.value ||
+      (await saveSalesReps(
+        companySalesReps.value.direct,
+        form.values.details?.salesReps ?? [],
+      )));
   loading.value = false;
   if (!repsSaved) {
     // Some grants may have gone through: re-read them so the next save diffs from the server.
@@ -1608,7 +1629,7 @@ if (!createMode.value) {
                           :model-value="
                             componentField.modelValue || NO_DISTRICT
                           "
-                          :disabled="districtLocked"
+                          :disabled="salesLoading || districtLocked"
                           @update:model-value="
                             componentField['onUpdate:modelValue']?.(
                               toDistrictId($event),
@@ -1663,6 +1684,7 @@ if (!createMode.value) {
                           entity-key="sales_rep"
                           :data-set="salesRepOptions"
                           :locked-ids="companySalesReps.locked"
+                          :disabled="salesLoading"
                           @update:model-value="
                             componentField['onUpdate:modelValue']
                           "

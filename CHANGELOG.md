@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.10.1 - 2026-12-30
+
+### 🐛 Bug Fixes
+
+- Companies — the company's details show right away, instead of empty fields until slower data has loaded ([#623](https://github.com/geins-io/geins-studio/pull/623))
+
+### ❤️ Contributors
+
+- Olivia Axelsson ([@olivia-geins](https://github.com/olivia-geins))
+
 ## v0.10.0 - 2026-12-29
 
 ### 🚀 Enhancements
