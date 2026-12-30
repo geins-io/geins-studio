@@ -7,14 +7,15 @@ import { useToast } from '@/components/ui/toast/use-toast';
 
 /**
  * Single source of truth for the address validation shape, shared between the
- * company edit page form and the address edit panel. email/firstName/lastName
- * are optional — keep this in sync with the (optional) labels in the template.
+ * company edit page form and the address edit panel. Company, email and names
+ * are optional (the API saves a blank company as the account's name) — keep
+ * this in sync with the (optional) labels in the template.
  */
 const buildAddressSchema = (t: (key: string) => string) =>
   z.object({
     email: z.string().optional(),
     phone: z.string().optional(),
-    company: z.string().min(1, { message: t('form.field_required') }),
+    company: z.string().optional(),
     firstName: z.string().optional(),
     lastName: z.string().optional(),
     addressLine1: z.string().min(1, { message: t('form.field_required') }),

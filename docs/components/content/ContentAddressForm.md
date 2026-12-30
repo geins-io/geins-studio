@@ -5,6 +5,7 @@ VeeValidate-integrated address form block that renders all standard address fiel
 ## Features
 
 - Renders `addressLine1/2`, `zip`, `city`, `country`, `region`, `firstName`, `lastName`, `email`, `phone`
+- Company is optional: the API saves a blank one as the company's name, and the field says so
 - Supports a `formInputPrefix` for nested field paths (e.g. `'billing'` → field name `'billing.addressLine1'`)
 - `addressType` is forwarded to HTML `autocomplete` attributes for browser autofill
 - Country field uses [`FormInputCountrySelect`](/components/form/input/FormInputCountrySelect)

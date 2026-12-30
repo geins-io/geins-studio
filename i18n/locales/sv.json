@@ -717,6 +717,7 @@
     "care_of": "C/o",
     "city": "Stad",
     "company_name": "Företag",
+    "company_name_description": "Lämna tomt för att använda företagets namn.",
     "country": "Land",
     "region": "Län/Region",
     "zip": "Postnummer"

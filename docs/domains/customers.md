@@ -79,6 +79,8 @@ A merchant sells through **sales organisations** (`/wholesale/sales-organization
 
 **Company addresses** — A company can hold any number of addresses (`billing`, `shipping`, `billingandshipping`); checkout offers its `shipping` and `billingandshipping` ones for delivery. `PATCH /wholesale/account/{id}` with `addresses` replaces the whole list and deletes every address left out; without `addresses` it leaves them alone. The company page lists every address, but only offers to add a shipping address when there is none. On update it sends `addresses` only when an address panel changed one, and then sends every address with its own type, editing or removing only that one by `_id`.
 
+**Blank address company** — Company, first name and last name are optional on a company address. The API saves a blank company as the account's name, except on a `readOnly` address, and the page shows it from the response after the save.
+
 **Addresses from the ERP** — An address with `readOnly: true` is maintained by another system (the Monitor customer sync), which overwrites edits. Its company, street lines, zip, city, region, country and type are locked, and it can't be deleted; names, email, phone and care of stay editable. Decide on `readOnly` only: `source` says which system, and more values can come. The API answers `422` and saves nothing when a request changes a locked field or leaves out such an address, so keep sending the whole list.
 
 **Field selection** — `list({ fields: ['buyers', 'salesreps'] })` and `get(id, { fields: ['buyers', 'salesreps', 'addresses', 'pricelists'] })`. Use field filters to control payload size.
