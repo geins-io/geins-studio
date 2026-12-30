@@ -167,3 +167,21 @@ export interface ResetPasswordFormValues {
   newPassword: string;
   passwordRepeat: string;
 }
+
+export interface ResetCodeFormValues extends ResetPasswordFormValues {
+  /** One entry per cell. */
+  code: string[];
+}
+
+/** The answer to a request for a password reset code. */
+export interface PasswordRestoreRequest {
+  /** Ties the emailed code to the request; sent back with the code. */
+  requestId: string;
+}
+
+export interface PasswordRestoreWithCode {
+  username: string;
+  requestId: string;
+  code: string;
+  newPassword: string;
+}

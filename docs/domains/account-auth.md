@@ -26,23 +26,25 @@ The Account & Auth domain handles everything related to identity and merchant co
 
 **MFA** — Supported via `mfaRequired` / `mfaMethod` on `AuthResponse`. The `AuthForm` component switches to `verify` mode when MFA is triggered.
 
+**Password reset** — By an emailed 8-character code, entered in the Studio the user started from. Studio sends no URL, so it works on any host, self-hosted ones included. `/auth/reset-password?token=…` still completes links from the older flow. See [AuthForm](/components/auth/AuthForm#password-reset).
+
 **Account store** — `useAccountStore` caches merchant-level data (channels, currencies, languages) and persists user preferences (`currentChannelId`, `currentCurrency`, `currentLanguage`) in cookies. Initialized by the `geins-global.ts` plugin on session start. On logout the plugin resets it and the products store. A refresh keeps the last session until the new one arrives, so it never counts as a logout.
 
 **User store** — `useUserStore` loads the signed-in user from `user/me` (with accounts) through `$geinsApi` — the session carries no profile. `geins-global.ts` awaits `init()` at boot and resets it on logout; the login page loads it for account selection. A transient failure is retried in the background and never signs out; until the user loads, the sidebar shows a skeleton, never "N/A". It derives display properties (`userInitials`, `userName`, `userEmail`, `userAccounts`) and provides role/permission checks (`hasAnyRole`, `hasAnyPermission` — currently TODO stubs).
 
 ## API Shape
 
-| Endpoint                 | Method  | Purpose                            |
-| ------------------------ | ------- | ---------------------------------- |
-| `/user`                  | CRUD    | User management (admin)            |
-| `/user/me`               | GET/PUT | Current user profile               |
-| `/user/me/password`      | POST    | Password change                    |
-| `/user/password/restore` | POST    | Begin password reset flow          |
-| `/user/password`         | POST    | Complete password reset with token |
-| `/account`               | GET     | Merchant account details           |
-| `/account/channel/list`  | GET     | Available channels                 |
-| `/account/currency/list` | GET     | Available currencies               |
-| `/account/language/list` | GET     | Available languages                |
+| Endpoint                 | Method  | Purpose                           |
+| ------------------------ | ------- | --------------------------------- |
+| `/user`                  | CRUD    | User management (admin)           |
+| `/user/me`               | GET/PUT | Current user profile              |
+| `/user/me/password`      | POST    | Password change                   |
+| `/user/password/restore` | POST    | Email a password reset code       |
+| `/user/password`         | POST    | Complete reset with code or token |
+| `/account`               | GET     | Merchant account details          |
+| `/account/channel/list`  | GET     | Available channels                |
+| `/account/currency/list` | GET     | Available currencies              |
+| `/account/language/list` | GET     | Available languages               |
 
 **User types** — `ApiUserType` is either `'api'` (service account) or `'personal'` (human user).
 

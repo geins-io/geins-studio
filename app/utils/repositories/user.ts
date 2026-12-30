@@ -1,4 +1,6 @@
 import type {
+  PasswordRestoreRequest,
+  PasswordRestoreWithCode,
   User,
   UserProfileUpdate,
   UserProfileApiOptions,
@@ -7,6 +9,7 @@ import type {
 } from '#shared/types';
 import { buildQueryObject } from '#shared/utils/api-query';
 import { ENTITIES } from '#shared/utils/entities';
+import type { RepoFetchOptions } from './entity-base';
 import type { NitroFetchRequest, $Fetch } from 'nitropack';
 
 const BASE_ENDPOINT = ENTITIES.user.endpoint;
@@ -59,19 +62,44 @@ export function userRepo(fetch: $Fetch<unknown, NitroFetchRequest>) {
       },
     },
     password: {
+      /**
+       * Emails the user a code. Pass the `requestId` of an earlier answer to
+       * send a new code for it; the codes in both emails then work.
+       */
       beginRestore: async (
         email: string,
-        callbackUrl: string,
+        requestId?: string,
+        fetchOptions?: RepoFetchOptions,
+      ): Promise<PasswordRestoreRequest> => {
+        return await fetch<PasswordRestoreRequest>(
+          `${BASE_ENDPOINT}/password/restore`,
+          {
+            method: 'POST',
+            body: { username: email, requestId },
+            ...fetchOptions,
+          },
+        );
+      },
+      restoreWithCode: async (
+        data: PasswordRestoreWithCode,
+        fetchOptions?: RepoFetchOptions,
       ): Promise<void> => {
-        await fetch(`${BASE_ENDPOINT}/password/restore`, {
+        await fetch(`${BASE_ENDPOINT}/password`, {
           method: 'POST',
-          body: { username: email, callbackUrl },
+          body: data,
+          ...fetchOptions,
         });
       },
-      restore: async (token: string, password: string): Promise<void> => {
+      /** Completes a reset from an emailed link. */
+      restore: async (
+        token: string,
+        password: string,
+        fetchOptions?: RepoFetchOptions,
+      ): Promise<void> => {
         await fetch(`${BASE_ENDPOINT}/password`, {
           method: 'POST',
           body: { token, newPassword: password },
+          ...fetchOptions,
         });
       },
     },

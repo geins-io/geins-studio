@@ -320,8 +320,22 @@ function update(currentPassword: string, newPassword: string): Promise<void>;
 `userApi.password`
 
 ```ts
-function beginRestore(email: string, callbackUrl: string): Promise<void>;
-function restore(token: string, password: string): Promise<void>;
+// Emails a code. Pass an earlier `requestId` to send a new code for it.
+function beginRestore(
+  email: string,
+  requestId?: string,
+  fetchOptions?: RepoFetchOptions,
+): Promise<PasswordRestoreRequest>;
+function restoreWithCode(
+  data: PasswordRestoreWithCode,
+  fetchOptions?: RepoFetchOptions,
+): Promise<void>;
+// Completes a reset from an emailed link.
+function restore(
+  token: string,
+  password: string,
+  fetchOptions?: RepoFetchOptions,
+): Promise<void>;
 ```
 
 ## Dependencies

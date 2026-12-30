@@ -8,11 +8,32 @@ import type {
   LoginFormValues,
   ForgotPasswordFormValues,
   ResetPasswordFormValues,
+  ResetCodeFormValues,
 } from '#shared/types';
 import type { ComponentPublicInstance } from 'vue';
 
 /** The account step gets a search field above this many accounts. */
 const ACCOUNT_SEARCH_THRESHOLD = 5;
+
+const RESET_CODE_LENGTH = 8;
+/** The API stops accepting codes for a request after this many wrong ones. */
+const RESET_CODE_MAX_ATTEMPTS = 5;
+/**
+ * The API silently skips an email within 60 s of the last one. It counts from
+ * when it sends, a moment after it answers, hence the margin.
+ */
+const RESET_CODE_COOLDOWN_MS = 75_000;
+
+type ResetFeedback =
+  | 'requested'
+  | 'request-failed'
+  | 'invalid-code'
+  | 'blocked'
+  | 'code-failed'
+  | 'invalid-link'
+  | 'link-failed'
+  | 'rate-limited'
+  | 'success';
 
 const props = withDefaults(
   defineProps<{
@@ -51,9 +72,6 @@ const emit = defineEmits<{
 const { geinsLogError } = useGeinsLog('components/AuthForm.vue');
 const { brand, brandName } = useBrand();
 const { t } = useI18n();
-const {
-  public: { baseUrl },
-} = useRuntimeConfig();
 const { userApi } = useGeinsRepository();
 
 // Computed mode helpers
@@ -65,14 +83,38 @@ const resetPasswordMode = computed(() => props.mode === 'reset-password');
 const logoutMode = computed(() => props.mode === 'logout');
 
 // State management
-const resetRequestSuccess = ref(false);
-const resetRequestError = ref(false);
-const resetSuccess = ref(false);
+const resetFeedback = ref<ResetFeedback | null>(null);
+const resetSuccess = computed(() => resetFeedback.value === 'success');
 const resetLoading = ref(false);
+/**
+ * The last code request. Kept when the user leaves the step: a new request
+ * inside the cooldown sends no email, and the code they have wouldn't fit it.
+ */
+const codeRequest = ref<{
+  email: string;
+  requestId: string;
+  sentAt: number;
+  failedAttempts: number;
+} | null>(null);
+const codeRequestBlocked = computed(
+  () => (codeRequest.value?.failedAttempts ?? 0) >= RESET_CODE_MAX_ATTEMPTS,
+);
+const codeRequested = ref(false);
+/** Stays true once the code is filled in, so a wrong code keeps the passwords. */
+const passwordStep = ref(false);
+const resetCodeMode = computed(
+  () => forgotPasswordMode.value && codeRequested.value,
+);
 const verificationCode = ref<string[]>([]);
 const pinInput = useTemplateRef<ComponentPublicInstance>('pinInput');
 const accountSearch = ref('');
 const accountSearchBox = useTemplateRef<HTMLElement>('accountSearchBox');
+
+/** Drops separators, so `abcd-efgh` counts as 8 characters. */
+const normalizeResetCode = (value: unknown): string =>
+  (Array.isArray(value) ? value.join('') : String(value ?? ''))
+    .replace(/[^a-z0-9]/gi, '')
+    .toUpperCase();
 
 // Create a unified form schema that switches based on mode
 const formSchema = computed(() => {
@@ -84,6 +126,20 @@ const formSchema = computed(() => {
         rememberMe: z.boolean().optional(),
       }),
     );
+  }
+
+  if (resetCodeMode.value) {
+    const codeSchema = z.object({
+      code: z.custom<string[]>(
+        (value) => normalizeResetCode(value).length === RESET_CODE_LENGTH,
+        { message: t('auth.reset_code_length') },
+      ),
+    });
+    // vee-validate stores errors for fields that aren't rendered, so hidden
+    // passwords in the schema would flash as invalid when they show up.
+    return passwordStep.value
+      ? toTypedSchema(z.intersection(codeSchema, createPasswordResetSchema(t)))
+      : toTypedSchema(codeSchema);
   }
 
   if (forgotPasswordMode.value) {
@@ -103,7 +159,7 @@ const formSchema = computed(() => {
 });
 
 // Single form instance that updates based on mode
-const form = useForm({
+const form = useForm<Partial<LoginFormValues & ResetCodeFormValues>>({
   validationSchema: formSchema,
 });
 
@@ -119,8 +175,9 @@ watch(
     form.resetForm();
     verificationCode.value = [];
     accountSearch.value = '';
-    resetRequestSuccess.value = false;
-    resetSuccess.value = false;
+    resetFeedback.value = null;
+    codeRequested.value = false;
+    passwordStep.value = false;
     if (newMode === 'forgot-password') {
       form.setValues({
         email,
@@ -169,27 +226,73 @@ const sessionEndedNotice = computed(
 );
 
 const feedbackVisible = computed(() => {
-  return (
-    props.showInvalid ||
-    resetRequestSuccess.value ||
-    resetSuccess.value ||
-    resetRequestError.value ||
-    sessionEndedNotice.value
-  );
+  return props.showInvalid || !!resetFeedback.value || sessionEndedNotice.value;
 });
 
 const feedbackType = computed(() => {
   if (resetSuccess.value) return 'positive';
-  if (resetRequestSuccess.value) return 'info';
-  if (props.showInvalid || resetRequestError.value) return 'negative';
+  if (resetFeedback.value === 'requested') return 'info';
+  if (resetFeedback.value) return 'negative';
+  if (props.showInvalid) return 'negative';
   return 'info';
 });
 
+const resetFeedbackText = computed(() => {
+  switch (resetFeedback.value) {
+    case 'requested':
+      return {
+        title: t('auth.password_reset_requested_title'),
+        description: t('auth.password_reset_requested_description', {
+          email: codeRequest.value?.email ?? '',
+        }),
+      };
+    case 'request-failed':
+      return {
+        title: t('auth.password_reset_error_title'),
+        description: t('auth.password_reset_error_description'),
+      };
+    case 'invalid-code':
+      return {
+        title: t('auth.invalid_code_title'),
+        description: t('auth.reset_code_invalid_description'),
+      };
+    case 'blocked':
+      return {
+        title: t('auth.too_many_attempts_title'),
+        description: t('auth.reset_code_blocked_description'),
+      };
+    case 'code-failed':
+      return {
+        title: t('auth.reset_password_error_title'),
+        description: t('auth.reset_code_failed_description'),
+      };
+    case 'invalid-link':
+      return {
+        title: t('auth.reset_password_error_title'),
+        description: t('auth.reset_password_error_description'),
+      };
+    case 'link-failed':
+      return {
+        title: t('auth.reset_password_error_title'),
+        description: t('auth.reset_link_failed_description'),
+      };
+    case 'rate-limited':
+      return {
+        title: t('auth.too_many_attempts_title'),
+        description: t('auth.too_many_attempts_description'),
+      };
+    case 'success':
+      return {
+        title: t('auth.password_reset_success_title'),
+        description: t('auth.password_reset_success_description'),
+      };
+    default:
+      return null;
+  }
+});
+
 const feedbackTitle = computed(() => {
-  if (resetSuccess.value) return t('auth.password_reset_success_title');
-  if (resetRequestSuccess.value)
-    return t('auth.password_reset_requested_title');
-  if (resetRequestError.value) return t('auth.password_reset_error_title');
+  if (resetFeedbackText.value) return resetFeedbackText.value.title;
   if (props.showInvalid && props.rateLimited) {
     return t('auth.too_many_attempts_title');
   }
@@ -205,8 +308,6 @@ const feedbackTitle = computed(() => {
         return t('auth.invalid_credentials_title');
       case 'verify':
         return t('auth.invalid_code_title');
-      case 'reset-password':
-        return t('auth.reset_password_error_title');
       default:
         return t('auth.general_error_title');
     }
@@ -216,11 +317,7 @@ const feedbackTitle = computed(() => {
 });
 
 const feedbackDescription = computed(() => {
-  if (resetSuccess.value) return t('auth.password_reset_success_description');
-  if (resetRequestSuccess.value)
-    return t('auth.password_reset_requested_description');
-  if (resetRequestError.value)
-    return t('auth.password_reset_error_description');
+  if (resetFeedbackText.value) return resetFeedbackText.value.description;
   if (props.showInvalid && props.rateLimited) {
     return t('auth.too_many_attempts_description');
   }
@@ -236,8 +333,6 @@ const feedbackDescription = computed(() => {
         return t('auth.invalid_credentials_description');
       case 'verify':
         return t('auth.invalid_code_description');
-      case 'reset-password':
-        return t('auth.reset_password_error_description');
       default:
         return t('auth.general_error_description');
     }
@@ -250,19 +345,27 @@ const feedbackDescription = computed(() => {
 const cardTitle = computed(() => {
   if (verifyMode.value) return t('auth.verify_title');
   if (accountMode.value) return t('auth.select_account');
+  if (resetPasswordMode.value || resetCodeMode.value) {
+    return t('auth.reset_password');
+  }
   if (forgotPasswordMode.value) return t('auth.forgot_password');
-  if (resetPasswordMode.value) return t('auth.reset_password');
   if (logoutMode.value) return t('auth.logging_out');
   return t('auth.login_title');
 });
 
 const cardDescription = computed(() => {
+  if (resetSuccess.value) return '';
   if (verifyMode.value && props.mfaMethod.length > 0) {
     return `${t('auth.verify_description')} ${props.mfaMethod}`;
   }
   if (accountMode.value) return t('auth.select_account_description');
+  if (resetCodeMode.value && !passwordStep.value) {
+    return t('auth.reset_code_description');
+  }
+  if (resetPasswordMode.value || resetCodeMode.value) {
+    return t('auth.reset_password_description');
+  }
   if (forgotPasswordMode.value) return t('auth.forgot_password_description');
-  if (resetPasswordMode.value) return t('auth.reset_password_description');
   if (!logoutMode.value) return t('auth.login_description');
   return '';
 });
@@ -307,8 +410,10 @@ const visibleAccounts = computed(() => {
 // Button text
 const buttonText = computed(() => {
   if (verifyMode.value) return t('verify');
-  if (forgotPasswordMode.value) return t('auth.send_reset_link');
-  if (resetPasswordMode.value) return t('auth.reset_password');
+  if (resetPasswordMode.value || resetCodeMode.value) {
+    return t('auth.reset_password');
+  }
+  if (forgotPasswordMode.value) return t('auth.send_reset_code');
   return t('log_in');
 });
 
@@ -333,24 +438,155 @@ const handleVerify = () => {
   emit('verify', code);
 };
 
+// The form shows its own message for every failure in the reset flow.
+const OWN_ERROR_MESSAGE = { suppressErrorToast: true };
+
+const failureOf = (error: unknown, fallback: ResetFeedback): ResetFeedback =>
+  getErrorStatus(error) === 429 ? 'rate-limited' : fallback;
+
+const { now } = useLiveClock(resetCodeMode);
+const resendSeconds = computed(() => {
+  if (!codeRequest.value) return 0;
+  const left = codeRequest.value.sentAt + RESET_CODE_COOLDOWN_MS - now.value;
+  return Math.max(0, Math.ceil(left / 1000));
+});
+
+const sameEmail = (a: string, b: string) =>
+  a.trim().toLowerCase() === b.trim().toLowerCase();
+
+const openCodeStep = async () => {
+  codeRequested.value = true;
+  resetFeedback.value = codeRequestBlocked.value ? 'blocked' : 'requested';
+  await clearResetCode();
+};
+
+const requestCode = async (email: string) => {
+  const last =
+    codeRequest.value && sameEmail(codeRequest.value.email, email)
+      ? codeRequest.value
+      : undefined;
+
+  if (last && Date.now() < last.sentAt + RESET_CODE_COOLDOWN_MS) {
+    await openCodeStep();
+    return;
+  }
+
+  const reusable = codeRequestBlocked.value ? undefined : last;
+
+  resetLoading.value = true;
+  try {
+    const { requestId } = await userApi.password.beginRestore(
+      email,
+      reusable?.requestId,
+      OWN_ERROR_MESSAGE,
+    );
+    codeRequest.value = {
+      email,
+      requestId,
+      sentAt: Date.now(),
+      failedAttempts: reusable?.failedAttempts ?? 0,
+    };
+    await openCodeStep();
+  } catch (error) {
+    geinsLogError('error requesting password reset:', getErrorMessage(error));
+    resetFeedback.value = failureOf(error, 'request-failed');
+  } finally {
+    resetLoading.value = false;
+  }
+};
+
 const handleForgotPassword = async () => {
   const validation = await form.validate();
   if (!validation.valid) return;
 
+  const values = form.values as ForgotPasswordFormValues;
+  await requestCode(values.email || '');
+};
+
+const setResetCode = (code: string[]) => {
+  // Validate while typing only to clear an error that already shows.
+  form.setFieldValue('code', code, !!form.errors.value.code);
+  if (normalizeResetCode(code).length === RESET_CODE_LENGTH) openPasswordStep();
+};
+
+const resetForm = useTemplateRef<HTMLFormElement>('resetForm');
+const openPasswordStep = () => {
+  if (passwordStep.value) return;
+  passwordStep.value = true;
+  if (resetFeedback.value === 'requested') resetFeedback.value = null;
+};
+const focusNewPassword = () => {
+  if (!resetCodeMode.value) return;
+  resetForm.value
+    ?.querySelector<HTMLInputElement>('input[type="password"]')
+    // Scrolling to it would shift the content inside the expanding box.
+    ?.focus({ preventScroll: true });
+};
+
+const resetCodeInput = useTemplateRef<HTMLElement>('resetCodeInput');
+const clearResetCode = async () => {
+  form.setFieldValue('code', [], false);
+  await nextTick();
+  resetCodeInput.value?.querySelector('input')?.focus();
+};
+
+// The cells take a pasted code as it is, so a separator would push out its end.
+const fillResetCode = (event: Event, code: string) => {
+  event.preventDefault();
+  event.stopPropagation();
+  if (code) setResetCode([...code.slice(0, RESET_CODE_LENGTH)]);
+};
+const pasteResetCode = (event: ClipboardEvent) =>
+  fillResetCode(
+    event,
+    normalizeResetCode(event.clipboardData?.getData('text')),
+  );
+// Autofill and some mobile keyboards put the whole code in one cell.
+const autofillResetCode = (event: Event) => {
+  if (!(event.target instanceof HTMLInputElement)) return;
+  const code = normalizeResetCode(event.target.value);
+  if (code.length >= RESET_CODE_LENGTH) fillResetCode(event, code);
+};
+const skipTypedSeparator = (event: Event) => {
+  const { data } = event as InputEvent;
+  if (data && !normalizeResetCode(data)) event.preventDefault();
+};
+
+const resendCode = async () => {
+  if (!codeRequest.value) return;
+  await requestCode(codeRequest.value.email);
+};
+
+const handleResetWithCode = async () => {
+  const validation = await form.validate();
+  const request = codeRequest.value;
+  if (!validation.valid || !request) return;
+
   resetLoading.value = true;
   try {
-    const values = form.values as ForgotPasswordFormValues;
-    await userApi.password.beginRestore(
-      values.email || '',
-      `${baseUrl}/auth/reset-password?token={token}`,
+    const values = form.values as ResetCodeFormValues;
+    await userApi.password.restoreWithCode(
+      {
+        username: request.email,
+        requestId: request.requestId,
+        code: normalizeResetCode(values.code),
+        newPassword: values.newPassword,
+      },
+      OWN_ERROR_MESSAGE,
     );
-    resetRequestSuccess.value = true;
+    codeRequest.value = null;
+    resetFeedback.value = 'success';
   } catch (error) {
-    const message = getErrorMessage(error);
-    geinsLogError('error requesting password reset:', message);
-    resetRequestError.value = true;
-    // Re-emit to parent for error handling
-    emit('set-mode', 'forgot-password');
+    geinsLogError('error resetting password:', getErrorMessage(error));
+    if (getErrorStatus(error) === 404) {
+      request.failedAttempts++;
+      resetFeedback.value = codeRequestBlocked.value
+        ? 'blocked'
+        : 'invalid-code';
+      await clearResetCode();
+    } else {
+      resetFeedback.value = failureOf(error, 'code-failed');
+    }
   } finally {
     resetLoading.value = false;
   }
@@ -366,13 +602,15 @@ const handleResetPassword = async () => {
     await userApi.password.restore(
       String(props.token),
       values.newPassword || '',
+      OWN_ERROR_MESSAGE,
     );
-    resetSuccess.value = true;
+    resetFeedback.value = 'success';
   } catch (error) {
-    const message = getErrorMessage(error);
-    geinsLogError('error resetting password:', message);
-    // Re-emit to parent for error handling
-    emit('set-mode', 'reset-password');
+    geinsLogError('error resetting password:', getErrorMessage(error));
+    resetFeedback.value =
+      getErrorStatus(error) === 404
+        ? 'invalid-link'
+        : failureOf(error, 'link-failed');
   } finally {
     resetLoading.value = false;
   }
@@ -383,6 +621,8 @@ const handleSubmit = () => {
     handleLogin();
   } else if (verifyMode.value) {
     handleVerify();
+  } else if (resetCodeMode.value) {
+    handleResetWithCode();
   } else if (forgotPasswordMode.value) {
     handleForgotPassword();
   } else if (resetPasswordMode.value) {
@@ -392,9 +632,9 @@ const handleSubmit = () => {
 
 const backToLogin = () => {
   verificationCode.value = [];
-  resetRequestSuccess.value = false;
-  resetRequestError.value = false;
-  resetSuccess.value = false;
+  resetFeedback.value = null;
+  codeRequested.value = false;
+  passwordStep.value = false;
   emit('set-mode', 'login');
 };
 </script>
@@ -417,19 +657,31 @@ const backToLogin = () => {
         </CardDescription>
       </CardHeader>
       <CardContent class="mt-4 flex flex-col justify-center pb-3">
-        <Feedback v-if="feedbackVisible" :type="feedbackType" class="mb-4">
-          <template #title>
-            {{ feedbackTitle }}
-          </template>
-          <template #description>
-            {{ feedbackDescription }}
-          </template>
-          <template v-if="resetSuccess" #actions>
-            <Button variant="secondary" size="sm" as-child>
-              <NuxtLink to="/auth/login">{{ $t('auth.go_to_login') }}</NuxtLink>
-            </Button>
-          </template>
-        </Feedback>
+        <!-- Folds away while the password fields expand, so the card only grows. -->
+        <Transition
+          :css="passwordStep"
+          leave-active-class="transition-[grid-template-rows,opacity] duration-200 ease-out"
+          leave-from-class="grid-rows-[1fr]"
+          leave-to-class="grid-rows-[0fr] opacity-0"
+        >
+          <div v-if="feedbackVisible" class="grid">
+            <div class="min-h-0 overflow-hidden">
+              <Feedback :type="feedbackType" class="mb-4">
+                <template #title>
+                  {{ feedbackTitle }}
+                </template>
+                <template #description>
+                  {{ feedbackDescription }}
+                </template>
+                <template v-if="resetSuccess" #actions>
+                  <Button variant="secondary" size="sm" @click="backToLogin">
+                    {{ $t('auth.go_to_login') }}
+                  </Button>
+                </template>
+              </Feedback>
+            </div>
+          </div>
+        </Transition>
 
         <!-- Login Form -->
         <form
@@ -487,7 +739,7 @@ const backToLogin = () => {
 
         <!-- Forgot Password Form -->
         <form
-          v-else-if="forgotPasswordMode"
+          v-else-if="forgotPasswordMode && !resetCodeMode"
           class="grid gap-4"
           @submit.prevent="handleSubmit"
         >
@@ -514,42 +766,110 @@ const backToLogin = () => {
 
         <!-- Reset Password Form -->
         <form
-          v-else-if="resetPasswordMode"
+          v-else-if="resetPasswordMode || resetCodeMode"
+          ref="resetForm"
           class="grid gap-4"
           @submit.prevent="handleSubmit"
         >
-          <FormField v-slot="{ componentField }" name="newPassword">
+          <FormField
+            v-if="resetCodeMode"
+            v-slot="{ componentField }"
+            name="code"
+          >
             <FormItem>
-              <FormLabel>{{ $t('new_password') }}</FormLabel>
-              <FormControl>
-                <Input
-                  v-bind="componentField"
-                  type="password"
-                  tabindex="1"
-                  autocomplete="new-password"
-                />
-              </FormControl>
+              <FormLabel>{{ $t('auth.reset_code') }}</FormLabel>
+              <div
+                ref="resetCodeInput"
+                @paste.capture="pasteResetCode"
+                @input.capture="autofillResetCode"
+                @beforeinput.capture="skipTypedSeparator"
+              >
+                <FormControl>
+                  <PinInput
+                    :model-value="componentField.modelValue"
+                    placeholder="⚬"
+                    :otp="true"
+                    :disabled="resetSuccess"
+                    @update:model-value="setResetCode"
+                  >
+                    <PinInputGroup class="w-full">
+                      <PinInputSlot
+                        v-for="(id, index) in RESET_CODE_LENGTH"
+                        :key="id"
+                        :index="index"
+                        class="w-1/8 uppercase placeholder:font-[family-name:system-ui] sm:h-12 sm:w-1/8"
+                      />
+                    </PinInputGroup>
+                  </PinInput>
+                </FormControl>
+              </div>
               <FormMessage />
             </FormItem>
           </FormField>
 
-          <FormField v-slot="{ componentField }" name="passwordRepeat">
-            <FormItem>
-              <FormLabel>{{ $t('repeat_password') }}</FormLabel>
-              <FormControl>
-                <Input
-                  v-bind="componentField"
-                  type="password"
-                  tabindex="2"
-                  autocomplete="new-password"
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          </FormField>
+          <Collapsible
+            :open="resetPasswordMode || passwordStep"
+            :class="{ hidden: !resetPasswordMode && !passwordStep }"
+          >
+            <!-- The padding keeps the clipping from cutting off focus rings. -->
+            <CollapsibleContent class="-m-1">
+              <div class="grid gap-4 p-1" @vue:mounted="focusNewPassword">
+                <FormField v-slot="{ componentField }" name="newPassword">
+                  <FormItem>
+                    <FormLabel>{{ $t('new_password') }}</FormLabel>
+                    <FormControl>
+                      <Input
+                        v-bind="componentField"
+                        type="password"
+                        :disabled="resetSuccess"
+                        autocomplete="new-password"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                </FormField>
 
-          <Button type="submit" class="h-9 w-full" :loading="resetLoading">
-            {{ buttonText }}
+                <FormField v-slot="{ componentField }" name="passwordRepeat">
+                  <FormItem>
+                    <FormLabel>{{ $t('repeat_password') }}</FormLabel>
+                    <FormControl>
+                      <Input
+                        v-bind="componentField"
+                        type="password"
+                        :disabled="resetSuccess"
+                        autocomplete="new-password"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                </FormField>
+
+                <Button
+                  type="submit"
+                  class="h-9 w-full"
+                  :loading="resetLoading"
+                  :disabled="
+                    resetSuccess || (resetCodeMode && codeRequestBlocked)
+                  "
+                >
+                  {{ buttonText }}
+                </Button>
+              </div>
+            </CollapsibleContent>
+          </Collapsible>
+          <Button
+            v-if="resetCodeMode"
+            variant="secondary"
+            class="h-9 w-full tabular-nums transition-all duration-200"
+            :class="{ '-mt-2': passwordStep }"
+            :disabled="resetSuccess || resendSeconds > 0 || resetLoading"
+            @click="resendCode"
+          >
+            {{
+              resendSeconds > 0
+                ? $t('auth.resend_reset_code_in', { seconds: resendSeconds })
+                : $t('auth.resend_reset_code')
+            }}
           </Button>
         </form>
 
@@ -639,6 +959,7 @@ const backToLogin = () => {
           "
           variant="link"
           class="mx-auto mt-2 -mb-2"
+          :disabled="resetLoading"
           @click="backToLogin"
         >
           {{ $t('back_to_login') }}
