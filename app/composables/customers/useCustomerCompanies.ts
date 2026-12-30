@@ -47,6 +47,7 @@ interface UseCustomerCompaniesReturnType {
   convertCompanyGroupsToTags: (companyGroups: string[]) => string[];
   hasValidatedVat: Readonly<Ref<boolean>>;
   vatValid: Readonly<Ref<boolean>>;
+  vatInvalid: Readonly<Ref<boolean>>;
   vatValidating: Readonly<Ref<boolean>>;
   vatNumberValidated: Readonly<Ref<string>>;
   vatValidation: Readonly<Ref<CustomerVatValidation | undefined>>;
@@ -72,6 +73,7 @@ interface UseCustomerCompaniesReturnType {
  * @property {function} convertCompanyGroupsToTags - Converts company groups to tag format
  * @property {Readonly<Ref<boolean>>} hasValidatedVat - Whether VAT validation has been performed
  * @property {Readonly<Ref<boolean>>} vatValid - Whether the VAT number is valid
+ * @property {Readonly<Ref<boolean>>} vatInvalid - Whether VIES answered that the VAT number isn't valid (false while checking and after a failed check)
  * @property {Readonly<Ref<boolean>>} vatValidating - Whether VAT validation is in progress
  * @property {Readonly<Ref<string>>} vatNumberValidated - The last validated VAT number
  * @property {Readonly<Ref>} vatValidation - VAT validation result data
@@ -147,6 +149,7 @@ export const useCustomerCompanies = (): UseCustomerCompaniesReturnType => {
   // =====================================================================================
   const hasValidatedVat = ref(false);
   const vatValid = ref(false);
+  const vatInvalid = ref(false);
   const vatValidating = ref(false);
   const vatNumberValidated = ref('');
   const vatValidation = ref<CustomerVatValidation>();
@@ -162,6 +165,7 @@ export const useCustomerCompanies = (): UseCustomerCompaniesReturnType => {
     }
     latestVatNumber = vatNumber;
     vatValidating.value = true;
+    vatInvalid.value = false;
     try {
       const validation = await customerApi.validateVatNumber(vatNumber);
       if (vatNumber !== latestVatNumber) return;
@@ -178,6 +182,9 @@ export const useCustomerCompanies = (): UseCustomerCompaniesReturnType => {
           }));
       }
       vatValid.value = vatValidation.value.valid;
+      // When VIES is down the API still answers 200 with `valid: false`, but
+      // only a real answer repeats the number.
+      vatInvalid.value = !validation.valid && !!validation.vatNumber;
     } catch (error) {
       geinsLogInfo(
         'VAT number could not be validated using VEIS :::',
@@ -225,6 +232,7 @@ export const useCustomerCompanies = (): UseCustomerCompaniesReturnType => {
     // VAT validation
     hasValidatedVat: readonly(hasValidatedVat),
     vatValid: readonly(vatValid),
+    vatInvalid: readonly(vatInvalid),
     vatValidating: readonly(vatValidating),
     vatNumberValidated: readonly(vatNumberValidated),
     vatValidation: readonly(vatValidation),

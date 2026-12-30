@@ -115,6 +115,14 @@ vatValid: Readonly<Ref<boolean>>;
 
 Whether the validated VAT number is valid.
 
+#### `vatInvalid`
+
+```ts
+vatInvalid: Readonly<Ref<boolean>>;
+```
+
+Whether VIES answered that the VAT number isn't valid. Unlike `!vatValid`, it stays `false` while a check runs and when the check failed, so use it to warn. When VIES is down the API answers `200` with `valid: false` and no `vatNumber`; that counts as a failed check.
+
 #### `vatValidating`
 
 ```ts
@@ -194,6 +202,7 @@ interface UseCustomerCompaniesReturnType {
   convertCompanyGroupsToTags: (companyGroups: string[]) => string[];
   hasValidatedVat: Readonly<Ref<boolean>>;
   vatValid: Readonly<Ref<boolean>>;
+  vatInvalid: Readonly<Ref<boolean>>;
   vatValidating: Readonly<Ref<boolean>>;
   vatNumberValidated: Readonly<Ref<string>>;
   vatValidation: Readonly<Ref<CustomerVatValidation | undefined>>;
