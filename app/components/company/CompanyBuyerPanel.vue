@@ -44,6 +44,7 @@ const priceLists = toRef(props, 'priceLists');
 const buyerActive = computed(() =>
   props.mode === 'edit' ? props.buyer?.active : true,
 );
+const activeOnOpen = ref(false);
 
 watch(open, (value) => {
   if (value) {
@@ -60,6 +61,7 @@ watch(open, (value) => {
       },
       { force: true },
     );
+    activeOnOpen.value = buyerActive.value ?? false;
     // Mirror the toggle to whether this buyer actually has price lists —
     // otherwise a stale `true` from a previously-edited buyer leaks over and
     // shows the picker for a buyer with none.
@@ -207,10 +209,14 @@ const handleSave = async () => {
     const id = props.buyer?._id || newBuyer.value._id;
 
     if (props.mode === 'edit') {
-      // Just updating an existing buyer
+      // The API reads a sent `active` as the admin's own choice: it clears the
+      // "switched off with the company" mark, and the buyer then stays off when
+      // the company comes back. Send it only when the toggle changed.
+      const { active, ...rest } = newBuyer.value;
+      const activeChanged = (active ?? false) !== activeOnOpen.value;
       await customerApi.company
         .id(props.companyId)
-        .buyer.update(id, newBuyer.value);
+        .buyer.update(id, activeChanged ? { ...rest, active } : rest);
     } else if (buyerExistsAsCustomer.value) {
       // Customer exists, so assign and update
       await customerApi.company
