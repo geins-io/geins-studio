@@ -14,7 +14,9 @@ import {
   SELLS_FOR_US,
   companyListFilterQuery,
   companyListFiltersFromQuery,
+  directSalesRepsByCompany,
   reachingSalesFilterValues,
+  salesRepLabel,
   sellsForUsValue,
 } from '#shared/utils/company-sales';
 import { ENTITIES, entityNewUrl, entityEditUrl } from '#shared/utils/entities';
@@ -48,6 +50,16 @@ const route = useRoute();
 const router = useRouter();
 const { geinsLogError } = useGeinsLog('pages/customers/companies');
 
+const salesRepsCell = (companyId: string) =>
+  createTooltip({
+    items: directSalesReps.value?.get(companyId),
+    entityKey: 'sales_rep',
+    formatter: salesRepLabel,
+    // Unknown until the reps are in, which isn't "No sales reps".
+    emptyMessage: directSalesReps.value ? undefined : '–',
+    t,
+  });
+
 // Add the mapping function
 const mapToListData = (companies: Entity[]): EntityList[] => {
   return companies.map((company) => {
@@ -67,13 +79,6 @@ const mapToListData = (companies: Entity[]): EntityList[] => {
       t,
     });
 
-    const salesReps = createTooltip({
-      items: company.salesReps,
-      entityKey: 'sales_rep',
-      formatter: (salesRep) => fullName(salesRep),
-      t,
-    });
-
     const priceLists = createTooltip({
       items: company.priceLists,
       entityKey: 'price_list',
@@ -84,7 +89,7 @@ const mapToListData = (companies: Entity[]): EntityList[] => {
     return {
       ...company,
       companyGroups,
-      salesReps,
+      salesReps: salesRepsCell(company._id),
       buyers,
       priceLists,
       salesDistrict: districtLabel(company.salesDistrictId),
@@ -97,6 +102,26 @@ const mapToListData = (companies: Entity[]): EntityList[] => {
 
 const salesFilters = useCompanySalesFilters();
 
+// The company's own `salesReps` leaves out reps without a Studio user. Not
+// awaited: every rep with its companies can be a slow read, and only one column
+// needs it.
+const { data: salesRepsData, error: salesRepsError } = useAsyncData(
+  'customer-companies-sales-reps',
+  () => customerApi.salesRep.queryAll({ active: true }),
+);
+const directSalesReps = computed(() =>
+  salesRepsData.value
+    ? directSalesRepsByCompany(salesRepsData.value)
+    : undefined,
+);
+watch(
+  salesRepsError,
+  (value) => {
+    if (value) geinsLogError('fetching sales reps failed', value);
+  },
+  { immediate: true },
+);
+
 // FETCH DATA FOR ENTITY
 // Districts load alongside: names for the column, options for the filter and
 // the bulk action. So do the sales organisations' names, in the read their
@@ -108,7 +133,7 @@ const [
 ] = await Promise.all([
   useAsyncData<Entity[]>('customer-companies-list', () =>
     customerApi.company.list({
-      fields: ['salesreps', 'buyers', 'pricelists'],
+      fields: ['buyers', 'pricelists'],
     }),
   ),
   useAsyncData<SalesDistrict[]>('customer-companies-districts', () =>
@@ -178,6 +203,13 @@ onMounted(() => {
     },
     { immediate: true },
   );
+
+  // Filled in place: new rows would send the table back to page 1.
+  watch(directSalesReps, () => {
+    for (const row of dataList.value) {
+      Object.assign(row.salesReps, salesRepsCell(row._id));
+    }
+  });
 
   // SET UP COLUMN OPTIONS FOR ENTITY
   const columnOptions: ColumnOptions<EntityList> = {

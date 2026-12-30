@@ -46,6 +46,21 @@ export function splitCompanySalesReps(
   return { direct, locked, throughDistrict };
 }
 
+/** Each company's direct reps, by company id: `splitCompanySalesReps`' `direct`, for a whole list. */
+export function directSalesRepsByCompany<T extends Pick<SalesRep, 'accounts'>>(
+  reps: readonly T[],
+): Map<string, T[]> {
+  const byCompany = new Map<string, T[]>();
+  for (const rep of reps) {
+    for (const { _id } of rep.accounts ?? []) {
+      const companyReps = byCompany.get(_id);
+      if (companyReps) companyReps.push(rep);
+      else byCompany.set(_id, [rep]);
+    }
+  }
+  return byCompany;
+}
+
 /** The company's row in the district it's placed in, for its `readOnly`. */
 export function findDistrictPlacement(
   districts: Pick<SalesDistrict, '_id' | 'accounts'>[],

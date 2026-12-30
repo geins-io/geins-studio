@@ -11,6 +11,7 @@ import {
   companyFilterToQuery,
   companyListFilterQuery,
   companyListFiltersFromQuery,
+  directSalesRepsByCompany,
   findDistrictPlacement,
   reachingSalesFilterValues,
   salesOrganizationFilterOptions,
@@ -94,6 +95,19 @@ describe('splitCompanySalesReps', () => {
     );
     expect(result.direct).toEqual([]);
     expect(result.throughDistrict.map((r) => r._id)).toEqual(['r1']);
+  });
+});
+
+describe('directSalesRepsByCompany', () => {
+  it('lists each company with the reps whose own grants hold it', () => {
+    const both = rep('r1', [grant('c1'), grant('c2')]);
+    const one = rep('r2', [grant('c1', true)]);
+
+    const byCompany = directSalesRepsByCompany([both, one, rep('r3')]);
+
+    expect(byCompany.get('c1')).toEqual([both, one]);
+    expect(byCompany.get('c2')).toEqual([both]);
+    expect(byCompany.has('c3')).toBe(false);
   });
 });
 
