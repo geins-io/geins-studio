@@ -7,6 +7,7 @@
 - Two modes (`add` and `edit`) — same form, different submit semantics
 - Debounced email lookup (`customerApi.customer.get`) detects when the email already belongs to an existing customer; when so, surfaces an info banner with an "assign + update" toggle
 - Optional pricelist assignment via [`FormInputTagsSearch`](/components/form/input/FormInputTagsSearch), with a follow-up "restrict to dedicated price lists" toggle
+- Edit mode sends `active` only when the toggle differs from its value when the panel opened. The API reads a sent `active` as the admin's own choice, and a buyer that was switched off with its company would then stay off when the company comes back
 - Edit mode adds a destructive remove block that calls `customerApi.company.id(companyId).buyer.delete`
 - Owns its toast feedback via [`useToast`](/components/shadcn-vue) — emits `added` / `removed` so the parent can refetch
 
