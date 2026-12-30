@@ -77,6 +77,8 @@ if (!createMode.value) {
 
 ## Gotcha: snapshot timing
 
+**Fill the form first in `parseEntityData`** and don't await other requests there: until it returns, the fields are empty but editable, and there is no baseline. Load slow related data in the background and disable the fields that need it (`loadSales` in `customers/companies/[id].vue`). If the page can't be used without the data, lock the whole form while it loads, as quotations do.
+
 `parseAndSaveData` saves the snapshot **after** `parseEntityData` completes and after a `nextTick()`, so synchronous Vue watchers triggered by `parseEntityData` (e.g. a watcher on a standalone ref that writes back to `entityDataUpdate`) are automatically included in the baseline. **No special handling needed for sync watchers.**
 
 If `parseEntityData` triggers **async** side effects that mutate `entityDataUpdate` (e.g. `form.setValues()` → `onFormValuesChange` → reactive watchers → async fetches like `fetchProducts()`), the single `nextTick` is not enough. Fix:
