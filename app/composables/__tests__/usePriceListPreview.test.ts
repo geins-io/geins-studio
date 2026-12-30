@@ -122,6 +122,33 @@ describe('usePriceListPreview', () => {
     ]);
   });
 
+  it('leaves out rows the API prices itself, opted-out ones included', async () => {
+    const modes = ['rule', 'auto', 'autoRule', 'autoForced'] as const;
+    savedPreview.mockResolvedValue({
+      products: {
+        items: [
+          ...modes.map((priceMode, i) => ({
+            _id: String(i),
+            productId: `p${i}`,
+            price: 100,
+            priceMode,
+            staggeredCount: 10,
+          })),
+          rows[1],
+        ],
+      },
+    } as ProductPriceList);
+    const { previewPriceList, onUpdateProducts, priceListProducts } = setup(
+      'pl1',
+      withSelection,
+    );
+    await previewPriceList(undefined, true, false);
+    expect(onUpdateProducts).toHaveBeenCalledWith([
+      { _id: '42', productId: 'p2', price: 80, staggeredCount: 1 },
+    ]);
+    expect(priceListProducts.value).toHaveLength(5);
+  });
+
   it('previews again once a running preview settles, for a call made meanwhile', async () => {
     let settleFirst!: (value: ProductPriceList) => void;
     newPreview.mockImplementationOnce(

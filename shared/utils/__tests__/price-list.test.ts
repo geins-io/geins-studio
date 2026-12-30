@@ -18,6 +18,7 @@ import {
   isCompanyPriceListEntryDirty,
   isErpControlledCompany,
   isOwnAccountPriceList,
+  optInPriceListProducts,
   priceListDraftRules,
   resolvePriceListRuleMode,
 } from '../price-list';
@@ -277,6 +278,19 @@ describe('companyPriceListUpdateBody', () => {
         { productId: '103', staggeredCount: 5, delete: true },
       ],
     });
+  });
+
+  it('keeps the id of a deleted opted-out row, whose rule may be moving', () => {
+    const optIn = {
+      _id: '7',
+      productId: '1',
+      staggeredCount: 10,
+      delete: true,
+    };
+    const body = companyPriceListUpdateBody(active, true, {
+      products: [optIn],
+    });
+    expect(body.products).toEqual([optIn]);
   });
 
   it('sends an active change together with the content', () => {
@@ -679,6 +693,49 @@ describe('getRecalculatedPriceListFields', () => {
       'discountPercent',
       'margin',
     ]);
+  });
+});
+
+describe('optInPriceListProducts', () => {
+  const manual = { productId: '1', staggeredCount: 1, price: 80 };
+
+  it('deletes a saved volume break by its id', () => {
+    expect(
+      optInPriceListProducts(
+        [manual],
+        [{ _id: '7', productId: '1', staggeredCount: 10 }],
+      ),
+    ).toEqual([
+      manual,
+      { _id: '7', productId: '1', staggeredCount: 10, delete: true },
+    ]);
+  });
+
+  it('never sends a made-up preview id', () => {
+    expect(
+      optInPriceListProducts(
+        [],
+        [{ _id: 'new_p1_q10', productId: '1', staggeredCount: 10 }],
+      ),
+    ).toEqual([{ productId: '1', staggeredCount: 10, delete: true }]);
+  });
+
+  it('resets quantity 1, where a delete would remove the product', () => {
+    expect(
+      optInPriceListProducts(
+        [],
+        [{ _id: '7', productId: '1', staggeredCount: 1 }],
+      ),
+    ).toEqual([{ productId: '1', staggeredCount: 1 }]);
+  });
+
+  it('takes back an opt-out that is not saved yet', () => {
+    expect(
+      optInPriceListProducts(
+        [{ productId: '1', staggeredCount: 10, delete: true }],
+        [{ _id: '7', productId: '1', staggeredCount: 10 }],
+      ),
+    ).toEqual([{ productId: '1', staggeredCount: 10 }]);
   });
 });
 

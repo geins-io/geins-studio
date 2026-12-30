@@ -10,6 +10,8 @@ export interface UsePriceListRulesOptions {
   entityDataUpdate: Ref<ProductPriceListUpdate>;
   /** The editor's manual rows, which it syncs into `entityDataUpdate.products`. */
   editedProducts: Ref<PriceListProduct[]>;
+  /** The last preview's rows, which hold the products opted out of a rule. */
+  priceListProducts: Ref<PriceListProduct[]>;
   previewPriceList: (message?: string) => Promise<void>;
 }
 
@@ -52,6 +54,7 @@ export interface UsePriceListRulesReturnType {
 export function usePriceListRules({
   entityDataUpdate,
   editedProducts,
+  priceListProducts,
   previewPriceList,
 }: UsePriceListRulesOptions): UsePriceListRulesReturnType {
   const { t } = useI18n();
@@ -223,9 +226,18 @@ export function usePriceListRules({
     if (entityDataUpdate.value.products) {
       currentOverwriteQuantity.value = Number(rule.quantity);
       overwriteLevelsPromptVisible.value = true;
+      // The rule's opted-out rows are still at the quantity it moves from.
+      const previousQuantity = globalRules.value.find(
+        (r) =>
+          (rule.internalId && r.internalId === rule.internalId) ||
+          (rule._id && r._id === rule._id),
+      )?.quantity;
       overwriteContinueAction.value = async () => {
         overwriteLevelsPromptVisible.value = false;
-        await overwriteProducts(currentOverwriteQuantity.value);
+        await overwriteProducts(
+          currentOverwriteQuantity.value,
+          previousQuantity,
+        );
         await applyRule(rule);
       };
       return;
@@ -288,12 +300,17 @@ export function usePriceListRules({
     });
   };
 
-  const overwriteProducts = async (staggeredCount: number) => {
+  const overwriteProducts = async (
+    staggeredCount: number,
+    previousQuantity: number = staggeredCount,
+  ) => {
     // A bare row resets to the rule. Reset the editor's rows, not the draft:
     // the editor syncs its rows into the draft, so a draft-only reset was
     // undone by the next price edit.
-    editedProducts.value = editedProducts.value.map((product) => {
-      if (product.staggeredCount === staggeredCount) {
+    const resetProducts = editedProducts.value.map((product) => {
+      // A delete by `_id` already opts the product in.
+      const optsIn = product.delete && product._id;
+      if (product.staggeredCount === staggeredCount && !optsIn) {
         return {
           productId: product.productId,
           staggeredCount: product.staggeredCount,
@@ -301,6 +318,15 @@ export function usePriceListRules({
       }
       return product;
     });
+    editedProducts.value = optInPriceListProducts(
+      resetProducts,
+      priceListProducts.value.filter(
+        (product) =>
+          product.priceMode === 'autoForced' &&
+          (product.staggeredCount === staggeredCount ||
+            product.staggeredCount === previousQuantity),
+      ),
+    );
   };
 
   return {

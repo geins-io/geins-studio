@@ -257,20 +257,24 @@ export function usePriceListEditor({
   // =====================================================================================
   // PREVIEW
   // =====================================================================================
-  const { selectedProducts, hasProductSelection, previewPriceList } =
-    usePriceListPreview({
-      entityId: id,
-      entityDataUpdate: draft,
-      transformProductsForList,
-      setupColumns,
-      onUpdateProducts: async (editedProductsList) => {
-        editedProducts.value = editedProductsList;
-        await nextTick();
-        onSynced?.();
-      },
-      convertPriceModeToRuleField,
-      getPriceListProduct,
-    });
+  const {
+    priceListProducts,
+    selectedProducts,
+    hasProductSelection,
+    previewPriceList,
+  } = usePriceListPreview({
+    entityId: id,
+    entityDataUpdate: draft,
+    transformProductsForList,
+    setupColumns,
+    onUpdateProducts: async (editedProductsList) => {
+      editedProducts.value = editedProductsList;
+      await nextTick();
+      onSynced?.();
+    },
+    convertPriceModeToRuleField,
+    getPriceListProduct,
+  });
 
   // =====================================================================================
   // READ-ONLY ROWS
@@ -337,6 +341,7 @@ export function usePriceListEditor({
   } = usePriceListRules({
     entityDataUpdate: draft,
     editedProducts,
+    priceListProducts,
     previewPriceList,
   });
 

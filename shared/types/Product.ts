@@ -337,6 +337,8 @@ export interface PriceListRule {
   applied?: boolean;
   global?: boolean;
   lastFieldChanged?: PriceListRuleField;
+  /** Set on a price break the product is opted out of: the `_id` of its `autoForced` row. */
+  optedOutId?: string;
 }
 
 export type PriceListRuleField = 'margin' | 'discountPercent' | 'price';
@@ -350,4 +352,5 @@ export type PriceListPriceMode =
   | 'rule'
   | 'auto'
   | 'autoRule'
+  | 'autoForced'
   | 'autoFixed';

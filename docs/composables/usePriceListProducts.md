@@ -127,7 +127,7 @@ Merges new products with existing ones for a specific product ID.
 
 - **Parameters**:
   - `newProducts`: Array of new product rules
-  - `currentProducts`: Current product array
+  - `currentProducts`: Current product array. Its pending deletes and rows reset to their rule (no price) are kept as they are
   - `productId`: Target product identifier
 
 - **Returns**: Merged array with updates applied
@@ -198,6 +198,7 @@ interface PriceListRule {
   applied?: boolean;
   global?: boolean;
   lastFieldChanged?: PriceListRuleField;
+  optedOutId?: string; // `_id` of the row the product is opted out with
 }
 
 interface PriceListProductList {
@@ -220,5 +221,6 @@ type PriceListPriceMode =
   | 'rule'
   | 'auto'
   | 'autoRule'
+  | 'autoForced'
   | 'autoFixed';
 ```

@@ -106,6 +106,7 @@ export const usePriceListProducts = (): UsePriceListProductsReturnType => {
         discountPercent: p.discountPercent,
         global: p.priceMode === 'autoRule',
         lastFieldChanged: convertPriceModeToRuleField(p.priceMode),
+        ...(p.priceMode === 'autoForced' && { optedOutId: p._id }),
       }));
 
     return productLevels.sort((a, b) => (a.quantity || 0) - (b.quantity || 0));
@@ -166,6 +167,14 @@ export const usePriceListProducts = (): UsePriceListProductsReturnType => {
 
       if (newProduct) {
         return newProduct;
+      } else if (
+        currentProduct.delete ||
+        (currentProduct.price == null &&
+          currentProduct.margin == null &&
+          currentProduct.discountPercent == null)
+      ) {
+        // Already deleted, or reset to its rule: a delete would opt it out.
+        return currentProduct;
       } else {
         return {
           productId: currentProduct.productId,

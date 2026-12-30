@@ -13,7 +13,9 @@ The Pricing domain manages price lists — named collections of product prices s
 
 **Price list ↔ Product relationship** — A price list contains `PriceListProduct` entries. Each entry specifies a product's price, margin, discount percentage, and pricing mode. Products can be added manually or automatically via `productSelectionQuery` + `autoAddProducts`.
 
-**Pricing modes** (`PriceListPriceMode`) — `fixed` (explicit price), `margin` (markup over purchase price), `discount` (percentage off regular price), `rule` (volume pricing), `auto` / `autoRule` / `autoFixed` (system-calculated). The mode controls which fields are editable in the products table.
+**Pricing modes** (`PriceListPriceMode`) — `fixed` (explicit price), `margin` (markup over purchase price), `discount` (percentage off regular price), `rule` (volume pricing), `auto` / `autoRule` / `autoFixed` (system-calculated), `autoForced` (opted out of a rule: the regular price, whatever rules apply). The mode controls which fields are editable in the products table.
+
+**Opted-out products** (`autoForced`) — The API opts a product out when its `autoRule` row is deleted, and reads a row sent back without a price as an opt-in. So Studio leaves `autoForced` rows out of the edited rows (`usePriceListPreview`), and sends one only when the merchant opts the product back in: "Apply and overwrite" on the rule, or removing the price break in the volume pricing panel. Both go through `optInPriceListProducts` (`shared/utils/price-list.ts`), which deletes the row by `_id`, so it also works when the same save moves the rule to another quantity. Shared and company price lists use the same editor.
 
 **Pricing bases** — A discount works from the product's price (`regularPrice`) and a margin from its purchase price (`purchasePrice`). Without its base (absent, `null` or `0`) a field can't set a list price, so the editor disables it: per product, the grid's discount / margin inputs and the same inputs in the volume pricing panel; for the whole list, the "Calculate by" option, only when no product has the base. A fixed list price needs neither. `getUnavailablePriceListFields` / `getUnavailablePriceListRuleModes` (`shared/utils/price-list.ts`) work this out.
 
@@ -64,7 +66,7 @@ The content comes from the Pricing tab's [`CompanyPriceListEditor`](../component
 
 - **`productSelectionQuery`** replaces the saved query entirely. Products that no longer match are removed from the list; matched products without a `products` entry are added at `staggeredCount: 1` in auto. Send the whole query.
 - **`rules`** replace the saved rules, and a rule left out is deleted, so send them all, saved ones with their `_id`. New rules apply to products in auto. The request rule has `quantity`, `margin` and `discountPercent` only, no `price`.
-- **`products`** is an upsert, not a replace: a row is matched by `_id` or by `productId` + `staggeredCount` (Studio uses the pair), and a product left out keeps its saved values. So send every manual row Studio changed:
+- **`products`** is an upsert, not a replace: a row is matched by `_id` or by `productId` + `staggeredCount` (Studio uses the pair, plus the `_id` to opt a product back in to a rule), and a product left out keeps its saved values. So send every manual row Studio changed:
   - a bare `{ productId, staggeredCount }` with no price field resets the row to auto;
   - `delete: true` removes a volume break, and only works for `staggeredCount > 1`; a product leaves the list only by falling out of the selection;
   - only the price field of the row's mode is set: `price` (fixed), `margin` or `discountPercent`. A GET row carries all three, so its `priceMode` picks one;
