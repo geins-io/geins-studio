@@ -4,7 +4,7 @@
 
 ### 🐛 Bug Fixes
 
-- Companies — the company's details show right away, instead of empty fields until slower data has loaded
+- Companies — the company's details show right away, instead of empty fields until slower data has loaded ([#623](https://github.com/geins-io/geins-studio/pull/623))
 
 ### ❤️ Contributors
 
