@@ -1,7 +1,14 @@
 /* eslint-disable import/order, import/first */
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { effectScope, reactive, ref, type EffectScope, type Ref } from 'vue';
+import {
+  effectScope,
+  nextTick,
+  reactive,
+  ref,
+  type EffectScope,
+  type Ref,
+} from 'vue';
 import { flushPromises } from '@vue/test-utils';
 import type {
   BatchQueryResult,
@@ -25,7 +32,6 @@ const mocks = vi.hoisted(() => {
   return {
     routeShape,
     route: routeShape(),
-    cookies: new Map<string, { value: unknown }>(),
     replace: vi.fn(),
   };
 });
@@ -36,10 +42,6 @@ mockNuxtImport<typeof useRouter>('useRouter', (original) => () => ({
   replace: mocks.replace,
 }));
 mockNuxtImport('useUserStore', () => () => ({ user: { _id: 'u1' } }));
-mockNuxtImport('useCookie', () => (name: string) => {
-  if (!mocks.cookies.has(name)) mocks.cookies.set(name, ref(undefined));
-  return mocks.cookies.get(name);
-});
 
 import { useListFilters } from '../useListFilters';
 import { useListQuery } from '../useListQuery';
@@ -75,7 +77,7 @@ const definitions: ListFilterDefinition<Filters>[] = [
 let scope: EffectScope | undefined;
 
 beforeEach(() => {
-  mocks.cookies.clear();
+  localStorage.clear();
   mocks.route = reactive(mocks.routeShape());
   mocks.replace = vi.fn(({ query }: { query: Record<string, string> }) => {
     mocks.route.query = query;
@@ -149,37 +151,41 @@ describe('useListFilters values', () => {
 });
 
 describe('useListFilters pinned', () => {
-  const cookieName = 'geins-filters-pinned-u1/assets';
+  const storageKey = 'geins-filters-pinned-u1/assets';
+  const save = (names: string[]) =>
+    localStorage.setItem(storageKey, JSON.stringify(names));
+  const saved = (key = storageKey) =>
+    JSON.parse(localStorage.getItem(key) ?? 'null');
 
-  it('falls back to defaultPinned while no cookie exists', () => {
+  it('falls back to defaultPinned while nothing is saved', () => {
     const { list } = setup({ defaultPinned: ['types', 'modified'] });
     expect(list.pinned.value).toEqual(['types', 'modified']);
   });
 
-  it('prefers the cookie, even an empty one', () => {
-    mocks.cookies.set(cookieName, ref(['channels']));
+  it('prefers saved pins, even none', () => {
+    save(['channels']);
     expect(setup({ defaultPinned: ['types'] }).list.pinned.value).toEqual([
       'channels',
     ]);
-    mocks.cookies.set(cookieName, ref([]));
+    save([]);
     expect(setup({ defaultPinned: ['types'] }).list.pinned.value).toEqual([]);
   });
 
-  it('writes pins to a per-user, per-route cookie', () => {
+  it('saves pins per user and route', async () => {
     const { list } = setup();
     list.togglePin('modified');
     list.togglePin('types');
-    expect(mocks.cookies.get(cookieName)?.value).toEqual(['modified', 'types']);
+    await nextTick();
+    expect(saved()).toEqual(['modified', 'types']);
     list.togglePin('modified');
     expect(list.pinned.value).toEqual(['types']);
   });
 
-  it('keys the cookie by persistKey when given', () => {
+  it('keys the saved pins by persistKey when given', async () => {
     const { list } = setup({ persistKey: 'trash' });
     list.togglePin('types');
-    expect(
-      mocks.cookies.get('geins-filters-pinned-trash-u1/assets')?.value,
-    ).toEqual(['types']);
+    await nextTick();
+    expect(saved('geins-filters-pinned-trash-u1/assets')).toEqual(['types']);
   });
 
   it('stops at 3 pins and skips unpinnable filters', () => {
@@ -203,8 +209,8 @@ describe('useListFilters pinned', () => {
     expect(full.pinned.value).toEqual(['types', 'channels', 'modified']);
   });
 
-  it('drops unknown or unpinnable names from the cookie', () => {
-    mocks.cookies.set(cookieName, ref(['gone', 'owners', 'types', 'types']));
+  it('drops unknown or unpinnable names from the saved pins', () => {
+    save(['gone', 'owners', 'types', 'types']);
     expect(setup().list.pinned.value).toEqual(['types']);
   });
 });

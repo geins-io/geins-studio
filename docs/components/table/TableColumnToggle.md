@@ -1,6 +1,6 @@
 # `TableColumnToggle`
 
-`TableColumnToggle` is the column visibility + ordering sheet rendered in [`TableView`](/components/table/TableView)'s advanced mode. Users pick which columns are visible and drag to reorder; saved order persists via cookie.
+`TableColumnToggle` is the column visibility + ordering sheet rendered in [`TableView`](/components/table/TableView)'s advanced mode. Users pick which columns are visible and drag to reorder; the choices are saved in the browser's `localStorage`.
 
 ## Features
 

@@ -356,33 +356,36 @@ describe('TableView — client mode loading', () => {
 });
 
 describe('TableView — saved columns', () => {
-  // useUserRouteCookie: `${prefix}-${userId}${path}`, no user and route `/` here
-  const setCookie = (name: string, value: unknown) => {
-    document.cookie = `${name}-default/=${encodeURIComponent(JSON.stringify(value))}; path=/`;
-  };
-  const clearCookies = () =>
-    ['geins-cols', 'geins-order', 'geins-cols-v2', 'geins-order-v2'].forEach(
-      (name) => {
-        document.cookie = `${name}-default/=; path=/; max-age=0`;
-      },
-    );
+  // useUserRouteStorage: `${prefix}-${userId}${path}`, no user and route `/` here
+  const save = (prefix: string, value: unknown) =>
+    localStorage.setItem(`${prefix}-default/`, JSON.stringify(value));
   const mountAdvanced = (props: Record<string, unknown> = {}) =>
     mountTable({ mode: TableMode.Advanced, initVisibilityState: {}, ...props });
 
-  afterEach(clearCookies);
+  afterEach(() => localStorage.clear());
 
   it('keeps a saved hidden column hidden over a new default', async () => {
-    setCookie('geins-cols', { name: false });
+    save('geins-cols', { name: false });
     const wrapper = await mountAdvanced();
     expect(names(wrapper)).toEqual([]);
   });
 
   it('resets saved columns to the defaults once columnsVersion is bumped', async () => {
-    setCookie('geins-cols', { name: false });
-    setCookie('geins-order', ['select', 'actions']);
+    save('geins-cols', { name: false });
+    save('geins-order', ['select', 'actions']);
     const wrapper = await mountAdvanced({ columnsVersion: 2 });
     expect(names(wrapper)).toEqual(['b', 'a', 'c']);
     expect(tableOf(wrapper).getState().columnOrder).toEqual([]);
+  });
+
+  it('keeps column changes for the next visit', async () => {
+    const table = tableOf(await mountAdvanced());
+    table.setColumnVisibility({ name: false });
+    table.setColumnOrder(['name']);
+    await nextTick();
+    const next = await mountAdvanced();
+    expect(names(next)).toEqual([]);
+    expect(tableOf(next).getState().columnOrder).toEqual(['name']);
   });
 
   const defaultHiddenColumns: ColumnDef<Row>[] = columns.map((column) => ({
@@ -391,13 +394,13 @@ describe('TableView — saved columns', () => {
   }));
 
   it('hides a defaultHidden column that saved columns from before it lack', async () => {
-    setCookie('geins-cols', { _id: false });
+    save('geins-cols', { _id: false });
     const wrapper = await mountAdvanced({ columns: defaultHiddenColumns });
     expect(names(wrapper)).toEqual([]);
   });
 
   it('shows a defaultHidden column the user turned on', async () => {
-    setCookie('geins-cols', { name: true });
+    save('geins-cols', { name: true });
     const wrapper = await mountAdvanced({ columns: defaultHiddenColumns });
     expect(names(wrapper)).toEqual(['b', 'a', 'c']);
   });

@@ -8,7 +8,7 @@ It works on any `Ref<TFilters>`. In server mode that's `useListQuery().filters`,
 
 - Filter definitions per kind: `multiselect` (`string[]`) and `dateRange` (`ListDateRange`)
 - Active counts per filter and in total, for badges
-- Pinned filters (max 3), saved in a per-user, per-route cookie like column options
+- Pinned filters (max 3), saved per user and route in `localStorage`, like column options
 - Async multiselect options, loaded once, with `pending`/`error`/`reload`
 - Staged drafts (`stage()`) so an editor commits only on apply
 - URL codecs derived from the definitions (`listFilterRouteParams`)
@@ -90,8 +90,8 @@ const toAssetState = ({ filters, ...rest }: ListQueryState<LibraryFilters>) => {
 | `definitions`   | `MaybeRefOrGetter<ListFilterDefinition[]>` | —                                                                   |
 | `filters`       | `Ref<TFilters>`                            | The committed state. Replaced on every change, never mutated.       |
 | `resetFilters`  | `() => void`                               | What `clearAll()` calls. Defaults to clearing every defined filter. |
-| `defaultPinned` | `ListFilterName<TFilters>[]`               | Used only while no pinned cookie exists.                            |
-| `persistKey`    | `string`                                   | Tells two filter bars on one route apart in the cookie.             |
+| `defaultPinned` | `ListFilterName<TFilters>[]`               | Used only while no pins are saved.                                  |
+| `persistKey`    | `string`                                   | Tells two filter bars on one route apart in the saved pins.         |
 
 ## Returns
 
@@ -110,7 +110,7 @@ An emptied filter drops its key, so a cleared state equals the defaults. That ke
 - `isPinned(name)`, `canPin(name)` (pinned already, or pinnable with room left).
 - `togglePin(name)`: a no-op for an unpinnable filter or past the limit.
 
-Pins are saved with [`useUserRouteCookie`](/composables/useUserRouteCookie) as `geins-filters-pinned-${userId}${path}` (with `persistKey`: `geins-filters-pinned-${persistKey}-…`), kept for a year. Names that no longer exist or aren't pinnable are dropped on read.
+Pins are saved with [`useUserRouteStorage`](/composables/useUserRouteStorage) as `geins-filters-pinned-${userId}${path}` (with `persistKey`: `geins-filters-pinned-${persistKey}-…`) in `localStorage`. Names that no longer exist or aren't pinnable are dropped on read.
 
 ### Options
 
@@ -172,5 +172,5 @@ function useListFilters<TFilters extends object>(
 
 ## Dependencies
 
-- [`useUserRouteCookie`](/composables/useUserRouteCookie) for pinned filters
+- [`useUserRouteStorage`](/composables/useUserRouteStorage) for pinned filters
 - `useGeinsLog('useListFilters')` for option load errors

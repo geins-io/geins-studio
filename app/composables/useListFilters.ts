@@ -24,7 +24,7 @@ export interface UseListFiltersOptions<TFilters extends object> {
   resetFilters?: () => void;
   /** Used only until the user pins or unpins anything. */
   defaultPinned?: ListFilterName<TFilters>[];
-  /** Tells two filter bars on one route apart in the pinned cookie. */
+  /** Tells two filter bars on one route apart in the saved pins. */
   persistKey?: string;
 }
 
@@ -102,7 +102,7 @@ function sameValue(a: unknown, b: unknown): boolean {
 
 /**
  * The filter-kit state over a list's filters: active counts, value edits,
- * pinned filters (a per-user, per-route cookie, like column options) and
+ * pinned filters (saved per user and route, like column options) and
  * async options. Works on `useListQuery().filters` in server mode — so every
  * committed change reaches the URL — or on a local ref in client mode.
  */
@@ -175,17 +175,17 @@ export function useListFilters<TFilters extends object>(
   const committed = createActions(options.filters, options.resetFilters);
 
   // Pinned
-  const pinCookie = useUserRouteCookie<string[] | undefined>(
+  const savedPins = useUserRouteStorage<string[] | undefined>(
     options.persistKey
       ? `geins-filters-pinned-${options.persistKey}`
       : 'geins-filters-pinned',
   );
   const pinned = computed<ListFilterName<TFilters>[]>(() => {
-    const raw: unknown = Array.isArray(pinCookie.value)
-      ? pinCookie.value
+    const raw: unknown = Array.isArray(savedPins.value)
+      ? savedPins.value
       : (options.defaultPinned ?? []);
     const names = Array.isArray(raw) ? raw : [];
-    // The cookie may name filters that no longer exist or aren't pinnable.
+    // The saved pins may name filters that no longer exist or aren't pinnable.
     const valid = definitions.value
       .filter((d) => d.pinnable !== false)
       .map((d) => d.name);
@@ -204,8 +204,8 @@ export function useListFilters<TFilters extends object>(
       pinned.value.length < LIST_FILTER_MAX_PINNED);
   const togglePin = (name: ListFilterName<TFilters>) => {
     if (isPinned(name))
-      pinCookie.value = pinned.value.filter((n) => n !== name);
-    else if (canPin(name)) pinCookie.value = [...pinned.value, name];
+      savedPins.value = pinned.value.filter((n) => n !== name);
+    else if (canPin(name)) savedPins.value = [...pinned.value, name];
   };
 
   // Async options, loaded once per filter
