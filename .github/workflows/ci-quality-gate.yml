@@ -3,8 +3,9 @@ name: CI Quality Gate
 on:
   pull_request:
     branches: [main, next]
+  # Not main: it only gets squashes of PRs that already passed the gate
   push:
-    branches: [main, next]
+    branches: [next]
 
 concurrency:
   group: ci-quality-${{ github.ref }}
@@ -12,7 +13,14 @@ concurrency:
 
 jobs:
   quality:
+    # The release PR (next → main) is covered by the push run on the same commit. A skipped
+    # job passes a required check, so compare the repo too: a fork's `next` must run the gate.
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.head_ref != 'next' ||
+      github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
+    # The ruleset on `next` requires this exact name
     name: Lint, Typecheck, Test & Build
     steps:
       - uses: actions/checkout@v4

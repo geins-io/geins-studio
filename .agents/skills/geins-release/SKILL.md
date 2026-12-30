@@ -111,7 +111,17 @@ Title is the release's squash commit on `main`, e.g. `fix: assets library bug fi
 
 Wait for the review without polling: watch the `claude.yml` run in the background (`gh run watch <run-id>` with `run_in_background`, or a Monitor), then read the review comment. Triage **every** finding — fix on `next` (new commit, push; the PR updates) or skip with a one-line reason in a PR reply. Release-blocking findings stop the release until fixed.
 
-Wait for checks to go green: `gh pr checks <n> --watch`.
+Wait for checks to go green: `gh pr checks <n> --watch`. The quality gate shows twice: the PR's own run is **skipped** (its head is `next`), and the `push` run on `next` for the same commit is the one that must be green. A skipped entry alone isn't a pass — check that the push run exists for the PR's head and succeeded:
+
+```bash
+gh run list --workflow ci-quality-gate.yml --event push --commit "$(gh pr view <n> --json headRefOid -q .headRefOid)"
+```
+
+The push run tests `next` itself, not its merge with `main`. That's the same tree as long as every hotfix was synced back (H6). Check it before merging. Any output, an error included (a conflict makes `git diff` fail), means `main` has something `next` lacks: merge `main` into `next` first (H6).
+
+```bash
+git fetch origin && git diff --stat origin/next "$(git merge-tree --write-tree origin/main origin/next)"   # must be empty
+```
 
 ## 4. Squash-merge
 
@@ -123,7 +133,7 @@ MAIN_SHA=$(git rev-parse origin/main)
 
 ## 5. Watch the deploys
 
-The merge to `main` triggers two production deploys, plus a docs deploy when `docs/**` changed:
+The merge to `main` triggers two production deploys, plus a docs deploy when `docs/**` changed. The quality gate doesn't run on `main`; the PR's checks were the gate.
 
 | Host | How | Expected `app-version` |
 | --- | --- | --- |
