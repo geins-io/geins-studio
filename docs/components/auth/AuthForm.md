@@ -9,7 +9,7 @@
 - Auto-focuses the email field on the login mode
 - Built-in PIN input for the 6-digit MFA code (focuses the first box each time the step opens, auto-submits on complete)
 - Account picker list when the user belongs to multiple accounts, with a search by name above it for more than 5 accounts, focused when the step opens
-- Owns the password-reset request and reset flows internally — calls `userApi.password.beginRestore` and `userApi.password.restore` directly
+- Owns the password-reset flow internally, see [Password reset](#password-reset)
 - Surfaces errors via [`Feedback`](/components/Feedback) with mode-specific titles and descriptions
 - "Back to login" button on every non-login mode
 
@@ -50,6 +50,25 @@ const onSetAccount = async (accountKey: string) => {
   />
 </template>
 ```
+
+## Password reset
+
+`forgot-password` mode has two steps, both inside the component:
+
+1. The user enters their email. `userApi.password.beginRestore` asks for a code, and the form keeps the `requestId` from the answer.
+2. The user enters the 8-character code from the email. Once it's filled in, the password fields expand into view (`Collapsible`). The API has no way to check the code on its own, so code, password and `requestId` are sent together through `userApi.password.restoreWithCode`. A pasted code may have spaces or hyphens.
+
+No URL is sent, so it works on any Studio host. Rules that come from the API:
+
+- **"Send a new code" waits 75 seconds.** The API emails a user at most once a minute and answers `200` also when it sends nothing. Leaving the step and asking again for the same email within that time returns to the code step without a new request, since a new `requestId` wouldn't fit the code already sent.
+- **A new code reuses the `requestId`**, so the codes in both emails work. After 5 wrong codes the API blocks that `requestId`, and the next request leaves it out. Until then the form is disabled and asks the user to get a new code.
+- **A wrong, expired or used code** gets the same `404`, and one message.
+
+`reset-password` mode completes a reset from an emailed link (`token`). Studio no longer asks for links; the mode stays until the API drops them.
+
+After a reset, the form stays visible but disabled under the success banner.
+
+Every failure shows in the banner, so these calls pass `suppressErrorToast`.
 
 ## Props
 
@@ -145,7 +164,7 @@ List shown in `account` and `logout` modes. In `account` mode, more than 5 accou
 token?: string
 ```
 
-Reset-password token from the URL — passed through to `userApi.password.restore`.
+Token from an emailed reset link — passed through to `userApi.password.restore`.
 
 ## Events
 
@@ -183,6 +202,6 @@ Emitted by internal links/buttons (forgot password, back to login, internal erro
 
 ## Dependencies
 
-- shadcn-vue `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `Button`, `Input`, `PinInput`, `PinInputGroup`, `PinInputSlot`, `InputGroup`, `InputGroupInput`, `InputGroupAddon`, `Form` family
+- shadcn-vue `Collapsible`, `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `Button`, `Input`, `PinInput`, `PinInputGroup`, `PinInputSlot`, `InputGroup`, `InputGroupInput`, `InputGroupAddon`, `Form` family
 - [`Feedback`](/components/Feedback) — error/success banner
 - vee-validate + zod, [`useGeinsRepository`](/composables/useGeinsRepository) (`userApi.password`), [`useGeinsLog`](/composables/useGeinsLog)
