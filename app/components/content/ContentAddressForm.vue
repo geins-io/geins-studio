@@ -28,7 +28,9 @@ const formPrefix = computed(
     <FormGrid design="2+1+1">
       <FormField v-slot="{ componentField }" :name="`${formPrefix}company`">
         <FormItem>
-          <FormLabel>{{ $t('address.company_name') }}</FormLabel>
+          <FormLabel :optional="true">
+            {{ $t('address.company_name') }}
+          </FormLabel>
           <FormControl>
             <FormInputLocked v-if="locked" v-bind="componentField" />
             <Input
@@ -38,6 +40,9 @@ const formPrefix = computed(
               :autocomplete="`${addressType} organization`"
             />
           </FormControl>
+          <FormDescription v-if="!locked">
+            {{ $t('address.company_name_description') }}
+          </FormDescription>
           <FormMessage />
         </FormItem>
       </FormField>

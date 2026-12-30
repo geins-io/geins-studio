@@ -92,6 +92,17 @@ describe('ContentEditAddressPanel', () => {
     await vi.waitFor(() => expect(panel?.emitted('save')).toHaveLength(1));
   });
 
+  it('saves without a company and without names', async () => {
+    const address = { ...ERP_ADDRESS, readOnly: false, city: 'Oslo' };
+    panel = await openPanel({ ...address, company: '' });
+    await saveWithEmail('new@example.com');
+
+    await vi.waitFor(() => expect(panel?.emitted('save')).toHaveLength(1));
+    expect(panel.emitted('save')).toEqual([
+      [{ ...address, company: '', email: 'new@example.com' }],
+    ]);
+  });
+
   it('still requires the address fields the user can edit', async () => {
     panel = await openPanel({ ...ERP_ADDRESS, readOnly: false });
     await saveWithEmail('new@example.com');

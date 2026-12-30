@@ -717,6 +717,7 @@
     "care_of": "Care of",
     "city": "City",
     "company_name": "Company",
+    "company_name_description": "Leave blank to use the company's name.",
     "country": "Country",
     "region": "State/Region",
     "zip": "Zip code"
