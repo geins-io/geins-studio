@@ -16,12 +16,13 @@ import {
   isGeinsAuthPath,
   pickUpstreamHeaders,
 } from '#shared/utils/proxy-headers';
-import { describeNetworkError } from '../utils/error-logging';
+import { describeNetworkError, describeProblem } from '../utils/error-logging';
 import {
   refreshSalesPortal,
   describeFetchError,
 } from '../utils/refresh-sales-portal';
 import { readSealedSession } from '../utils/sealed-session';
+import { maskUrl } from '../utils/telemetry-url';
 
 // HOTFIX STU-216 — remove when BE handles config-refresh natively (STU-217)
 const CHANNEL_PATCH_RE = /^\/api\/account\/channel\/([^/?]+)(\?|$)/;
@@ -132,7 +133,9 @@ export default defineEventHandler(async (event) => {
     .join('&');
   const fetchUrl = queryStr ? `${fullUrl}?${queryStr}` : fullUrl;
 
-  geinsLog(`[${correlationId}] ${event.method} ${fetchUrl}`);
+  // Logs carry the URL with its query values masked: a search can hold personal data.
+  const loggedUrl = maskUrl(fetchUrl);
+  geinsLog(`[${correlationId}] ${event.method} ${loggedUrl}`);
 
   // The cookie as it is: the proxy never refreshes or writes the session. Only
   // the session routes refresh, under the client's Web Lock; an expired token
@@ -217,14 +220,15 @@ export default defineEventHandler(async (event) => {
     // console.error when it is an object (see describeFetchError).
     geinsLogError(
       `[${tag}] [${correlationId}] ${JSON.stringify({
-        url: fetchUrl,
+        url: loggedUrl,
         method: event.method,
         durationMs,
         name: fe.name,
-        message: fe.message,
+        // ofetch puts the request URL in its message.
+        message: fe.message?.replaceAll(fetchUrl, loggedUrl),
         statusCode: fe.statusCode,
         statusMessage: fe.statusMessage,
-        data: fe.data,
+        problem: describeProblem(fe.data),
         network,
       })}`,
     );

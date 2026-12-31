@@ -100,6 +100,39 @@ The `deploy.yml` workflow passes GitHub variables to Bicep, which sets these in 
 
 ---
 
+## Litium Cloud
+
+Studio also runs as a `nuxtjs-web` app in Litium Cloud, next to the Azure and Vercel deploys. Litium Cloud builds the uploaded source itself (`build` script, Node version from `engines`, pnpm from `packageManager`), so nothing is set at build time: every value comes from the app configuration at runtime, under the name Nuxt reads to override `runtimeConfig`.
+
+| App configuration key                      | Maps to                                                               | Required |
+| ------------------------------------------ | --------------------------------------------------------------------- | :------: |
+| `NUXT_PUBLIC_API_URL`                      | `runtimeConfig.public.apiUrl`                                         |    ✅    |
+| `NUXT_APP_SECRET`                          | `runtimeConfig.appSecret` (≥ 32 chars)                                |    ✅    |
+| `NUXT_PRIVATE_SALES_PORTAL_WEBHOOK_SECRET` | `runtimeConfig.private.*` (skips the sales-portal refresh when unset) |          |
+| `NUXT_PUBLIC_APP_ID`                       | `runtimeConfig.public.appId`                                          |          |
+| `NUXT_PUBLIC_DEBUG`                        | `runtimeConfig.public.debug` (client logs)                            |          |
+| `GEINS_DEBUG`                              | Server debug logs (`shared/utils/log.ts`)                             |          |
+
+- `GIT_SHA` is build-time only and isn't set there, so the `app-version` meta tag ends in `+dev`.
+- The health probes call `api/health` (`"litium-cloud"` in `package.json`).
+- Telemetry: the platform sets `OTEL_EXPORTER_OTLP_ENDPOINT` (and `OTEL_RESOURCE_ATTRIBUTES`), and `server/plugins/00.otel.ts` then loads the SDK (`server/otel/`) and exports over OTLP to Litium Insights:
+  - traces: a span per server request, with the outgoing `fetch` calls (the Geins API) as child spans. Static files (`/_nuxt/`, `/_blockly/`) and `/api/health` get none. A proxied call is named by its path with ids as `{id}` (`GET /api/wholesale/sales-reps/{id}/accounts`);
+  - metrics: `http.server.request.duration`, `http.client.request.duration` and the Node runtime metrics (event loop, heap, GC);
+  - logs: every server `console.*` call, carrying the trace id of the request it was logged in. Warnings and errors are also printed, so they reach the console when the collector is down.
+
+  Query values in URLs are masked (`search=***`) in spans and logs, except for keys Studio sends that hold no personal data (`fields`, `language`, `from`, `to`, …; `server/utils/telemetry-url.ts`). A failed Geins API call is logged with the problem's `type`, `title`, `status` and `traceId`, not its `detail`.
+
+  Only OTLP over HTTP/protobuf (the Litium Cloud default) is built in. These variables apply: `OTEL_SERVICE_NAME` and `OTEL_RESOURCE_ATTRIBUTES` (`service.name` names the service), `OTEL_{LOGS,TRACES,METRICS}_EXPORTER=none` to turn a signal off (`none` for logs keeps the console), `OTEL_TRACES_SAMPLER` and `OTEL_TRACES_SAMPLER_ARG`, `OTEL_METRIC_EXPORT_INTERVAL` and `OTEL_METRIC_EXPORT_TIMEOUT`, `OTEL_LOG_LEVEL`, and the exporters' `OTEL_EXPORTER_OTLP_*` (endpoint, headers, timeout, compression). Without an endpoint (Azure, Vercel, local) the SDK is never loaded.
+
+Deploy (Litium Cloud CLI, from the repo root):
+
+```bash
+litium-cloud artifact create --artifact-type nuxtjs --file-path . --subscription <subscription-id>
+litium-cloud app deploy --app <app-id> --artifact <artifact-id>
+```
+
+---
+
 ## Environment-Specific Configuration
 
 You can set different values per GitHub Environment (dev, staging, prod):
